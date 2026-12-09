@@ -1,0 +1,19 @@
+{
+  "name": "CreatureFactory",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "FactoryShared": { "$path": "src/shared" },
+      "FactorySwing": { "$className": "RemoteEvent" }
+    },
+    "ServerScriptService": {
+      "FactoryServer": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "$properties": { "CameraMode": "LockFirstPerson" }
+    },
+    "StarterPack": {
+      "Melee": { "$path": "src/client/Melee" }
+    }
+  }
+}
