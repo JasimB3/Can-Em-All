@@ -3,6 +3,8 @@
 return table.freeze({
 	MaxHealth = 30,
 	MoveSpeed = 5,
+	FleeSpeed = 13,
+	FleeDuration = 3,
 	SpawnInterval = 0.35,
 	MaxPopulation = 40,
 	SimulationStep = 1 / 20,

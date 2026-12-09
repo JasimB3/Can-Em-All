@@ -6,10 +6,11 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.FactoryShared.CombatConfig)
 local CreatureService = require(script.Parent.CreatureService)
+local CreatureConfig = require(script.Parent.Config.Creatures)
 
 local MeleeService = {}
 
-function MeleeService.start(remote: RemoteEvent, creatures: CreatureService.Service)
+function MeleeService.start(remote: RemoteEvent, feedback: RemoteEvent, creatures: CreatureService.Service)
 	local nextSwing: { [Player]: number } = {}
 
 	Players.PlayerRemoving:Connect(function(player)
@@ -50,7 +51,11 @@ function MeleeService.start(remote: RemoteEvent, creatures: CreatureService.Serv
 		params.IgnoreWater = true
 		local hit = Workspace:Raycast(head.Position, direction.Unit * Config.Range, params)
 		if hit and hit.Instance:IsA("BasePart") then
-			creatures:damage(hit.Instance, Config.Damage)
+			local health = creatures:damage(hit.Instance, Config.Damage, head.Position)
+			if health ~= nil then
+				feedback:FireClient(player, if health > 0 then hit.Instance else nil,
+					health, CreatureConfig.MaxHealth)
+			end
 		end
 	end)
 end

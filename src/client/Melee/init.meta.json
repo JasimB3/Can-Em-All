@@ -1,7 +1,7 @@
 {
   "className": "Tool",
   "properties": {
-    "RequiresHandle": false,
+    "RequiresHandle": true,
     "CanBeDropped": false,
     "ToolTip": "Equip, aim at a nearby creature, and click"
   }

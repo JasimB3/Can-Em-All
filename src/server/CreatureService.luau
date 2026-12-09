@@ -11,6 +11,8 @@ type Creature = {
 	position: Vector3,
 	destination: Vector3,
 	idleRemaining: number,
+	fleeRemaining: number,
+	fleeDirection: Vector3,
 }
 
 local CreatureService = {}
@@ -24,6 +26,7 @@ function CreatureService.new(folder: Folder)
 	assert(Config.MaxSimulationDelta >= Config.SimulationStep, "Simulation delta must cover a step")
 	assert(Config.MaxPopulation >= 0 and Config.MaxPopulation % 1 == 0, "Population must be a nonnegative integer")
 	assert(Config.MaxHealth > 0 and Config.MoveSpeed >= 0, "Invalid creature health or speed")
+	assert(Config.FleeSpeed >= Config.MoveSpeed and Config.FleeDuration >= 0, "Invalid flee speed or duration")
 	assert(Config.IdleTimeMin >= 0 and Config.IdleTimeMax >= Config.IdleTimeMin, "Invalid idle times")
 
 	return setmetatable({
@@ -68,22 +71,35 @@ local function spawnCreature(self: Service)
 		position = position,
 		destination = randomPosition(self),
 		idleRemaining = 0,
+		fleeRemaining = 0,
+		fleeDirection = Vector3.zero,
 	}
 	self.live[creature.index] = creature
 	self.byPart[part] = creature
 	part.Parent = self.folder
 end
 
-function CreatureService.damage(self: Service, part: BasePart, amount: number)
+function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3): number?
 	local creature = self.byPart[part]
 	if not creature then
-		return
+		return nil
 	end
 
 	creature.health -= amount
 	if creature.health > 0 then
 		part:SetAttribute("Health", creature.health)
-		return
+		if Config.FleeDuration > 0 then
+			local away = creature.position - origin
+			local heading = Vector3.new(away.X, 0, away.Z)
+			if heading.Magnitude == 0 then
+				local angle = self.random:NextNumber(0, 2 * math.pi)
+				heading = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			end
+			creature.fleeDirection = heading.Unit
+			creature.fleeRemaining = Config.FleeDuration
+			creature.idleRemaining = 0
+		end
+		return creature.health
 	end
 
 	local lastIndex = #self.live
@@ -93,6 +109,55 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number)
 	self.live[lastIndex] = nil
 	self.byPart[part] = nil
 	part:Destroy()
+	return 0
+end
+
+local function reflectAxis(position: number, direction: number, halfExtent: number): (number, number)
+	if position >= -halfExtent and position <= halfExtent then
+		return position, direction
+	end
+
+	local width = 2 * halfExtent
+	local phase = (position + halfExtent) % (2 * width)
+	if phase < width then
+		return phase - halfExtent, direction
+	end
+	return 3 * halfExtent - phase, -direction
+end
+
+local function moveFleeing(self: Service, creature: Creature, dt: number)
+	local time = math.min(creature.fleeRemaining, dt)
+	local direction = creature.fleeDirection
+	local projected = creature.position - Arena.Center + direction * (Config.FleeSpeed * time)
+	local x, directionX = reflectAxis(projected.X, direction.X, self.halfX)
+	local z, directionZ = reflectAxis(projected.Z, direction.Z, self.halfZ)
+	creature.position = Arena.Center + Vector3.new(x, projected.Y, z)
+	creature.fleeDirection = Vector3.new(directionX, 0, directionZ)
+	creature.fleeRemaining -= time
+	if creature.fleeRemaining == 0 then
+		creature.destination = randomPosition(self)
+	end
+end
+
+local function moveWandering(self: Service, creature: Creature, dt: number): boolean
+	if creature.idleRemaining > 0 then
+		creature.idleRemaining -= dt
+		return false
+	end
+
+	local travel = Config.MoveSpeed * dt
+	local offset = creature.destination - creature.position
+	local distance = offset.Magnitude
+	if distance <= travel then
+		creature.position = creature.destination
+		creature.destination = randomPosition(self)
+		creature.idleRemaining = self.random:NextNumber(Config.IdleTimeMin, Config.IdleTimeMax)
+	elseif travel > 0 then
+		creature.position += offset * (travel / distance)
+	else
+		return false
+	end
+	return true
 end
 
 function CreatureService.update(self: Service, dt: number)
@@ -116,24 +181,12 @@ function CreatureService.update(self: Service, dt: number)
 
 	local elapsed = math.min(self.movementElapsed, Config.MaxSimulationDelta)
 	self.movementElapsed = 0
-	local travel = Config.MoveSpeed * elapsed
 	table.clear(self.moveParts)
 	table.clear(self.moveFrames)
 	for _, creature in self.live do
-		if creature.idleRemaining > 0 then
-			creature.idleRemaining -= elapsed
-			continue
-		end
-
-		local offset = creature.destination - creature.position
-		local distance = offset.Magnitude
-		if distance <= travel then
-			creature.position = creature.destination
-			creature.destination = randomPosition(self)
-			creature.idleRemaining = self.random:NextNumber(Config.IdleTimeMin, Config.IdleTimeMax)
-		elseif travel > 0 then
-			creature.position += offset * (travel / distance)
-		else
+		if creature.fleeRemaining > 0 then
+			moveFleeing(self, creature, elapsed)
+		elseif not moveWandering(self, creature, elapsed) then
 			continue
 		end
 

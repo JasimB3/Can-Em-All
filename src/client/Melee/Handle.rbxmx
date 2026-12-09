@@ -1,0 +1,189 @@
+<roblox version="4">
+  <Item class="Part" referent="RBXHandle">
+    <Properties>
+      <string name="Name">Handle</string>
+      <bool name="Anchored">false</bool>
+      <bool name="CanCollide">false</bool>
+      <bool name="CanTouch">false</bool>
+      <bool name="CanQuery">false</bool>
+      <bool name="Massless">true</bool>
+      <Color3uint8 name="Color3uint8">4282396984</Color3uint8>
+      <token name="Material">256</token>
+      <Vector3 name="size">
+        <X>0.34</X>
+        <Y>1</Y>
+        <Z>0.34</Z>
+      </Vector3>
+      <CoordinateFrame name="CFrame">
+        <X>0</X>
+        <Y>0</Y>
+        <Z>0</Z>
+        <R00>1</R00>
+        <R01>0</R01>
+        <R02>0</R02>
+        <R10>0</R10>
+        <R11>1</R11>
+        <R12>0</R12>
+        <R20>0</R20>
+        <R21>0</R21>
+        <R22>1</R22>
+      </CoordinateFrame>
+    </Properties>
+    <Item class="Part" referent="RBXGuard">
+      <Properties>
+        <string name="Name">Guard</string>
+        <bool name="Anchored">false</bool>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="Massless">true</bool>
+        <Color3uint8 name="Color3uint8">4291795031</Color3uint8>
+        <token name="Material">256</token>
+        <Vector3 name="size">
+          <X>0.92</X>
+          <Y>0.18</Y>
+          <Z>0.42</Z>
+        </Vector3>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>0.52</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+      </Properties>
+      <Item class="Weld" referent="RBXWeldGuard">
+        <Properties>
+          <string name="Name">HandleWeld</string>
+          <CoordinateFrame name="C0">
+            <X>0</X>
+            <Y>0.52</Y>
+            <Z>0</Z>
+            <R00>1</R00>
+            <R01>0</R01>
+            <R02>0</R02>
+            <R10>0</R10>
+            <R11>1</R11>
+            <R12>0</R12>
+            <R20>0</R20>
+            <R21>0</R21>
+            <R22>1</R22>
+          </CoordinateFrame>
+          <Ref name="Part0">RBXHandle</Ref>
+          <Ref name="Part1">RBXGuard</Ref>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Part" referent="RBXBlade">
+      <Properties>
+        <string name="Name">Blade</string>
+        <bool name="Anchored">false</bool>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="Massless">true</bool>
+        <Color3uint8 name="Color3uint8">4291550436</Color3uint8>
+        <token name="Material">256</token>
+        <Vector3 name="size">
+          <X>0.43</X>
+          <Y>2.14</Y>
+          <Z>0.2</Z>
+        </Vector3>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>1.65</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+      </Properties>
+      <Item class="Weld" referent="RBXWeldBlade">
+        <Properties>
+          <string name="Name">HandleWeld</string>
+          <CoordinateFrame name="C0">
+            <X>0</X>
+            <Y>1.65</Y>
+            <Z>0</Z>
+            <R00>1</R00>
+            <R01>0</R01>
+            <R02>0</R02>
+            <R10>0</R10>
+            <R11>1</R11>
+            <R12>0</R12>
+            <R20>0</R20>
+            <R21>0</R21>
+            <R22>1</R22>
+          </CoordinateFrame>
+          <Ref name="Part0">RBXHandle</Ref>
+          <Ref name="Part1">RBXBlade</Ref>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Part" referent="RBXPommel">
+      <Properties>
+        <string name="Name">Pommel</string>
+        <bool name="Anchored">false</bool>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="Massless">true</bool>
+        <Color3uint8 name="Color3uint8">4291795031</Color3uint8>
+        <token name="Material">256</token>
+        <Vector3 name="size">
+          <X>0.39</X>
+          <Y>0.19</Y>
+          <Z>0.39</Z>
+        </Vector3>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>-0.51</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+      </Properties>
+      <Item class="Weld" referent="RBXWeldPommel">
+        <Properties>
+          <string name="Name">HandleWeld</string>
+          <CoordinateFrame name="C0">
+            <X>0</X>
+            <Y>-0.51</Y>
+            <Z>0</Z>
+            <R00>1</R00>
+            <R01>0</R01>
+            <R02>0</R02>
+            <R10>0</R10>
+            <R11>1</R11>
+            <R12>0</R12>
+            <R20>0</R20>
+            <R21>0</R21>
+            <R22>1</R22>
+          </CoordinateFrame>
+          <Ref name="Part0">RBXHandle</Ref>
+          <Ref name="Part1">RBXPommel</Ref>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

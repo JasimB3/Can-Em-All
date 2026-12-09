@@ -8,7 +8,9 @@ local CreatureService = require(script.Parent.CreatureService)
 local MeleeService = require(script.Parent.MeleeService)
 
 local creatures = CreatureService.new(Arena.create())
-MeleeService.start(ReplicatedStorage:WaitForChild("FactorySwing") :: RemoteEvent, creatures)
+local swing = ReplicatedStorage:WaitForChild("FactorySwing") :: RemoteEvent
+local hit = ReplicatedStorage:WaitForChild("FactoryHit") :: RemoteEvent
+MeleeService.start(swing, hit, creatures)
 
 RunService.Heartbeat:Connect(function(dt)
 	creatures:update(dt)
