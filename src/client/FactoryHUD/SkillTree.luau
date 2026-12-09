@@ -5,6 +5,9 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Catalog = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForChild("UpgradeCatalog") :: ModuleScript)
 
+local Weapons = require(ReplicatedStorage.FactoryShared.WeaponCatalog)
+local Variants = require(ReplicatedStorage.FactoryShared.CreatureVariants)
+
 local Tree = {}
 
 local palette = {
@@ -215,6 +218,19 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			local meta = Catalog.Stats[key]
 			local prefix = if amount > 0 then "+" else ""
 			table.insert(changes, meta.label .. "  " .. prefix .. tostring(amount) .. meta.unit)
+		end
+		local unlock = node.unlock
+		if unlock then
+			if unlock.weapon then
+				table.insert(changes, "Weapon: " .. Weapons.ById[unlock.weapon].name)
+			end
+			if unlock.variant then
+				local variant = Variants.ById[unlock.variant]
+				table.insert(changes, string.format("Shared spawn pool: %s (weight %g)", variant.name, variant.weight))
+			end
+			for id, weight in unlock.weights or {} do
+				table.insert(changes, string.format("%s spawn weight  +%g", Variants.ById[id].name, weight))
+			end
 		end
 		table.sort(changes)
 		local required = {}

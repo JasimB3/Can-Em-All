@@ -25,6 +25,13 @@
 - The processor has a visible blue intake. Its native prompt and the client keyboard fallback use the same server validation and cooldown. The HUD reports the result of a deposit attempt.
 - Luau checks with Roblox API stubs verified HUD initialization, keyboard launch, tree mounting and node states, rejected and successful deposits, duplicate input handling, and sale payout. Rojo verifies the built client script's RunContext. Live Studio verification remains pending.
 
+## Milestone 4
+
+- Added eight configurable weapons across melee, projectile, hitscan, area, and continuous modes. Added skill-tree unlocks, Backpack switching, recoil and swing animations, sound hooks, and cartoon combat effects.
+- Added six creature variants with individual stats, spawn weights, and resource yields. Skill purchases unlock shared variants and can increase rare and golden weights without per-creature timers.
+- Rojo 7.7.1 builds the place and all Luau source compiles. Simulations with Roblox API stubs covered all eight attack behaviors, splash cover, hold release and expiry, all six creature variants, 300 creature bounds, all 38 skill purchases, and vacuum, processor, and currency regressions. An end-to-end golden kill with a drop bonus yielded 13 resources and paid $65 after vacuum collection, deposit, processing, and sales. Studio checks for the new models, visuals, and multiplayer replication remain pending.
+- The player confirmed the HUD, skill tree, processor, and two upgrades worked in the preceding build.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.

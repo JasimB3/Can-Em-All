@@ -1,5 +1,7 @@
 --!strict
 
+export type Unlock = { weapon: string?, variant: string?, weights: { [string]: number }? }
+
 export type Node = {
 	id: string,
 	name: string,
@@ -9,6 +11,7 @@ export type Node = {
 	requires: { string },
 	position: Vector2,
 	branch: string,
+	unlock: Unlock?,
 }
 
 local branches = {
@@ -41,10 +44,10 @@ local stats: { [string]: Stat } = table.freeze({
 local list: { Node } = {}
 local byId: { [string]: Node } = {}
 local function add(branch: string, id: string, name: string, description: string, price: number,
-	x: number, y: number, requires: { string }, effects: { [string]: number })
+	x: number, y: number, requires: { string }, effects: { [string]: number }, unlock: Unlock?)
 	local node = table.freeze({
 		branch = branch, id = id, name = name, description = description, price = price,
-		position = Vector2.new(x, y), requires = table.freeze(requires), effects = table.freeze(effects),
+		position = Vector2.new(x, y), requires = table.freeze(requires), effects = table.freeze(effects), unlock = if unlock then table.freeze(unlock) else nil,
 	})
 	assert(not byId[id], "Duplicate upgrade " .. id)
 	byId[id] = node
@@ -57,6 +60,14 @@ add("Combat", "long_blade", "Long Blade", "Strike creatures from farther away.",
 add("Combat", "tempered_steel", "Tempered Steel", "Hit harder with a reinforced blade.", 85, 556, 85, { "quick_grip" }, { MeleeDamage = 8 })
 add("Combat", "finishing_cut", "Finishing Cut", "Combine added reach with quicker strikes.", 155, 774, 130, { "tempered_steel", "long_blade" }, { MeleeRange = 2, MeleeCooldown = -0.06 })
 
+add("Combat", "wood_bat_license", "Wooden Bat", "Unlock a broad wooden bat for close-range attacks.", 10, 990, 85, {}, {}, { weapon = "wood_bat" })
+add("Combat", "metal_bat_license", "Metal Bat", "Unlock a heavier bat with a longer reach.", 35, 1208, 85, { "wood_bat_license", "honed_edge" }, {}, { weapon = "metal_bat" })
+add("Combat", "pistol_license", "Pistol", "Unlock a pistol that fires visible projectiles.", 45, 990, 175, { "honed_edge" }, {}, { weapon = "pistol" })
+add("Combat", "shotgun_license", "Shotgun", "Unlock a wide burst of short-range pellets.", 85, 1208, 175, { "pistol_license" }, {}, { weapon = "shotgun" })
+add("Combat", "machine_gun_license", "Machine Gun", "Unlock rapid fire while the trigger is held.", 120, 1426, 175, { "shotgun_license", "quick_grip" }, {}, { weapon = "machine_gun" })
+add("Combat", "rocket_license", "Rocket Launcher", "Unlock slow rockets with a circular splash.", 155, 1426, 85, { "metal_bat_license", "shotgun_license" }, {}, { weapon = "rocket_launcher" })
+add("Combat", "laser_license", "Laser Cannon", "Unlock a beam that deals damage while held on a target.", 220, 1644, 130, { "rocket_license", "machine_gun_license" }, {}, { weapon = "laser_cannon" })
+
 add("Vacuum", "wide_nozzle", "Wide Nozzle", "Pick up drops across a wider area.", 15, 120, 350, {}, { VacuumRange = 4 })
 add("Vacuum", "large_tank", "Large Tank", "Carry more resources each trip.", 35, 338, 305, { "wide_nozzle" }, { StorageCapacity = 12 })
 add("Vacuum", "fast_impeller", "Fast Impeller", "Pull resources toward the nozzle faster.", 40, 338, 395, { "wide_nozzle" }, { SuctionSpeed = 12 })
@@ -68,6 +79,15 @@ add("Creatures", "habitat", "Expanded Habitat", "Allow more creatures in the sha
 add("Creatures", "rich_drops", "Rich Drops", "Creatures you defeat drop extra resources.", 55, 338, 615, { "lure" }, { DropUnits = 1 })
 add("Creatures", "strong_lure", "Strong Lure", "Increase the shared refill rate again.", 90, 556, 525, { "habitat" }, { SpawnRate = 2 })
 add("Creatures", "thriving_arena", "Thriving Arena", "Increase the shared cap and your drop yield.", 175, 774, 570, { "strong_lure", "rich_drops" }, { Population = 18, DropUnits = 1 })
+
+add("Creatures", "fast_sightings", "Fast Sightings", "Add fast creatures to the shared spawn pool.", 30, 990, 525, { "lure" }, {}, { variant = "fast" })
+add("Creatures", "heavy_sightings", "Heavy Sightings", "Add heavy creatures to the shared spawn pool.", 55, 1208, 525, { "fast_sightings", "habitat" }, {}, { variant = "heavy" })
+add("Creatures", "rare_sightings", "Rare Sightings", "Add rare creatures with richer drops.", 70, 990, 615, { "rich_drops" }, {}, { variant = "rare" })
+add("Creatures", "giant_sightings", "Giant Sightings", "Add giant creatures with larger resource drops.", 100, 1426, 525, { "heavy_sightings" }, {}, { variant = "giant" })
+add("Creatures", "golden_sightings", "Golden Sightings", "Add golden creatures, the highest-yield variant.", 150, 1426, 615, { "rare_sightings", "giant_sightings" }, {}, { variant = "golden" })
+add("Creatures", "prismatic_lures", "Prismatic Lures", "Improve the odds of seeing rare and golden creatures.", 190, 1644, 570, { "golden_sightings" }, {}, {
+	weights = table.freeze({ rare = 8, golden = 5 }),
+})
 
 add("Factory", "tuned_press", "Tuned Press", "Process your batches faster.", 20, 120, 790, {}, { ProcessRate = 1 })
 add("Factory", "fast_belt", "Fast Belt", "Move every can faster on the shared belt.", 45, 338, 745, { "tuned_press" }, { BeltSpeed = 3 })

@@ -4,9 +4,10 @@ local Config = require(script.Parent.PresentationConfig)
 
 local HealthBar = {}
 
-function HealthBar.connect(remote: RemoteEvent, playerGui: PlayerGui, tool: Tool)
+function HealthBar.connect(remote: RemoteEvent, playerGui: PlayerGui)
 	local bar = Instance.new("BillboardGui")
 	bar.Name = "CreatureHealth"
+	bar.ResetOnSpawn = false
 	bar.Size = Config.HealthBarSize
 	bar.MaxDistance = Config.HealthBarMaxDistance
 	bar.Enabled = false
@@ -44,7 +45,10 @@ function HealthBar.connect(remote: RemoteEvent, playerGui: PlayerGui, tool: Tool
 		bar.Adornee = nil
 	end
 
-	local received = remote.OnClientEvent:Connect(function(target: BasePart?, health: number, maxHealth: number)
+	remote.OnClientEvent:Connect(function(event: string, target: BasePart?, health: number, maxHealth: number)
+		if event ~= "hit" then
+			return
+		end
 		clear()
 		if not target or not target:IsDescendantOf(workspace) then
 			return
@@ -73,12 +77,6 @@ function HealthBar.connect(remote: RemoteEvent, playerGui: PlayerGui, tool: Tool
 			expired = nil
 			clear()
 		end)
-	end)
-
-	tool.Destroying:Connect(function()
-		received:Disconnect()
-		clear()
-		bar:Destroy()
 	end)
 end
 

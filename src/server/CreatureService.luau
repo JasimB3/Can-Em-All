@@ -1,12 +1,40 @@
 --!strict
 
 local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Arena = require(script.Parent.Config.Arena)
 local Config = require(script.Parent.Config.Creatures)
 local Upgrades = require(script.Parent.UpgradeService)
+local Definitions = require(ReplicatedStorage.FactoryShared.CreatureVariants)
+local FactoryConfig = require(script.Parent.Config.Factory)
+local Variants = {}
+
+type Variant = {
+	id: string, name: string, health: number, speed: number, fleeSpeed: number, fleeDuration: number,
+	size: Vector3, color: Color3, yield: number, halfX: number, halfZ: number,
+}
+
+for id, definition in Definitions.ById do
+	local size = definition.size or Config.Size
+	local item: Variant = {
+		id = id, name = definition.name,
+		health = definition.health or Config.MaxHealth,
+		speed = definition.speed or Config.MoveSpeed,
+		fleeSpeed = definition.fleeSpeed or Config.FleeSpeed,
+		fleeDuration = definition.fleeDuration or Config.FleeDuration,
+		size = size, color = definition.color or Config.Color, yield = definition.yield or FactoryConfig.UnitsPerCreature,
+		halfX = (Arena.Size.X - size.X) / 2, halfZ = (Arena.Size.Y - size.Z) / 2,
+	}
+	assert(item.halfX > 0 and item.halfZ > 0 and size.Y > 0, "Creature must fit in the arena: " .. id)
+	assert(item.health > 0 and item.speed >= 0 and item.fleeSpeed >= item.speed and item.fleeDuration >= 0,
+		"Invalid creature variant: " .. id)
+	assert(definition.weight > 0 and item.yield >= 0 and item.yield % 1 == 0, "Invalid spawn weight or yield: " .. id)
+	Variants[id] = table.freeze(item)
+end
 
 type Creature = {
 	part: Part,
+	variant: Variant,
 	health: number,
 	index: number,
 	position: Vector3,
@@ -19,10 +47,7 @@ type Creature = {
 local CreatureService = {}
 CreatureService.__index = CreatureService
 
-function CreatureService.new(folder: Folder, onDeath: ((Vector3, Player?) -> ())?)
-	local halfX = (Arena.Size.X - Config.Size.X) / 2
-	local halfZ = (Arena.Size.Y - Config.Size.Z) / 2
-	assert(halfX > 0 and halfZ > 0, "Arena dimensions must exceed creature dimensions")
+function CreatureService.new(folder: Folder, onDeath: ((Vector3, Player?, number) -> ())?)
 	assert(Config.SpawnInterval > 0 and Config.SimulationStep > 0, "Intervals must be positive")
 	assert(Config.MaxSimulationDelta >= Config.SimulationStep, "Simulation delta must cover a step")
 	assert(Config.MaxPopulation >= 0 and Config.MaxPopulation % 1 == 0, "Population must be a nonnegative integer")
@@ -33,8 +58,9 @@ function CreatureService.new(folder: Folder, onDeath: ((Vector3, Player?) -> ())
 	return setmetatable({
 		folder = folder,
 		onDeath = onDeath,
-		halfX = halfX,
-		halfZ = halfZ,
+		weights = nil :: { [string]: number }?,
+		spawnTable = {} :: { { variant: Variant, threshold: number } },
+		totalWeight = 0,
 		random = Random.new(),
 		live = {} :: { Creature },
 		byPart = {} :: { [BasePart]: Creature },
@@ -47,31 +73,62 @@ end
 
 export type Service = typeof(CreatureService.new(nil :: any))
 
-local function randomPosition(self: Service): Vector3
-	return Arena.Center + Vector3.new(self.random:NextNumber(-self.halfX, self.halfX),
-		Config.Size.Y / 2, self.random:NextNumber(-self.halfZ, self.halfZ))
+local function randomPosition(self: Service, variant: Variant): Vector3
+	return Arena.Center + Vector3.new(self.random:NextNumber(-variant.halfX, variant.halfX),
+		variant.size.Y / 2, self.random:NextNumber(-variant.halfZ, variant.halfZ))
+end
+
+local function selectVariant(self: Service): Variant
+	local weights = Upgrades.spawnWeights()
+	if weights ~= self.weights then
+		self.weights = weights
+		self.totalWeight = 0
+		table.clear(self.spawnTable)
+		for _, id in Definitions.Order do
+			local weight = weights[id]
+			if weight then
+				self.totalWeight += weight
+				table.insert(self.spawnTable, { variant = Variants[id], threshold = self.totalWeight })
+			end
+		end
+	end
+
+	local roll = self.random:NextNumber(0, self.totalWeight)
+	for _, entry in self.spawnTable do
+		if roll < entry.threshold then
+			return entry.variant
+		end
+	end
+	return self.spawnTable[#self.spawnTable].variant
+end
+
+function CreatureService.queryFolder(self: Service): Folder
+	return self.folder
 end
 
 local function spawnCreature(self: Service)
-	local position = randomPosition(self)
+	local variant = selectVariant(self)
+	local position = randomPosition(self, variant)
 	local part = Instance.new("Part")
-	part.Name = "Creature"
-	part.Size = Config.Size
+	part.Name = if variant.id == "common" then "Creature" else variant.name .. " Creature"
+	part.Size = variant.size
 	part.Position = position
-	part.Color = Config.Color
+	part.Color = variant.color
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanTouch = false
 	part.CanQuery = true
 	part.CastShadow = false
-	part:SetAttribute("Health", Config.MaxHealth)
+	part:SetAttribute("Health", variant.health)
+	part:SetAttribute("Variant", variant.id)
 
 	local creature = {
 		part = part,
-		health = Config.MaxHealth,
+		variant = variant,
+		health = variant.health,
 		index = #self.live + 1,
 		position = position,
-		destination = randomPosition(self),
+		destination = randomPosition(self, variant),
 		idleRemaining = 0,
 		fleeRemaining = 0,
 		fleeDirection = Vector3.zero,
@@ -85,16 +142,16 @@ function CreatureService.contains(self: Service, part: BasePart): boolean
 	return self.byPart[part] ~= nil
 end
 
-function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3, killer: Player?): number?
+function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3, killer: Player?): (number?, number?)
 	local creature = self.byPart[part]
 	if not creature then
-		return nil
+		return nil, nil
 	end
 
 	creature.health -= amount
 	if creature.health > 0 then
 		part:SetAttribute("Health", creature.health)
-		if Config.FleeDuration > 0 then
+		if creature.variant.fleeDuration > 0 then
 			local away = creature.position - origin
 			local heading = Vector3.new(away.X, 0, away.Z)
 			if heading.Magnitude == 0 then
@@ -102,10 +159,10 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 				heading = Vector3.new(math.cos(angle), 0, math.sin(angle))
 			end
 			creature.fleeDirection = heading.Unit
-			creature.fleeRemaining = Config.FleeDuration
+			creature.fleeRemaining = creature.variant.fleeDuration
 			creature.idleRemaining = 0
 		end
-		return creature.health
+		return creature.health, creature.variant.health
 	end
 
 	local lastIndex = #self.live
@@ -116,9 +173,9 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	self.byPart[part] = nil
 	part:Destroy()
 	if self.onDeath then
-		self.onDeath(creature.position, killer)
+		self.onDeath(creature.position, killer, creature.variant.yield)
 	end
-	return 0
+	return 0, creature.variant.health
 end
 
 local function reflectAxis(position: number, direction: number, halfExtent: number): (number, number)
@@ -137,14 +194,14 @@ end
 local function moveFleeing(self: Service, creature: Creature, dt: number)
 	local time = math.min(creature.fleeRemaining, dt)
 	local direction = creature.fleeDirection
-	local projected = creature.position - Arena.Center + direction * (Config.FleeSpeed * time)
-	local x, directionX = reflectAxis(projected.X, direction.X, self.halfX)
-	local z, directionZ = reflectAxis(projected.Z, direction.Z, self.halfZ)
+	local projected = creature.position - Arena.Center + direction * (creature.variant.fleeSpeed * time)
+	local x, directionX = reflectAxis(projected.X, direction.X, creature.variant.halfX)
+	local z, directionZ = reflectAxis(projected.Z, direction.Z, creature.variant.halfZ)
 	creature.position = Arena.Center + Vector3.new(x, projected.Y, z)
 	creature.fleeDirection = Vector3.new(directionX, 0, directionZ)
 	creature.fleeRemaining -= time
 	if creature.fleeRemaining == 0 then
-		creature.destination = randomPosition(self)
+		creature.destination = randomPosition(self, creature.variant)
 	end
 end
 
@@ -154,12 +211,12 @@ local function moveWandering(self: Service, creature: Creature, dt: number): boo
 		return false
 	end
 
-	local travel = Config.MoveSpeed * dt
+	local travel = creature.variant.speed * dt
 	local offset = creature.destination - creature.position
 	local distance = offset.Magnitude
 	if distance <= travel then
 		creature.position = creature.destination
-		creature.destination = randomPosition(self)
+		creature.destination = randomPosition(self, creature.variant)
 		creature.idleRemaining = self.random:NextNumber(Config.IdleTimeMin, Config.IdleTimeMax)
 	elseif travel > 0 then
 		creature.position += offset * (travel / distance)

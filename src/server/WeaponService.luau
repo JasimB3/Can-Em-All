@@ -1,0 +1,305 @@
+--!strict
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local Shared = game:GetService("ReplicatedStorage").FactoryShared
+local Combat = require(Shared.CombatConfig)
+local Weapons = require(Shared.WeaponCatalog)
+local Tuning = require(script.Parent.Config.Weapons)
+local CreatureService = require(script.Parent.CreatureService)
+local Upgrades = require(script.Parent.UpgradeService)
+
+type State = {
+	nextRequest: number, nextAttack: number, expires: number, direction: Vector3,
+	heldTool: Tool?,
+}
+type Projectile = {
+	owner: Player, id: string, weapon: Weapons.Weapon, part: Part,
+	position: Vector3, direction: Vector3, remaining: number, params: RaycastParams,
+}
+
+local Service = {}
+Service.__index = Service
+local function equipped(player: Player): (Tool?, string?, BasePart?, Model?)
+	local character = player.Character
+	if not character or not character:IsDescendantOf(Workspace) then
+		return nil, nil, nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local head = character:FindFirstChild("Head")
+	local tool = character:FindFirstChildOfClass("Tool")
+	if not humanoid or humanoid.Health <= 0 or not head or not head:IsA("BasePart") or not tool or not tool.Enabled then
+		return nil, nil, nil, nil
+	end
+
+	local id = tool:GetAttribute("WeaponId")
+	if typeof(id) ~= "string" or not Upgrades.canUseWeapon(player, id) then
+		return nil, nil, nil, nil
+	end
+	return tool, id, head, character
+end
+
+function Service.new(remote: RemoteEvent, creatures: CreatureService.Service, root: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Projectiles"
+	folder.Parent = root
+
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = { creatures:queryFolder() }
+	return setmetatable({
+		remote = remote, creatures = creatures, folder = folder, overlap = overlap, random = Random.new(),
+		states = {} :: { [Player]: State }, projectiles = {} :: { Projectile },
+		moveParts = {} :: { BasePart }, moveFrames = {} :: { CFrame },
+	}, Service)
+end
+
+type Runtime = typeof(Service.new(nil :: any, nil :: any, nil :: any))
+
+local function rayParams(character: Model): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.IgnoreWater = true
+	return params
+end
+
+local function feedback(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3)
+	local health, maxHealth = self.creatures:damage(target, amount, origin, owner)
+	if health ~= nil and owner.Parent == Players then
+		self.remote:FireClient(owner, "hit", if health > 0 then target else nil, health, maxHealth)
+	end
+end
+
+local function emit(self: Runtime, owner: Player, id: string, kind: string, origin: Vector3,
+	finish: Vector3, impacted: boolean)
+	for _, player in Players:GetPlayers() do
+		local head = player.Character and player.Character:FindFirstChild("Head")
+		if player == owner or (head and head:IsA("BasePart")
+			and math.min((head.Position - origin).Magnitude, (head.Position - finish).Magnitude) <= Tuning.EffectDistance) then
+			self.remote:FireClient(player, "fx", owner.UserId, id, kind, origin, finish, impacted)
+		end
+	end
+end
+
+local function melee(self: Runtime, owner: Player, id: string, weapon: Weapons.Weapon,
+	origin: Vector3, direction: Vector3, params: RaycastParams)
+	local range = weapon.range + Upgrades.stat(owner, "MeleeRange") - Combat.Range
+	local amount = weapon.damage + Upgrades.stat(owner, "MeleeDamage") - Combat.Damage
+	local reach = direction * range
+	local hit = Workspace:Raycast(origin, reach, params)
+	local target = hit and hit.Instance
+	if not target or not self.creatures:contains(target) then
+		target = nil
+		local radius = weapon.aimRadius or 0
+		local sweep = if radius > 0 then Workspace:Spherecast(origin, radius, reach, params) else nil
+		if sweep and self.creatures:contains(sweep.Instance) and (sweep.Position - origin).Magnitude <= range then
+			local sight = Workspace:Raycast(origin, sweep.Instance.Position - origin, params)
+			if sight and sight.Instance == sweep.Instance then
+				target, hit = sight.Instance, sight
+			end
+		end
+	end
+	local finish = if hit then hit.Position else origin + reach
+	emit(self, owner, id, "swing", origin, finish, target ~= nil)
+	if target then
+		feedback(self, owner, target, amount, origin)
+	end
+end
+
+local function hitscan(self: Runtime, owner: Player, id: string, weapon: Weapons.Weapon,
+	origin: Vector3, aim: Vector3, params: RaycastParams)
+	local pellets = weapon.pellets or 1
+	local spread = weapon.spread or 0
+	local up = if math.abs(aim.Y) > 0.98 then Vector3.xAxis else Vector3.yAxis
+	local basis = if spread > 0 then CFrame.lookAt(Vector3.zero, aim, up) else nil
+	local hits: { [BasePart]: number } = {}
+	local finish = origin + aim * weapon.range
+	local impacted = false
+	for i = 1, pellets do
+		local direction = aim
+		if basis and (i > 1 or pellets == 1) then
+			direction = (aim + basis.RightVector * self.random:NextNumber(-spread, spread)
+				+ basis.UpVector * self.random:NextNumber(-spread, spread)).Unit
+		end
+		local hit = Workspace:Raycast(origin, direction * weapon.range, params)
+		if i == 1 and hit then
+			finish, impacted = hit.Position, true
+		end
+		if hit and self.creatures:contains(hit.Instance) then
+			local amount = if weapon.mode == "Continuous" then weapon.damage * weapon.interval else weapon.damage
+			hits[hit.Instance] = (hits[hit.Instance] or 0) + amount
+		end
+	end
+	emit(self, owner, id, if weapon.mode == "Continuous" then "beam" else "trace", origin, finish, impacted)
+	for target, amount in hits do
+		feedback(self, owner, target, amount, origin)
+	end
+end
+
+local function launch(self: Runtime, owner: Player, id: string, weapon: Weapons.Weapon,
+	origin: Vector3, direction: Vector3, params: RaycastParams)
+	if #self.projectiles >= Tuning.MaxProjectiles then
+		return
+	end
+	local part = Instance.new("Part")
+	part.Name = "Shot"
+	part.Shape = Enum.PartType.Ball
+	local size = if weapon.blastRadius then Tuning.RocketSize else Tuning.ProjectileSize
+	part.Size = Vector3.one * size
+	part.Position = origin
+	part.Color = weapon.color
+	part.Material = Enum.Material.Neon
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	part.Parent = self.folder
+	table.insert(self.projectiles, {
+		owner = owner, id = id, weapon = weapon, part = part, position = origin,
+		direction = direction, remaining = weapon.range, params = params,
+	})
+	emit(self, owner, id, "launch", origin, origin, false)
+end
+
+local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: number, direct: BasePart?)
+	if direct and self.creatures:contains(direct) then
+		feedback(self, shot.owner, direct, shot.weapon.damage, center)
+	end
+	for _, target in Workspace:GetPartBoundsInRadius(center, radius, self.overlap) do
+		if target == direct or not self.creatures:contains(target) then
+			continue
+		end
+		local offset = target.Position - center
+		if offset.Magnitude <= radius then
+			local sight = if offset.Magnitude > 0 then Workspace:Raycast(center, offset, shot.params) else nil
+			if not sight or sight.Instance == target then
+				feedback(self, shot.owner, target, shot.weapon.damage, center)
+			end
+		end
+	end
+end
+
+local function fire(self: Runtime, player: Player, id: string, head: BasePart,
+	character: Model, state: State, now: number)
+	if now < state.nextAttack then
+		return
+	end
+	local weapon = Weapons.ById[id]
+	local interval = weapon.interval
+	if weapon.mode == "Melee" then
+		interval = math.max(Tuning.MinimumInterval, interval + Upgrades.stat(player, "MeleeCooldown") - Combat.Cooldown)
+	end
+	state.nextAttack = now + interval
+
+	local origin = head.Position
+	local params = rayParams(character)
+	if weapon.mode == "Melee" then
+		melee(self, player, id, weapon, origin, state.direction, params)
+	elseif weapon.mode == "Projectile" or weapon.mode == "Area" then
+		launch(self, player, id, weapon, origin, state.direction, params)
+	else
+		hitscan(self, player, id, weapon, origin, state.direction, params)
+	end
+end
+
+function Service.connect(self: Runtime)
+	Players.PlayerRemoving:Connect(function(player)
+		self.states[player] = nil
+	end)
+	self.remote.OnServerEvent:Connect(function(player: Player, action: unknown, direction: unknown)
+		local state = self.states[player]
+		if action == "stop" then
+			if state then
+				state.heldTool = nil
+			end
+			return
+		end
+		if (action ~= "press" and action ~= "hold") or typeof(direction) ~= "Vector3" then
+			return
+		end
+		local magnitude = direction.Magnitude
+		if not (magnitude > 0 and magnitude < math.huge) then
+			return
+		end
+		local now = os.clock()
+		if state and now < state.nextRequest then
+			return
+		end
+		local tool, id, head, character = equipped(player)
+		if not tool or not id or not head or not character then
+			return
+		end
+		local weapon = Weapons.ById[id]
+		if action == "hold" and not weapon.automatic then
+			return
+		end
+		if not state then
+			state = { nextRequest = 0, nextAttack = 0, expires = 0, direction = direction.Unit }
+			self.states[player] = state
+		end
+		state.nextRequest = now + Tuning.MinRequestInterval
+		state.direction = direction.Unit
+		if weapon.automatic then
+			state.heldTool = tool
+			state.expires = now + Tuning.HoldTimeout
+		else
+			state.heldTool = nil
+		end
+		fire(self, player, id, head, character, state, now)
+	end)
+end
+
+function Service.update(self: Runtime, dt: number)
+	local now = os.clock()
+	for player, state in self.states do
+		if state.heldTool then
+			local tool, id, head, character = equipped(player)
+			if tool ~= state.heldTool or now >= state.expires then
+				state.heldTool = nil
+			elseif id and head and character then
+				fire(self, player, id, head, character, state, now)
+			end
+		end
+	end
+
+	table.clear(self.moveParts)
+	table.clear(self.moveFrames)
+	local elapsed = math.min(dt, Tuning.MaxProjectileDelta)
+	for i = #self.projectiles, 1, -1 do
+		local shot = self.projectiles[i]
+		local speed = assert(shot.weapon.projectileSpeed)
+		local distance = math.min(shot.remaining, speed * elapsed)
+		local offset = shot.direction * distance
+		if shot.owner.Parent ~= Players then
+			shot.part:Destroy()
+			table.remove(self.projectiles, i)
+			continue
+		end
+
+		local hit = Workspace:Raycast(shot.position, offset, shot.params)
+		shot.remaining -= distance
+		if hit or shot.remaining <= 0 then
+			local center = if hit then hit.Position else shot.position + offset
+			local radius = shot.weapon.blastRadius
+			if radius then
+				shot.params.RespectCanCollide = true
+				local splashOrigin = if hit then center + hit.Normal * Tuning.ImpactOffset else center
+				splash(self, shot, splashOrigin, radius, if hit then hit.Instance else nil)
+			elseif hit and self.creatures:contains(hit.Instance) then
+				feedback(self, shot.owner, hit.Instance, shot.weapon.damage, shot.position)
+			end
+			if hit or radius then
+				emit(self, shot.owner, shot.id, if radius then "blast" else "impact", center, center, true)
+			end
+			shot.part:Destroy()
+			table.remove(self.projectiles, i)
+		else
+			shot.position += offset
+			table.insert(self.moveParts, shot.part)
+			table.insert(self.moveFrames, CFrame.new(shot.position))
+		end
+	end
+	if #self.moveParts > 0 then
+		Workspace:BulkMoveTo(self.moveParts, self.moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+return Service

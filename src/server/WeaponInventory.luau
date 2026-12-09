@@ -1,0 +1,90 @@
+--!strict
+
+local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage").FactoryShared
+local Weapons = require(Shared.WeaponCatalog)
+local Upgrades = require(script.Parent.UpgradeService)
+
+local Inventory = {}
+local templates: { [string]: Tool } = {}
+
+local function makePart(name: string, size: Vector3, color: Color3, position: Vector3): Part
+	local item = Instance.new("Part")
+	item.Name, item.Size, item.Color, item.Position = name, size, color, position
+	item.CanCollide, item.CanTouch, item.CanQuery, item.Massless = false, false, false, true
+	return item
+end
+
+local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = weapon.name
+	tool.ToolTip = if weapon.automatic then "Hold to fire" elseif weapon.mode == "Melee" then "Click to swing" else "Click to fire"
+	tool.CanBeDropped = false
+	tool:SetAttribute("WeaponId", id)
+
+	local size = assert(weapon.barrel)
+	local handle = makePart("Handle", Vector3.new(0.34, 0.74, 0.34), Color3.fromRGB(48, 55, 69), Vector3.zero)
+	handle.Parent = tool
+	local melee = weapon.mode == "Melee"
+	local offset = if melee then Vector3.new(0, size.Y / 2 + 0.18, 0)
+		else Vector3.new(0, 0.5, -size.Z / 2 + 0.18)
+	local body = makePart("Body", size, weapon.color, offset)
+	body.Material = if id == "wood_bat" then Enum.Material.Wood else Enum.Material.SmoothPlastic
+	body.Parent = handle
+	local joint = Instance.new("WeldConstraint")
+	joint.Part0, joint.Part1 = handle, body
+	joint.Parent = body
+	return tool
+end
+
+local function hasWeapon(container: Instance?, id: string): boolean
+	if container then
+		for _, item in container:GetChildren() do
+			if item:IsA("Tool") and item:GetAttribute("WeaponId") == id then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function Inventory.grant(player: Player, id: string)
+	local template = templates[id]
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if template and backpack and Upgrades.canUseWeapon(player, id)
+		and not hasWeapon(backpack, id) and not hasWeapon(player.Character, id) then
+		template:Clone().Parent = backpack
+	end
+end
+
+function Inventory.start()
+	for id, weapon in Weapons.ById do
+		if not weapon.starter then
+			templates[id] = makeTemplate(id, weapon)
+		end
+	end
+
+	local function watch(player: Player)
+		local function grantOwned()
+			for _, id in Weapons.Order do
+				Inventory.grant(player, id)
+			end
+		end
+		player.CharacterAdded:Connect(function()
+			task.defer(grantOwned)
+		end)
+		player.ChildAdded:Connect(function(child)
+			if child:IsA("Backpack") then
+				task.defer(grantOwned)
+			end
+		end)
+		grantOwned()
+	end
+
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+end
+
+return Inventory

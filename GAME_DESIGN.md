@@ -22,11 +22,18 @@ Combat, vacuum, drop yield, personal processing rate, deposit reach, and sale va
 
 Rebirths, monetization, and permanent saving remain outside the prototype.
 
+## Milestone 4
+
+The starter sword stays available. Seven additional weapons unlock through Combat purchases and can be equipped from the Backpack. The bats and sword strike at close range. The pistol fires a traveling shot, the shotgun and machine gun use hitscan, rockets apply area damage at impact, and the laser deals continuous damage in discrete server ticks. Weapon effects are stylized flashes, particles, and beams. Optional audio IDs are configurable per weapon.
+
+Common creatures start in the arena. Players unlock fast, heavy, rare, giant, and golden creatures in the Creatures branch. The server rolls against relative spawn weights across the active pool. Connected players contribute their unlocks, with the highest eligible weight per variant used across the server. Existing creatures keep their stats when the pool changes. A kill drops the variant's configured yield plus the killer's existing drop bonuses, then follows the same vacuum, processing, and payout rules.
+
 ## Runtime design
 
 - `Main.server.luau` builds the arena and connects one server Heartbeat. `CreatureService` owns spawn timing, population, movement, and health.
 - Creatures use one anchored, queryable part each. Movement is throttled and submitted in one `BulkMoveTo` call per movement update. Destination bounds account for the creature footprint. A part lookup and swap removal keep hit resolution and removal independent of population size.
-- The client sends only an aim direction. `MeleeService` checks the player's living character and equipped tool, rate-limits requests per player, and raycasts from the server's current head position. The first visible part within reach can take damage if it belongs to the creature registry. The server reports successful hits to the attacker. The client reuses one health bar and plays the swing locally.
+- `WeaponService` accepts aim and trigger intent. The server validates the equipped weapon's unlock, attack interval and active character, and resolves melee, raycasts, swept projectiles, and splash line of sight. Shotgun pellets are grouped per creature before damage. Automatic fire requires a refreshed hold from the equipped tool. The client handles animation, the health bar, tracers, and particles.
+- Each creature caches its variant definition on spawn. Weighted tables are rebuilt when the active pool changes, and movement still uses the existing shared batch update. Bounds use each variant's footprint.
 - All clients see server-replicated part transforms. The flat arena uses straight-line wandering. Larger populations may make transform replication the limiting cost, so profile a multi-client Studio session before increasing the default population.
 
 - Creature deaths pass a world position to `ResourceDrops`. Ground piles are indexed by X/Z grid cell. `VacuumService` accepts hold intent and validates equipment, range, line of sight, claim cadence, and remaining storage. A claimed unit is reserved for one collector until arrival or cancellation.

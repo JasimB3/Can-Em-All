@@ -4,11 +4,12 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "FactoryShared": { "$path": "src/shared" },
-      "FactorySwing": { "$className": "RemoteEvent" },
+      "FactoryCombat": { "$className": "RemoteEvent" },
       "FactoryVacuum": { "$className": "RemoteEvent" },
       "FactoryUpgrade": { "$className": "RemoteEvent" },
       "FactoryDeposit": { "$className": "RemoteEvent" },
-      "FactoryClient": { "$path": "src/client/FactoryHUD" }
+      "FactoryClient": { "$path": "src/client/FactoryHUD" },
+      "WeaponClient": { "$path": "src/client/Weapons" }
     },
     "ServerScriptService": {
       "FactoryServer": { "$path": "src/server" }
@@ -17,7 +18,7 @@
       "$properties": { "CameraMode": "LockFirstPerson" }
     },
     "StarterPack": {
-      "Melee": { "$path": "src/client/Melee" },
+      "Sword": { "$path": "src/client/Melee", "$attributes": { "WeaponId": "sword" } },
       "Vacuum": { "$path": "src/client/Vacuum" }
     }
   }

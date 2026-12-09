@@ -5,7 +5,8 @@ local RunService = game:GetService("RunService")
 
 local Arena = require(script.Parent.Arena)
 local CreatureService = require(script.Parent.CreatureService)
-local MeleeService = require(script.Parent.MeleeService)
+local WeaponService = require(script.Parent.WeaponService)
+local WeaponInventory = require(script.Parent.WeaponInventory)
 local FactoryConfig = require(script.Parent.Config.Factory)
 local PlayerEconomy = require(script.Parent.PlayerEconomy)
 local ResourceDrops = require(script.Parent.ResourceDrops)
@@ -19,14 +20,17 @@ assert(FactoryConfig.UpdateInterval > 0 and FactoryConfig.MaxUpdateDelta >= Fact
 local creatureFolder = Arena.create()
 local root = assert(creatureFolder.Parent)
 local drops = ResourceDrops.new(root)
-local creatures = CreatureService.new(creatureFolder, function(position, killer)
-	drops:add(position, Upgrades.stat(killer, "DropUnits"))
+local creatures = CreatureService.new(creatureFolder, function(position, killer, creatureYield)
+	local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature
+	drops:add(position, creatureYield + bonus)
 end)
 PlayerEconomy.start()
 
-local swing = ReplicatedStorage:WaitForChild("FactorySwing") :: RemoteEvent
+local combat = ReplicatedStorage:WaitForChild("FactoryCombat") :: RemoteEvent
 local vacuumRemote = ReplicatedStorage:WaitForChild("FactoryVacuum") :: RemoteEvent
-MeleeService.start(swing, creatures)
+local weapons = WeaponService.new(combat, creatures, root)
+weapons:connect()
+WeaponInventory.start()
 
 local vacuum = VacuumService.new(vacuumRemote, drops)
 local deposit = ReplicatedStorage:FindFirstChild("FactoryDeposit")
@@ -35,6 +39,7 @@ local elapsed = 0
 
 RunService.Heartbeat:Connect(function(dt)
 	creatures:update(dt)
+	weapons:update(dt)
 	elapsed += dt
 	if elapsed >= FactoryConfig.UpdateInterval then
 		local step = math.min(elapsed, FactoryConfig.MaxUpdateDelta)
@@ -48,7 +53,7 @@ end)
 task.defer(function()
 	local remote = ReplicatedStorage:WaitForChild("FactoryUpgrade", 10)
 	if remote and remote:IsA("RemoteEvent") then
-		Upgrades.start(remote)
+		Upgrades.start(remote, WeaponInventory.grant)
 	else
 		warn("FactoryUpgrade is missing. Base gameplay is still available.")
 	end
