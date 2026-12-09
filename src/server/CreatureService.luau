@@ -18,7 +18,7 @@ type Creature = {
 local CreatureService = {}
 CreatureService.__index = CreatureService
 
-function CreatureService.new(folder: Folder)
+function CreatureService.new(folder: Folder, onDeath: ((Vector3) -> ())?)
 	local halfX = (Arena.Size.X - Config.Size.X) / 2
 	local halfZ = (Arena.Size.Y - Config.Size.Z) / 2
 	assert(halfX > 0 and halfZ > 0, "Arena dimensions must exceed creature dimensions")
@@ -31,6 +31,7 @@ function CreatureService.new(folder: Folder)
 
 	return setmetatable({
 		folder = folder,
+		onDeath = onDeath,
 		halfX = halfX,
 		halfZ = halfZ,
 		random = Random.new(),
@@ -113,6 +114,9 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	self.live[lastIndex] = nil
 	self.byPart[part] = nil
 	part:Destroy()
+	if self.onDeath then
+		self.onDeath(creature.position)
+	end
 	return 0
 end
 

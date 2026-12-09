@@ -4,16 +4,21 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "FactoryShared": { "$path": "src/shared" },
-      "FactorySwing": { "$className": "RemoteEvent" }
+      "FactorySwing": { "$className": "RemoteEvent" },
+      "FactoryVacuum": { "$className": "RemoteEvent" }
     },
     "ServerScriptService": {
       "FactoryServer": { "$path": "src/server" }
     },
     "StarterPlayer": {
-      "$properties": { "CameraMode": "LockFirstPerson" }
+      "$properties": { "CameraMode": "LockFirstPerson" },
+      "StarterPlayerScripts": {
+        "FactoryHUD": { "$path": "src/client/FactoryHUD" }
+      }
     },
     "StarterPack": {
-      "Melee": { "$path": "src/client/Melee" }
+      "Melee": { "$path": "src/client/Melee" },
+      "Vacuum": { "$path": "src/client/Vacuum" }
     }
   }
 }

@@ -1,6 +1,6 @@
 # Creature Factory
 
-A Luau and Rojo prototype for the first milestone of a Roblox incremental factory game. The test place uses built-in parts and Roblox's standard character and hotbar.
+A Luau and Rojo prototype for a Roblox incremental factory game. The test place uses built-in parts and Roblox's standard character and hotbar.
 
 ## Launch with Rojo and Roblox Studio
 
@@ -17,6 +17,13 @@ A Luau and Rojo prototype for the first milestone of a Roblox incremental factor
 
 Open the freshly built place for a quick test. If Play is already running when you sync a combat update, stop and restart Play so the server and the equipped tool reload from the same build. Rojo is needed for live source sync.
 
+## Run the factory loop
+
+1. Defeat a creature with **Melee**. Look for the blue drop where it fell.
+2. Equip **Vacuum**, get within 12 studs, and hold the primary mouse button. Watch the drop travel toward the nozzle and the storage count increase when it arrives.
+3. Walk to the orange **Processor** on the left of the spawn pad. Approach its front and press **E** when the deposit prompt appears.
+4. Watch individual cans travel along the conveyor into the green **Sell zone**. Each sale adds $5 to the depositing player's HUD.
+
 ## Studio smoke test
 
 - Verify the camera starts in first person and stays there when zooming out. Verify the sword appears in the character’s hand and the reticle appears while Melee is equipped. Swing at empty space and check that the sword strikes and returns to its resting pose. Unequip mid-swing, then re-equip and check the resting pose.
@@ -25,6 +32,9 @@ Open the freshly built place for a quick test. If Play is already running when y
 - Hit a creature once and check that a health bar follows it. Hit another creature to move the bar, wait four seconds to hide it, or finish the creature to clear it immediately.
 - Try swinging with empty space under the reticle, from out of range, and through the brown cover near the entrance. Verify a creature behind the cover keeps its health. Repeated clicks closer than the configured cooldown should produce at most one accepted swing per cooldown.
 - Use Studio's **Server & Clients** test mode with two players. Confirm both clients see the same creatures and that health changes, fleeing, and removal agree across clients. The bar should appear for the player who landed a hit. Observe from the other client to check that the player holds the sword and its parts stay attached. Reset a player and verify their new character is still in first person and receives Melee.
+- Kill a creature and wait before collecting. Confirm the drop remains on the ground and vacuuming does nothing out of range or from behind solid cover. Fill storage to 24 and verify additional drops stay on the ground. Releasing stops new pickups. Unequipping or dying during suction should put any uncollected units back on the ground.
+- Deposit several units. Confirm storage drops immediately, cans appear individually, and money changes only after each can reaches the green zone. Reset the player and confirm their storage and money survive the respawn.
+- With two players, try vacuuming the same single resource. Only one storage count should increase. Deposit from both players, observe FIFO processing, and verify each can pays the player who deposited its resource. Test a full queue by temporarily lowering `QueueCapacity` and confirm excess resources stay in storage.
 - For a load check, set `MaxPopulation = 300` and `SpawnInterval = 0.02`. Restart Play, allow the population to fill, then inspect server and client frame times and replication in the Studio MicroProfiler and developer console. Restore the defaults afterward if desired.
 
 ## Configuration
@@ -34,6 +44,8 @@ Open the freshly built place for a quick test. If Play is already running when y
 | `src/server/Config/Arena.luau` | Rectangle center and X/Z dimensions, floor, player spawn, visual border and cover |
 | `src/server/Config/Creatures.luau` | Creature size and color, health, wander and flee speeds in studs per second, flee duration, spawn interval in seconds, population cap, idle times and movement update interval |
 | `src/shared/CombatConfig.luau` | Damage, reach and aim tolerance in studs, and cooldown in seconds |
+| `src/shared/VacuumConfig.luau` | Vacuum range, suction speed, collections per second, capacity and hold timing |
+| `src/server/Config/Factory.luau` | Resource yield, pile cell size, factory layout, deposit range, queue capacity, processing rate, conveyor speed, can spacing and sale reward |
 | `src/client/Melee/PresentationConfig.luau` | Health bar visibility and swing motion |
 | `default.project.json` | First-person camera lock and Roblox instance mappings |
 

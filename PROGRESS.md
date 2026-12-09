@@ -7,7 +7,15 @@
 - Added Rojo project mappings and contributor documentation.
 - Added a welded placeholder sword with a local swing, a temporary health bar for the last creature hit, and server-side fleeing after surviving hits.
 
+## Milestone 2
+
+- Added persistent-on-ground creature drops, hold-to-vacuum suction, server-side collection limits, and a storage and money HUD.
+- Added a shared processor, individual cans on a conveyor, a selling zone, and owner-specific payouts. All balances are scoped to the current server session.
+- Extended the Studio checklist to cover the factory loop, capacity, simultaneous claims, and multiplayer sale ownership.
+
 ## Verification
+
+- Milestone 2 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A standalone simulation with Roblox API stubs passed simultaneous claims, stack handling, storage capacity, interrupted suction, deposit validation, conveyor travel, owner-specific payouts, and disconnect cleanup. The existing melee simulation also passed. Studio playtesting remains pending.
 
 - Rojo 7.7.1 builds and serves the place. The built file was checked for the camera mode, script placement, tool, and remote. All Luau source files compile with the standalone Luau compiler.
 - The combat update builds in Rojo and compiles in Luau. The built place contains the sword welds and hit feedback remote. A standalone simulation check with Roblox API stubs covered damage, flee speed and direction, boundary reflection, timer refresh and expiry, and lethal removal.

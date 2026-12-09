@@ -1,0 +1,151 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Config = require(ReplicatedStorage.FactoryShared.VacuumConfig)
+local Economy = require(script.Parent.PlayerEconomy)
+local Drops = require(script.Parent.ResourceDrops)
+
+type Flight = { part: Part, ground: Vector3, position: Vector3 }
+type Session = {
+	expires: number,
+	nextRefresh: number,
+	nextClaim: number,
+	flights: { Flight },
+}
+
+local Vacuum = {}
+Vacuum.__index = Vacuum
+
+local function equipped(player: Player): (Tool?, BasePart?, Model?)
+	local character = player.Character
+	if not character or not character:IsDescendantOf(Workspace) then
+		return nil, nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local tool = character:FindFirstChild(Config.ToolName)
+	if not humanoid or humanoid.Health <= 0 or not tool or not tool:IsA("Tool") or not tool.Enabled then
+		return nil, nil, nil
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local handle = tool:FindFirstChild("Handle")
+	if not root or not root:IsA("BasePart") or not handle or not handle:IsA("BasePart")
+		or not ((handle.Position - root.Position).Magnitude <= Config.MaxHandleDistance) then
+		return nil, nil, nil
+	end
+	return tool, handle, character
+end
+
+function Vacuum.new(remote: RemoteEvent, drops: Drops.Service)
+	assert(Config.Range > 0 and Config.SuctionSpeed > 0 and Config.CollectionsPerSecond > 0, "Invalid vacuum tuning")
+	assert(Config.StorageCapacity > 0 and Config.StorageCapacity % 1 == 0, "Invalid storage capacity")
+	assert(Config.MinRefreshInterval > 0 and Config.HoldRefreshInterval >= Config.MinRefreshInterval
+		and Config.HoldTimeout > Config.HoldRefreshInterval + Config.MinRefreshInterval, "Invalid vacuum hold timing")
+	assert(Config.MaxHandleDistance > 0, "Invalid vacuum handle distance")
+	local self = setmetatable({
+		drops = drops,
+		sessions = {} :: { [Player]: Session },
+		moveParts = {} :: { BasePart },
+		moveFrames = {} :: { CFrame },
+		sightParams = RaycastParams.new(),
+	}, Vacuum)
+	self.sightParams.RespectCanCollide = true
+	self.sightParams.IgnoreWater = true
+
+	remote.OnServerEvent:Connect(function(player: Player, held: unknown)
+		local state = self.sessions[player]
+		if held == false then
+			if state then
+				state.expires = 0
+			end
+			return
+		end
+		local now = os.clock()
+		if held ~= true or (state and now < state.nextRefresh) or not equipped(player) then
+			return
+		end
+		if not state then
+			state = { expires = 0, nextRefresh = 0, nextClaim = 0, flights = {} }
+			self.sessions[player] = state
+		end
+		state.nextRefresh = now + Config.MinRefreshInterval
+		state.expires = now + Config.HoldTimeout
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		local state = self.sessions[player]
+		if state then
+			for _, flight in state.flights do
+				drops:add(flight.ground, 1, flight.part)
+			end
+			self.sessions[player] = nil
+		end
+	end)
+
+	return self
+end
+
+type Service = typeof(Vacuum.new(nil :: any, nil :: any))
+
+function Vacuum.update(self: Service, dt: number)
+	local now = os.clock()
+	local travel = Config.SuctionSpeed * dt
+	table.clear(self.moveParts)
+	table.clear(self.moveFrames)
+
+	for player, state in self.sessions do
+		if state.expires <= now and #state.flights == 0 then
+			continue
+		end
+
+		local _, handle, character = equipped(player)
+		if not handle or not character then
+			for _, flight in state.flights do
+				self.drops:add(flight.ground, 1, flight.part)
+			end
+			table.clear(state.flights)
+			state.expires = 0
+			continue
+		end
+
+		local nozzle = handle.CFrame:PointToWorldSpace(Config.NozzleOffset)
+		self.sightParams.FilterDescendantsInstances = { character }
+		if state.expires > now and now >= state.nextClaim
+			and Economy.resources(player) + #state.flights < Config.StorageCapacity then
+			state.nextClaim = now + 1 / Config.CollectionsPerSecond
+			local part, ground = self.drops:claim(nozzle, Config.Range, self.sightParams)
+			if part and ground then
+				table.insert(state.flights, { part = part, ground = ground, position = ground })
+			end
+		end
+
+		-- Already claimed resources finish their short trip when the button is released.
+		for i = #state.flights, 1, -1 do
+			local flight = state.flights[i]
+			local offset = nozzle - flight.position
+			local distance = offset.Magnitude
+			if distance > Config.Range then
+				self.drops:add(flight.ground, 1, flight.part)
+				table.remove(state.flights, i)
+			elseif distance <= travel then
+				if not Workspace:Raycast(nozzle, flight.position - nozzle, self.sightParams) and Economy.collect(player) then
+					flight.part:Destroy()
+				else
+					self.drops:add(flight.ground, 1, flight.part)
+				end
+				table.remove(state.flights, i)
+			else
+				flight.position += offset * (travel / distance)
+				table.insert(self.moveParts, flight.part)
+				table.insert(self.moveFrames, CFrame.new(flight.position))
+			end
+		end
+	end
+
+	if #self.moveParts > 0 then
+		Workspace:BulkMoveTo(self.moveParts, self.moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+return Vacuum
