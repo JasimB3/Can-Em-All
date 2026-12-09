@@ -4,7 +4,7 @@ A Luau and Rojo prototype for the first milestone of a Roblox incremental factor
 
 ## Launch with Rojo and Roblox Studio
 
-1. Clone the repository or extract the source ZIP. Install Roblox Studio, [Rojo 7.5.1](https://github.com/rojo-rbx/rojo/releases/tag/v7.5.1), and the Rojo Studio plugin. With [Aftman](https://github.com/LPGhatguy/aftman) installed, run `aftman install` in the project folder to install the pinned CLI. If needed, run `rojo plugin install` and restart Studio.
+1. Clone the repository or extract the source ZIP. Install Roblox Studio, [Rojo 7.7.1](https://github.com/rojo-rbx/rojo/releases/tag/v7.7.1), and the Rojo Studio plugin. With [Aftman](https://github.com/LPGhatguy/aftman) installed, run `aftman install` in the project folder to install the pinned CLI. If needed, run `rojo plugin install` and restart Studio.
 2. From the folder containing `default.project.json`, build and serve the place:
 
    ```sh
