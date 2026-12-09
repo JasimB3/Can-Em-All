@@ -10,7 +10,32 @@ local CreatureConfig = require(script.Parent.Config.Creatures)
 
 local MeleeService = {}
 
-function MeleeService.start(remote: RemoteEvent, feedback: RemoteEvent, creatures: CreatureService.Service)
+local function findTarget(creatures: CreatureService.Service, origin: Vector3,
+	direction: Vector3, params: RaycastParams): BasePart?
+	local reach = direction * Config.Range
+	local direct = Workspace:Raycast(origin, reach, params)
+	if direct and creatures:contains(direct.Instance) then
+		return direct.Instance
+	end
+
+	if Config.AimAssistRadius <= 0 then
+		return nil
+	end
+	local assisted = Workspace:Spherecast(origin, Config.AimAssistRadius, reach, params)
+	if not assisted or not creatures:contains(assisted.Instance)
+		or (assisted.Position - origin).Magnitude > Config.Range then
+		return nil
+	end
+
+	-- The wider sweep only acquires candidates. The final ray still checks cover.
+	local sight = Workspace:Raycast(origin, assisted.Instance.Position - origin, params)
+	if sight and sight.Instance == assisted.Instance then
+		return assisted.Instance
+	end
+	return nil
+end
+
+function MeleeService.start(remote: RemoteEvent, creatures: CreatureService.Service)
 	local nextSwing: { [Player]: number } = {}
 
 	Players.PlayerRemoving:Connect(function(player)
@@ -49,12 +74,11 @@ function MeleeService.start(remote: RemoteEvent, feedback: RemoteEvent, creature
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.FilterDescendantsInstances = { character }
 		params.IgnoreWater = true
-		local hit = Workspace:Raycast(head.Position, direction.Unit * Config.Range, params)
-		if hit and hit.Instance:IsA("BasePart") then
-			local health = creatures:damage(hit.Instance, Config.Damage, head.Position)
+		local target = findTarget(creatures, head.Position, direction.Unit, params)
+		if target then
+			local health = creatures:damage(target, Config.Damage, head.Position)
 			if health ~= nil then
-				feedback:FireClient(player, if health > 0 then hit.Instance else nil,
-					health, CreatureConfig.MaxHealth)
+				remote:FireClient(player, if health > 0 then target else nil, health, CreatureConfig.MaxHealth)
 			end
 		end
 	end)

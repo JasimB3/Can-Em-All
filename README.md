@@ -15,7 +15,7 @@ A Luau and Rojo prototype for the first milestone of a Roblox incremental factor
 3. Open the generated `CreatureFactory.rbxlx` in Studio. In the **Plugins** tab, open Rojo and connect to `localhost:34872`. Keep the CLI running for source sync.
 4. Select **Play** (F5). Move with WASD and look with the mouse. Equip **Melee** from the hotbar, put the center dot on a nearby creature, and click. Stop and start Play again after editing config modules so the server reloads their values.
 
-The supplied place file can also be opened directly for a quick test. Rojo is needed for live source sync.
+Open the freshly built place for a quick test. If Play is already running when you sync a combat update, stop and restart Play so the server and the equipped tool reload from the same build. Rojo is needed for live source sync.
 
 ## Studio smoke test
 
@@ -33,7 +33,7 @@ The supplied place file can also be opened directly for a quick test. Rojo is ne
 | --- | --- |
 | `src/server/Config/Arena.luau` | Rectangle center and X/Z dimensions, floor, player spawn, visual border and cover |
 | `src/server/Config/Creatures.luau` | Creature size and color, health, wander and flee speeds in studs per second, flee duration, spawn interval in seconds, population cap, idle times and movement update interval |
-| `src/shared/CombatConfig.luau` | Damage, reach in studs and cooldown in seconds |
+| `src/shared/CombatConfig.luau` | Damage, reach and aim tolerance in studs, and cooldown in seconds |
 | `src/client/Melee/PresentationConfig.luau` | Health bar visibility and swing motion |
 | `default.project.json` | First-person camera lock and Roblox instance mappings |
 

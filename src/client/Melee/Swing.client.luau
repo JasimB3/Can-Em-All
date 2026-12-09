@@ -1,16 +1,23 @@
 --!strict
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+
 local config = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForChild("CombatConfig") :: ModuleScript)
 local swing = ReplicatedStorage:WaitForChild("FactorySwing") :: RemoteEvent
 local tool = script.Parent :: Tool
+local handle = tool:WaitForChild("Handle") :: BasePart
 local presentation = require(script.Parent.PresentationConfig)
 local healthBar = require(script.Parent.HealthBar)
-local feedback = ReplicatedStorage:WaitForChild("FactoryHit") :: RemoteEvent
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 local nextSwing = 0
-local restingGrip = tool.Grip
+
+local grip: JointInstance? = nil
+local restingC0 = CFrame.identity
 local gripTween: Tween? = nil
 
 local function resetGrip()
@@ -19,41 +26,77 @@ local function resetGrip()
 		gripTween = nil
 		tween:Cancel()
 	end
-	tool.Grip = restingGrip
+	if grip and grip.Parent then
+		grip.C0 = restingC0
+	end
+	grip = nil
 end
 
-local function animateSwing()
+local function animateSwing(character: Model)
 	resetGrip()
-	local strike = TweenService:Create(tool,
+	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+	local joint = hand and hand:FindFirstChild("RightGrip")
+	if not joint or not joint:IsA("JointInstance") or joint.Part1 ~= handle then
+		return
+	end
+
+	grip = joint
+	local rest = joint.C0
+	restingC0 = rest
+	local strike = TweenService:Create(joint,
 		TweenInfo.new(config.Cooldown * presentation.StrikeCooldownFraction, Enum.EasingStyle.Quad),
-		{ Grip = restingGrip * presentation.StrikeRotation })
+		{ C0 = rest * presentation.StrikeRotation })
 	gripTween = strike
 	strike.Completed:Once(function(state)
-		if state ~= Enum.PlaybackState.Completed or gripTween ~= strike then
+		if state ~= Enum.PlaybackState.Completed or gripTween ~= strike or not joint.Parent then
 			return
 		end
-		local recovery = TweenService:Create(tool,
+		local recovery = TweenService:Create(joint,
 			TweenInfo.new(config.Cooldown * presentation.RecoveryCooldownFraction, Enum.EasingStyle.Quad),
-			{ Grip = restingGrip })
+			{ C0 = rest })
 		gripTween = recovery
 		recovery:Play()
 	end)
 	strike:Play()
 end
 
-tool.Activated:Connect(function()
+local aimParams = RaycastParams.new()
+aimParams.FilterType = Enum.RaycastFilterType.Exclude
+aimParams.IgnoreWater = true
+
+local function attack()
 	local camera = Workspace.CurrentCamera
+	local character = player.Character
 	local now = os.clock()
-	if camera and now >= nextSwing then
-		nextSwing = now + config.Cooldown
-		animateSwing()
-		swing:FireServer(camera.CFrame.LookVector)
+	if not camera or not character or tool.Parent ~= character or not tool.Enabled or now < nextSwing then
+		return
+	end
+	local head = character:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+
+	nextSwing = now + config.Cooldown
+	local center = camera.ViewportSize / 2
+	local aim = camera:ViewportPointToRay(center.X, center.Y)
+	local rayLength = config.Range + (aim.Origin - head.Position).Magnitude
+	aimParams.FilterDescendantsInstances = { character }
+	local hit = Workspace:Raycast(aim.Origin, aim.Direction * rayLength, aimParams)
+	local aimPoint = if hit then hit.Position else aim.Origin + aim.Direction * rayLength
+
+	-- Gameplay requests go out even if the local rig has no usable grip joint.
+	swing:FireServer(aimPoint - head.Position)
+	animateSwing(character)
+end
+
+tool.Activated:Connect(attack)
+local mouseInput = UserInputService.InputBegan:Connect(function(input, processed)
+	if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		attack()
 	end
 end)
 
-local Players = game:GetService("Players")
-local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
-healthBar.connect(feedback, playerGui, tool)
+healthBar.connect(swing, playerGui, tool)
 local reticle: ScreenGui? = nil
 
 local function removeReticle()
@@ -63,7 +106,7 @@ local function removeReticle()
 	end
 end
 
-tool.Equipped:Connect(function()
+local function showReticle()
 	removeReticle()
 
 	local gui = Instance.new("ScreenGui")
@@ -81,10 +124,18 @@ tool.Equipped:Connect(function()
 
 	reticle = gui
 	gui.Parent = playerGui
-end)
+end
 
+tool.Equipped:Connect(showReticle)
+if player.Character and tool.Parent == player.Character then
+	showReticle()
+end
 tool.Unequipped:Connect(function()
 	resetGrip()
 	removeReticle()
 end)
-tool.Destroying:Connect(removeReticle)
+tool.Destroying:Connect(function()
+	mouseInput:Disconnect()
+	resetGrip()
+	removeReticle()
+end)

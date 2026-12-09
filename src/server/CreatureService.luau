@@ -79,6 +79,10 @@ local function spawnCreature(self: Service)
 	part.Parent = self.folder
 end
 
+function CreatureService.contains(self: Service, part: BasePart): boolean
+	return self.byPart[part] ~= nil
+end
+
 function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3): number?
 	local creature = self.byPart[part]
 	if not creature then

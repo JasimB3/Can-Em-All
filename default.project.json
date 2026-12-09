@@ -4,8 +4,7 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "FactoryShared": { "$path": "src/shared" },
-      "FactorySwing": { "$className": "RemoteEvent" },
-      "FactoryHit": { "$className": "RemoteEvent" }
+      "FactorySwing": { "$className": "RemoteEvent" }
     },
     "ServerScriptService": {
       "FactoryServer": { "$path": "src/server" }
