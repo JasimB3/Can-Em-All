@@ -23,14 +23,14 @@ local creatures = CreatureService.new(creatureFolder, function(position, killer)
 	drops:add(position, Upgrades.stat(killer, "DropUnits"))
 end)
 PlayerEconomy.start()
-Upgrades.start(ReplicatedStorage:WaitForChild("FactoryUpgrade") :: RemoteEvent)
 
 local swing = ReplicatedStorage:WaitForChild("FactorySwing") :: RemoteEvent
 local vacuumRemote = ReplicatedStorage:WaitForChild("FactoryVacuum") :: RemoteEvent
 MeleeService.start(swing, creatures)
 
 local vacuum = VacuumService.new(vacuumRemote, drops)
-local line = FactoryLine.new(root)
+local deposit = ReplicatedStorage:FindFirstChild("FactoryDeposit")
+local line = FactoryLine.new(root, if deposit and deposit:IsA("RemoteEvent") then deposit else nil)
 local elapsed = 0
 
 RunService.Heartbeat:Connect(function(dt)
@@ -41,5 +41,15 @@ RunService.Heartbeat:Connect(function(dt)
 		elapsed = 0
 		vacuum:update(step)
 		line:update(step)
+	end
+end)
+
+-- Base gameplay uses default stats while the skill tree is initializing.
+task.defer(function()
+	local remote = ReplicatedStorage:WaitForChild("FactoryUpgrade", 10)
+	if remote and remote:IsA("RemoteEvent") then
+		Upgrades.start(remote)
+	else
+		warn("FactoryUpgrade is missing. Base gameplay is still available.")
 	end
 end)

@@ -19,6 +19,12 @@
 - Added a full-screen, pannable and zoomable tree with 25 nodes across Combat, Vacuum, Creatures, Factory, and Economy. Updated the Studio checklist for HUD visibility, purchase states, currency deduction, and upgrade effects.
 - Added server-validated purchases, prerequisite checks, and personal and shared modifiers. Purchases remain session-only.
 
+## HUD and deposit repair
+
+- The replicated client script explicitly runs on the client and creates the HUD in the local player's `PlayerGui`. The tree mounts on demand from **K** or the HUD button.
+- The processor has a visible blue intake. Its native prompt and the client keyboard fallback use the same server validation and cooldown. The HUD reports the result of a deposit attempt.
+- Luau checks with Roblox API stubs verified HUD initialization, keyboard launch, tree mounting and node states, rejected and successful deposits, duplicate input handling, and sale payout. Rojo verifies the built client script's RunContext. Live Studio verification remains pending.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.

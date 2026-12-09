@@ -6,16 +6,15 @@
       "FactoryShared": { "$path": "src/shared" },
       "FactorySwing": { "$className": "RemoteEvent" },
       "FactoryVacuum": { "$className": "RemoteEvent" },
-      "FactoryUpgrade": { "$className": "RemoteEvent" }
+      "FactoryUpgrade": { "$className": "RemoteEvent" },
+      "FactoryDeposit": { "$className": "RemoteEvent" },
+      "FactoryClient": { "$path": "src/client/FactoryHUD" }
     },
     "ServerScriptService": {
       "FactoryServer": { "$path": "src/server" }
     },
     "StarterPlayer": {
       "$properties": { "CameraMode": "LockFirstPerson" }
-    },
-    "StarterGui": {
-      "FactoryHUD": { "$path": "src/client/FactoryHUD" }
     },
     "StarterPack": {
       "Melee": { "$path": "src/client/Melee" },

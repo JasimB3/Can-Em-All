@@ -1,8 +1,5 @@
 {
-  "className": "ScreenGui",
   "properties": {
-    "ResetOnSpawn": false,
-    "DisplayOrder": 25,
-    "ZIndexBehavior": "Sibling"
+    "RunContext": "Client"
   }
 }

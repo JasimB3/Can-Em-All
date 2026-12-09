@@ -21,14 +21,14 @@ Open the freshly built place for a quick test. If Play is already running when y
 
 1. Defeat a creature with **Melee**. Look for the blue drop where it fell.
 2. Equip **Vacuum**, get within 12 studs, and hold the primary mouse button. Watch the drop travel toward the nozzle and the storage count increase when it arrives.
-3. Walk to the orange **Processor** on the left of the spawn pad. Approach its front and press **E** when the deposit prompt appears.
+3. Walk to the orange **Processor** on the left of the spawn pad. Stand in front of the blue intake and press **E**. The HUD confirms the deposit or displays why it was rejected.
 4. Watch individual cans travel along the conveyor into the green **Sell zone**. Each sale adds $5 to the depositing player's HUD.
 
 ## Open the skill tree
 
 Press **K** to open or close the skill tree. Drag the background to pan and scroll to zoom. The **+**, **−**, and **Fit** controls also work with touch. Select a node to inspect its price, effects, and prerequisites, then choose **Buy upgrade** once it is available.
 
-Each branch starts with an upgrade that has no prerequisite. Follow either arm of a branch, then complete both routes into its final upgrade. Purchased skills and money are retained on respawn and reset when you leave the server. The HUD starts during Play and shows both counters before the tree loads.
+Each branch starts with an upgrade that has no prerequisite. Follow either arm of a branch, then complete both routes into its final upgrade. Purchased skills and money are retained on respawn and reset when you leave the server. The HUD starts during Play and shows both counters before the tree loads. To check a new build, stop the current session and open the newly built place before pressing **Play** again.
 
 ## Studio smoke test
 

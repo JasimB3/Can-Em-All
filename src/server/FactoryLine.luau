@@ -47,32 +47,38 @@ local function label(part: Part, text: string)
 	caption.Parent = billboard
 end
 
-local function canUseDeposit(player: Player, position: Vector3): boolean
+local function depositBlocker(player: Player, position: Vector3): string?
 	local character = player.Character
 	if not character or not character:IsDescendantOf(Workspace) then
-		return false
+		return "You need a character to deposit."
 	end
+
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
 	local head = character:FindFirstChild("Head")
-	if not humanoid or humanoid.Health <= 0 or not head or not head:IsA("BasePart") then
-		return false
+	if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart")
+		or not head or not head:IsA("BasePart") then
+		return "You need a living character to deposit."
 	end
-	local offset = position - head.Position
-	if offset.Magnitude > Upgrades.stat(player, "DepositRange") then
-		return false
+	if (position - root.Position).Magnitude > Upgrades.stat(player, "DepositRange") then
+		return "Move closer to the blue processor intake."
 	end
+
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
-	return not Workspace:Raycast(head.Position, offset, params)
+	if Workspace:Raycast(head.Position, position - head.Position, params) then
+		return "Stand in front of the blue processor intake."
+	end
+	return nil
 end
 
-function Line.new(parent: Instance)
+function Line.new(parent: Instance, request: RemoteEvent?)
 	assert(Config.CansPerSecond > 0 and Config.ConveyorSpeed > 0 and Config.CanSpacing > 0,
 		"Invalid processing or conveyor tuning")
 	assert(Config.QueueCapacity > 0 and Config.QueueCapacity % 1 == 0, "Invalid processor capacity")
 	assert(Config.MoneyPerCan >= 0 and Config.MoneyPerCan % 1 == 0, "Can value must be a nonnegative integer")
-	assert(Config.DepositRange > 0, "Deposit range must be positive")
+	assert(Config.DepositRange > 0 and Config.DepositCooldown > 0, "Invalid deposit tuning")
 
 	local model = Instance.new("Model")
 	model.Name = "ProcessingLine"
@@ -83,14 +89,14 @@ function Line.new(parent: Instance)
 		floor + Vector3.new(0, Config.MachineSize.Y / 2, 0), Config.MachineColor, true)
 	label(machine, "Processor")
 
-	local deposit = Instance.new("Attachment")
-	deposit.Name = "Intake"
-	deposit.Position = Config.DepositOffset - Vector3.new(0, Config.MachineSize.Y / 2, 0)
-	deposit.Parent = machine
+	local deposit = makePart(model, "ProcessorIntake", Vector3.new(2, 1.1, 0.24),
+		floor + Config.DepositOffset, Color3.fromRGB(91, 209, 238), false)
+	deposit.Material = Enum.Material.Neon
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "DepositResources"
 	prompt.ActionText = "Deposit resources"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.ObjectText = "Processor"
 	prompt.MaxActivationDistance = Upgrades.maximum("DepositRange")
 	prompt.RequiresLineOfSight = true
@@ -123,26 +129,56 @@ function Line.new(parent: Instance)
 	}, Line)
 	model:SetAttribute("QueuedResources", 0)
 
-	prompt.Triggered:Connect(function(player: Player)
+	local nextDeposit: { [Player]: number } = {}
+	local function feedback(player: Player, message: string)
+		if request then
+			request:FireClient(player, message)
+		end
+	end
+	local function depositResources(player: Player)
+		local now = os.clock()
+		if now < (nextDeposit[player] or 0) then
+			return
+		end
+		nextDeposit[player] = now + Config.DepositCooldown
+
+		local blocked = depositBlocker(player, deposit.Position)
+		if blocked then
+			feedback(player, blocked)
+			return
+		end
 		local room = Upgrades.shared("QueueCapacity") - self.pending
-		if room <= 0 or Economy.resources(player) <= 0 or not canUseDeposit(player, deposit.WorldPosition) then
+		if Economy.resources(player) <= 0 then
+			feedback(player, "Storage is empty. Vacuum a resource first.")
+			return
+		end
+		if room <= 0 then
+			feedback(player, "The processor is full. Try again as it makes space.")
 			return
 		end
 
 		local amount = Economy.withdraw(player, room)
-		if amount > 0 then
-			local tail = self.queue[#self.queue]
-			if tail and tail.owner == player then
-				tail.units += amount
-			else
-				table.insert(self.queue, { owner = player, units = amount })
-			end
-			self.pending += amount
-			model:SetAttribute("QueuedResources", self.pending)
+		if amount <= 0 then
+			return
 		end
-	end)
+		local tail = self.queue[#self.queue]
+		if tail and tail.owner == player then
+			tail.units += amount
+		else
+			table.insert(self.queue, { owner = player, units = amount })
+		end
+		self.pending += amount
+		model:SetAttribute("QueuedResources", self.pending)
+		feedback(player, string.format("Deposited %d %s.", amount, if amount == 1 then "resource" else "resources"))
+	end
+
+	prompt.Triggered:Connect(depositResources)
+	if request then
+		request.OnServerEvent:Connect(depositResources)
+	end
 
 	Players.PlayerRemoving:Connect(function(player)
+		nextDeposit[player] = nil
 		for i = #self.queue, 1, -1 do
 			local batch = self.queue[i]
 			if batch.owner == player then
@@ -159,7 +195,7 @@ function Line.new(parent: Instance)
 	return self
 end
 
-type Service = typeof(Line.new(nil :: any))
+type Service = typeof(Line.new(nil :: any, nil :: any))
 local upright = CFrame.Angles(0, 0, math.pi / 2)
 
 local function canFrame(self: Service, distance: number): CFrame
