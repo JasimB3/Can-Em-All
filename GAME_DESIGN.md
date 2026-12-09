@@ -14,7 +14,13 @@ A creature leaves a resource on the ground when defeated. Equip Vacuum and hold 
 
 Deposit stored resources at the processor. The shared processor handles batches in deposit order and creates one can per input unit. Each can travels down the conveyor and pays the depositing player when it reaches the green selling zone. The HUD shows personal storage and money. Both survive character respawns during the same session. Leaving discards personal balances and queued inputs. Cans already on the belt finish their trip without paying a disconnected player.
 
-Upgrade trees, rebirths, monetization, and persistent saving are outside this milestone.
+## Milestone 3
+
+The full-screen skill tree has 25 upgrades across Combat, Vacuum, Creatures, Factory, and Economy. Each branch splits into alternative early purchases and converges at a final node with two prerequisites. The player earns money through can sales and spends it on skills.
+
+Combat, vacuum, drop yield, personal processing rate, deposit reach, and sale value use the owning player's upgrades. Spawn rate, creature cap, conveyor speed, and queue capacity use the strongest active player's bonus independently for each stat. Shared bonuses recalculate when someone buys a node or leaves. If the creature cap or queue limit falls, existing creatures and deposited resources remain and the new limit applies to future spawns and deposits. A sale uses the owner's current bonuses when the can reaches the selling zone.
+
+Rebirths, monetization, and permanent saving remain outside the prototype.
 
 ## Runtime design
 
@@ -25,3 +31,6 @@ Upgrade trees, rebirths, monetization, and persistent saving are outside this mi
 
 - Creature deaths pass a world position to `ResourceDrops`. Ground piles are indexed by X/Z grid cell. `VacuumService` accepts hold intent and validates equipment, range, line of sight, claim cadence, and remaining storage. A claimed unit is reserved for one collector until arrival or cancellation.
 - `FactoryLine` verifies deposit proximity and visibility on the server. It tracks batch ownership, drives anchored cans along a configured belt path, and awards each sale once. `PlayerEconomy` keeps the authoritative balances and exposes replicated attributes for the HUD.
+
+- `UpgradeService` validates IDs, prerequisite graphs, funds, and ownership before spending from `PlayerEconomy`. It caches personal modifiers and shared bonuses so the simulation does not traverse the tree each tick. Clients send only a node ID and read replicated ownership and display values.
+- To add upgrades that use existing stats, add entries to `src/shared/UpgradeCatalog.luau` with a stable ID, position, price, required IDs, and stat deltas. The graph and server both read that catalog. New effect types also need a base value and an integration point in the owning gameplay system. Use unique positions and keep prerequisite paths acyclic.

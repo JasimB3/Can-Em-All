@@ -1,0 +1,438 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Catalog = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForChild("UpgradeCatalog") :: ModuleScript)
+
+local Tree = {}
+
+local palette = {
+	background = Color3.fromRGB(19, 25, 36),
+	panel = Color3.fromRGB(29, 40, 54),
+	button = Color3.fromRGB(55, 74, 98),
+	text = Color3.fromRGB(242, 247, 252),
+	subtle = Color3.fromRGB(173, 190, 207),
+	edge = Color3.fromRGB(79, 105, 132),
+	purchased = Color3.fromRGB(40, 93, 70),
+	available = Color3.fromRGB(43, 81, 130),
+	unaffordable = Color3.fromRGB(103, 75, 39),
+	locked = Color3.fromRGB(51, 57, 71),
+}
+
+local nodeSize = Vector2.new(172, 62)
+local minimumZoom = 0.28
+local maximumZoom = 1.6
+local zoomStep = 1.2
+local cursorBinding = "FactorySkillTreeCursor"
+
+local function frame(parent: Instance, name: string, color: Color3): Frame
+	local item = Instance.new("Frame")
+	item.Name = name
+	item.BackgroundColor3 = color
+	item.BorderSizePixel = 0
+	item.Parent = parent
+	return item
+end
+
+local function label(parent: Instance, text: string, size: number, color: Color3): TextLabel
+	local item = Instance.new("TextLabel")
+	item.BackgroundTransparency = 1
+	item.Font = Enum.Font.GothamMedium
+	item.Text = text
+	item.TextSize = size
+	item.TextColor3 = color
+	item.TextXAlignment = Enum.TextXAlignment.Left
+	item.Parent = parent
+	return item
+end
+
+local function button(parent: Instance, text: string): TextButton
+	local item = Instance.new("TextButton")
+	item.BackgroundColor3 = palette.button
+	item.BorderSizePixel = 0
+	item.Font = Enum.Font.GothamBold
+	item.Text = text
+	item.TextColor3 = palette.text
+	item.TextSize = 15
+	item.Parent = parent
+	return item
+end
+
+function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: RemoteEvent): () -> ()
+	local menu = frame(gui, "SkillTree", palette.background)
+	menu.Size = UDim2.fromScale(1, 1)
+	menu.Visible = false
+	menu.Active = true
+	menu.ZIndex = 5
+
+	local title = label(menu, "Skill tree", 24, palette.text)
+	title.Position = UDim2.fromOffset(18, 10)
+	title.Size = UDim2.fromOffset(150, 34)
+	local hint = label(menu, "Drag to pan   •   Scroll or + / − to zoom", 14, palette.subtle)
+	hint.Position = UDim2.fromOffset(177, 10)
+	hint.Size = UDim2.new(1, -410, 0, 34)
+
+	local wallet = label(menu, "", 17, palette.text)
+	wallet.AnchorPoint = Vector2.new(1, 0)
+	wallet.Position = UDim2.new(1, -110, 0, 12)
+	wallet.Size = UDim2.fromOffset(112, 29)
+	wallet.TextXAlignment = Enum.TextXAlignment.Right
+	local close = button(menu, "Close  [K]")
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -12, 0, 11)
+	close.Size = UDim2.fromOffset(90, 34)
+	close.Modal = true
+
+	local viewport = frame(menu, "TreeViewport", Color3.fromRGB(23, 32, 46))
+	viewport.Active = true
+	viewport.ClipsDescendants = true
+	local canvas = frame(viewport, "Graph", palette.background)
+	canvas.BackgroundTransparency = 1
+	canvas.Size = UDim2.fromOffset(1, 1)
+	local scale = Instance.new("UIScale")
+	scale.Parent = canvas
+
+	local detail = frame(menu, "UpgradeDetails", palette.panel)
+	local details = Instance.new("ScrollingFrame")
+	details.Size = UDim2.new(1, -24, 1, -56)
+	details.Position = UDim2.fromOffset(12, 8)
+	details.BackgroundTransparency = 1
+	details.BorderSizePixel = 0
+	details.CanvasSize = UDim2.fromOffset(0, 0)
+	details.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	details.ScrollingDirection = Enum.ScrollingDirection.Y
+	details.ScrollBarThickness = 5
+	details.Parent = detail
+	local stack = Instance.new("UIListLayout")
+	stack.Padding = UDim.new(0, 9)
+	stack.SortOrder = Enum.SortOrder.LayoutOrder
+	stack.Parent = details
+
+	local function detailRow(text: string, size: number, color: Color3, order: number): TextLabel
+		local item = label(details, text, size, color)
+		item.LayoutOrder = order
+		item.Size = UDim2.new(1, -7, 0, 22)
+		item.AutomaticSize = Enum.AutomaticSize.Y
+		item.TextWrapped = true
+		return item
+	end
+
+	local name = detailRow("Select an upgrade", 21, palette.text, 1)
+	local description = detailRow("", 15, palette.subtle, 2)
+	local effect = detailRow("", 15, palette.text, 3)
+	local prerequisites = detailRow("", 14, palette.subtle, 4)
+	local price = detailRow("", 16, palette.text, 5)
+	local status = detailRow("", 14, palette.subtle, 6)
+	local buy = button(detail, "Select an upgrade")
+	buy.Position = UDim2.new(0, 12, 1, -42)
+	buy.Size = UDim2.new(1, -24, 0, 32)
+
+	local controls = frame(menu, "ZoomControls", palette.panel)
+	controls.Size = UDim2.fromOffset(106, 37)
+	local zoomOut = button(controls, "−")
+	zoomOut.Size = UDim2.fromOffset(32, 31)
+	zoomOut.Position = UDim2.fromOffset(3, 3)
+	local resetView = button(controls, "Fit")
+	resetView.Size = UDim2.fromOffset(32, 31)
+	resetView.Position = UDim2.fromOffset(37, 3)
+	local zoomIn = button(controls, "+")
+	zoomIn.Size = UDim2.fromOffset(32, 31)
+	zoomIn.Position = UDim2.fromOffset(71, 3)
+
+	local selected: Catalog.Node? = nil
+	local requesting = false
+	local requestNumber = 0
+	local playerGui = assert(gui.Parent)
+	local zoom, offset = 1, Vector2.zero
+	local graphMin = Vector2.new(math.huge, math.huge)
+	local graphMax = Vector2.new(-math.huge, -math.huge)
+	local branchTop: { [string]: number } = {}
+	local branchColors: { [string]: Color3 } = {}
+	local buttons: { [string]: TextButton } = {}
+	local outlines: { [string]: UIStroke } = {}
+	local captions: { [string]: TextLabel } = {}
+
+	for _, node in Catalog.List do
+		graphMin = Vector2.new(math.min(graphMin.X, node.position.X - nodeSize.X / 2),
+			math.min(graphMin.Y, node.position.Y - nodeSize.Y / 2 - 48))
+		graphMax = Vector2.new(math.max(graphMax.X, node.position.X + nodeSize.X / 2),
+			math.max(graphMax.Y, node.position.Y + nodeSize.Y / 2))
+		branchTop[node.branch] = math.min(branchTop[node.branch] or math.huge, node.position.Y - nodeSize.Y / 2)
+		for _, prerequisite in node.requires do
+			local other = Catalog.ById[prerequisite]
+			local delta = node.position - other.position
+			local mid = (node.position + other.position) / 2
+			local line = frame(canvas, "Prerequisite", palette.edge)
+			line.AnchorPoint = Vector2.new(0.5, 0.5)
+			line.Position = UDim2.fromOffset(mid.X, mid.Y)
+			line.Size = UDim2.fromOffset(delta.Magnitude, 3)
+			line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+		end
+	end
+
+	canvas.Size = UDim2.fromOffset(math.max(1, graphMax.X), math.max(1, graphMax.Y))
+
+	for _, branch in Catalog.Branches do
+		branchColors[branch.id] = branch.color
+		local top = branchTop[branch.id]
+		if top then
+			local caption = label(canvas, branch.id, 23, branch.color)
+			caption.Position = UDim2.fromOffset(graphMin.X, top - 34)
+			caption.Size = UDim2.fromOffset(200, 28)
+		end
+	end
+
+	local function money(): number
+		local balance = player:GetAttribute("Money")
+		return if typeof(balance) == "number" then balance else 0
+	end
+
+	local function state(node: Catalog.Node, balance: number): (string, Color3)
+		if owned:GetAttribute(node.id) then
+			return "Purchased", palette.purchased
+		end
+		for _, prerequisite in node.requires do
+			if not owned:GetAttribute(prerequisite) then
+				return "Locked", palette.locked
+			end
+		end
+		if balance < node.price then
+			return "Unaffordable", palette.unaffordable
+		end
+		return "Available", palette.available
+	end
+
+	local function updateDetails()
+		local node = selected
+		if not node then
+			buy.Active = false
+			return
+		end
+
+		local changes = {}
+		for key, amount in node.effects do
+			local meta = Catalog.Stats[key]
+			local prefix = if amount > 0 then "+" else ""
+			table.insert(changes, meta.label .. "  " .. prefix .. tostring(amount) .. meta.unit)
+		end
+		table.sort(changes)
+		local required = {}
+		for _, id in node.requires do
+			local check = if owned:GetAttribute(id) then " (purchased)" else ""
+			table.insert(required, Catalog.ById[id].name .. check)
+		end
+		local current, color = state(node, money())
+		name.Text = node.name
+		name.TextColor3 = branchColors[node.branch]
+		description.Text = node.description
+		effect.Text = "Effects\n" .. table.concat(changes, "\n")
+		prerequisites.Text = "Prerequisites\n" .. (if #required > 0 then table.concat(required, "\n") else "None")
+		price.Text = string.format("Price  $%d", node.price)
+		buy.Active = current == "Available" and not requesting
+		buy.AutoButtonColor = buy.Active
+		buy.BackgroundColor3 = color
+		buy.Text = if requesting then "Purchasing…" elseif current == "Available" then "Buy upgrade" else current
+	end
+
+	local function refresh()
+		local balance = money()
+		wallet.Text = string.format("$%d", balance)
+		for id, nodeButton in buttons do
+			local current, color = state(Catalog.ById[id], balance)
+			nodeButton.BackgroundColor3 = color
+			captions[id].Text = if current == "Purchased" then current
+				else string.format("%s  ·  $%d", current, Catalog.ById[id].price)
+			outlines[id].Enabled = selected ~= nil and selected.id == id
+		end
+		updateDetails()
+	end
+
+	for _, node in Catalog.List do
+		local nodeButton = button(canvas, "")
+		nodeButton.Name = node.id
+		nodeButton.AnchorPoint = Vector2.new(0.5, 0.5)
+		nodeButton.Position = UDim2.fromOffset(node.position.X, node.position.Y)
+		nodeButton.Size = UDim2.fromOffset(nodeSize.X, nodeSize.Y)
+		nodeButton.ZIndex = 2
+
+		local caption = label(nodeButton, node.name, 16, palette.text)
+		caption.Position = UDim2.fromOffset(8, 5)
+		caption.Size = UDim2.new(1, -16, 0, 25)
+		caption.TextTruncate = Enum.TextTruncate.AtEnd
+		local summary = label(nodeButton, "", 13, palette.subtle)
+		summary.Position = UDim2.fromOffset(8, 30)
+		summary.Size = UDim2.new(1, -16, 0, 22)
+		local outline = Instance.new("UIStroke")
+		outline.Color = branchColors[node.branch]
+		outline.Thickness = 3
+		outline.Enabled = false
+		outline.Parent = nodeButton
+
+		buttons[node.id], captions[node.id], outlines[node.id] = nodeButton, summary, outline
+		nodeButton.Activated:Connect(function()
+			selected = node
+			details.CanvasPosition = Vector2.zero
+			status.Text = ""
+			refresh()
+		end)
+	end
+
+	local function applyView()
+		canvas.Position = UDim2.fromOffset(offset.X, offset.Y)
+		scale.Scale = zoom
+	end
+
+	local function zoomAt(factor: number, point: Vector2)
+		local nextZoom = math.clamp(zoom * factor, minimumZoom, maximumZoom)
+		offset = point - (point - offset) * (nextZoom / zoom)
+		zoom = nextZoom
+		applyView()
+	end
+
+	local function fit()
+		local bounds = graphMax - graphMin
+		local size = viewport.AbsoluteSize
+		zoom = math.clamp(math.min((size.X - 42) / math.max(1, bounds.X),
+			(size.Y - 68) / math.max(1, bounds.Y)), minimumZoom, 1)
+		offset = (size - bounds * zoom) / 2 - graphMin * zoom
+		applyView()
+	end
+
+	local function layout()
+		local narrow = menu.AbsoluteSize.X < 680
+		hint.Visible = not narrow
+		viewport.Position = UDim2.fromOffset(12, 54)
+		if narrow then
+			viewport.Size = UDim2.new(1, -24, 0.64, -54)
+			detail.Position = UDim2.new(0, 12, 0.64, 6)
+			detail.Size = UDim2.new(1, -24, 0.36, -14)
+			controls.Position = UDim2.new(0, 20, 0.64, -43)
+		else
+			viewport.Size = UDim2.new(1, -320, 1, -66)
+			detail.Position = UDim2.new(1, -300, 0, 54)
+			detail.Size = UDim2.new(0, 288, 1, -66)
+			controls.Position = UDim2.new(0, 20, 1, -56)
+		end
+	end
+
+	local drag: InputObject? = nil
+	local pointer = Vector2.zero
+	local moved = false
+	local function pointOf(input: InputObject): Vector2
+		return Vector2.new(input.Position.X, input.Position.Y)
+	end
+
+	viewport.InputBegan:Connect(function(input)
+		if not drag and (input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.MouseButton2
+			or input.UserInputType == Enum.UserInputType.Touch) then
+			drag, pointer, moved = input, pointOf(input), false
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not menu.Visible then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseWheel then
+			local mouse = UserInputService:GetMouseLocation()
+			local topLeft = viewport.AbsolutePosition
+			local relative = mouse - topLeft
+			local area = viewport.AbsoluteSize
+			if relative.X >= 0 and relative.Y >= 0 and relative.X < area.X and relative.Y < area.Y then
+				zoomAt(zoomStep ^ input.Position.Z, relative)
+			end
+		elseif drag and (input == drag or (drag.UserInputType ~= Enum.UserInputType.Touch
+			and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			local nextPoint = pointOf(input)
+			local delta = nextPoint - pointer
+			if moved or delta.Magnitude >= 4 then
+				offset += delta
+				pointer, moved = nextPoint, true
+				applyView()
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input == drag then
+			drag = nil
+		end
+	end)
+
+	zoomIn.Activated:Connect(function() zoomAt(zoomStep, viewport.AbsoluteSize / 2) end)
+	zoomOut.Activated:Connect(function() zoomAt(1 / zoomStep, viewport.AbsoluteSize / 2) end)
+	resetView.Activated:Connect(fit)
+	viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if menu.Visible then
+			fit()
+		end
+	end)
+	menu:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
+
+	local previousBehavior = Enum.MouseBehavior.Default
+	local previousIcon = true
+	local function toggle()
+		menu.Visible = not menu.Visible
+		playerGui:SetAttribute("FactorySkillTreeOpen", menu.Visible)
+		if menu.Visible then
+			previousBehavior = UserInputService.MouseBehavior
+			previousIcon = UserInputService.MouseIconEnabled
+			RunService:BindToRenderStep(cursorBinding, Enum.RenderPriority.Camera.Value + 1, function()
+				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+				UserInputService.MouseIconEnabled = true
+			end)
+			refresh()
+			task.defer(fit)
+		else
+			RunService:UnbindFromRenderStep(cursorBinding)
+			UserInputService.MouseBehavior = previousBehavior
+			UserInputService.MouseIconEnabled = previousIcon
+			drag = nil
+		end
+	end
+
+	close.Activated:Connect(toggle)
+	UserInputService.InputBegan:Connect(function(input)
+		if menu.Visible and input.KeyCode == Enum.KeyCode.Escape then
+			toggle()
+		end
+	end)
+
+	buy.Activated:Connect(function()
+		local node = selected
+		if not node or requesting or state(node, money()) ~= "Available" then
+			return
+		end
+		requesting = true
+		requestNumber += 1
+		local sent = requestNumber
+		status.Text = ""
+		updateDetails()
+		remote:FireServer(node.id)
+		task.delay(3, function()
+			if requesting and sent == requestNumber then
+				requesting = false
+				status.Text = "No response. Try again."
+				status.TextColor3 = palette.subtle
+				refresh()
+			end
+		end)
+	end)
+	remote.OnClientEvent:Connect(function(ok: boolean, message: string)
+		requesting = false
+		status.Text = message
+		status.TextColor3 = if ok then Color3.fromRGB(156, 237, 183) else Color3.fromRGB(255, 185, 141)
+		refresh()
+	end)
+	player:GetAttributeChangedSignal("Money"):Connect(function()
+		if menu.Visible then refresh() end
+	end)
+	owned.AttributeChanged:Connect(function()
+		if menu.Visible then refresh() end
+	end)
+	refresh()
+	return toggle
+end
+
+return Tree

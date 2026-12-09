@@ -3,6 +3,7 @@
 local Workspace = game:GetService("Workspace")
 local Arena = require(script.Parent.Config.Arena)
 local Config = require(script.Parent.Config.Creatures)
+local Upgrades = require(script.Parent.UpgradeService)
 
 type Creature = {
 	part: Part,
@@ -18,7 +19,7 @@ type Creature = {
 local CreatureService = {}
 CreatureService.__index = CreatureService
 
-function CreatureService.new(folder: Folder, onDeath: ((Vector3) -> ())?)
+function CreatureService.new(folder: Folder, onDeath: ((Vector3, Player?) -> ())?)
 	local halfX = (Arena.Size.X - Config.Size.X) / 2
 	local halfZ = (Arena.Size.Y - Config.Size.Z) / 2
 	assert(halfX > 0 and halfZ > 0, "Arena dimensions must exceed creature dimensions")
@@ -84,7 +85,7 @@ function CreatureService.contains(self: Service, part: BasePart): boolean
 	return self.byPart[part] ~= nil
 end
 
-function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3): number?
+function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3, killer: Player?): number?
 	local creature = self.byPart[part]
 	if not creature then
 		return nil
@@ -115,7 +116,7 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	self.byPart[part] = nil
 	part:Destroy()
 	if self.onDeath then
-		self.onDeath(creature.position)
+		self.onDeath(creature.position, killer)
 	end
 	return 0
 end
@@ -169,11 +170,12 @@ local function moveWandering(self: Service, creature: Creature, dt: number): boo
 end
 
 function CreatureService.update(self: Service, dt: number)
-	local openSlots = Config.MaxPopulation - #self.live
+	local openSlots = Upgrades.shared("Population") - #self.live
 	if openSlots > 0 then
+		local interval = 1 / Upgrades.shared("SpawnRate")
 		self.spawnElapsed += dt
-		local spawnCount = math.min(openSlots, math.floor(self.spawnElapsed / Config.SpawnInterval))
-		self.spawnElapsed -= spawnCount * Config.SpawnInterval
+		local spawnCount = math.min(openSlots, math.floor(self.spawnElapsed / interval))
+		self.spawnElapsed -= spawnCount * interval
 		for _ = 1, spawnCount do
 			spawnCreature(self)
 		end

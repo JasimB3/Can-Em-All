@@ -24,6 +24,12 @@ Open the freshly built place for a quick test. If Play is already running when y
 3. Walk to the orange **Processor** on the left of the spawn pad. Approach its front and press **E** when the deposit prompt appears.
 4. Watch individual cans travel along the conveyor into the green **Sell zone**. Each sale adds $5 to the depositing player's HUD.
 
+## Open the skill tree
+
+Press **K** to open or close the skill tree. Drag the background to pan and scroll to zoom. The **+**, **−**, and **Fit** controls also work with touch. Select a node to inspect its price, effects, and prerequisites, then choose **Buy upgrade** once it is available.
+
+Each branch starts with an upgrade that has no prerequisite. Follow either arm of a branch, then complete both routes into its final upgrade. Purchased skills and money are retained on respawn and reset when you leave the server. The HUD starts during Play and shows both counters before the tree loads.
+
 ## Studio smoke test
 
 - Verify the camera starts in first person and stays there when zooming out. Verify the sword appears in the character’s hand and the reticle appears while Melee is equipped. Swing at empty space and check that the sword strikes and returns to its resting pose. Unequip mid-swing, then re-equip and check the resting pose.
@@ -35,6 +41,9 @@ Open the freshly built place for a quick test. If Play is already running when y
 - Kill a creature and wait before collecting. Confirm the drop remains on the ground and vacuuming does nothing out of range or from behind solid cover. Fill storage to 24 and verify additional drops stay on the ground. Releasing stops new pickups. Unequipping or dying during suction should put any uncollected units back on the ground.
 - Deposit several units. Confirm storage drops immediately, cans appear individually, and money changes only after each can reaches the green zone. Reset the player and confirm their storage and money survive the respawn.
 - With two players, try vacuuming the same single resource. Only one storage count should increase. Deposit from both players, observe FIFO processing, and verify each can pays the player who deposited its resource. Test a full queue by temporarily lowering `QueueCapacity` and confirm excess resources stay in storage.
+- Start a fresh Play session and check the top-left HUD before equipping a tool. Pick up a drop and sell a can to verify both counters update. Open the tree with **K**, pan and zoom, and select nodes in all five branches. Check purchased, available, unaffordable, and locked states.
+- Sell three cans at the base rate to earn $15. Buy **Honed Edge**, check that the HUD deducts $15 once, and confirm a fresh creature takes two hits instead of three. Try selecting the final Combat node before buying both prerequisites. Close the tree and verify first-person aiming resumes.
+- Buy **Wide Nozzle** and **Large Tank** and verify the pickup range and displayed capacity increase. In a two-player test, verify personal stats and money belong to the buyer, then check that a shared creature or conveyor upgrade affects both players while its owner remains connected.
 - For a load check, set `MaxPopulation = 300` and `SpawnInterval = 0.02`. Restart Play, allow the population to fill, then inspect server and client frame times and replication in the Studio MicroProfiler and developer console. Restore the defaults afterward if desired.
 
 ## Configuration
@@ -46,6 +55,8 @@ Open the freshly built place for a quick test. If Play is already running when y
 | `src/shared/CombatConfig.luau` | Damage, reach and aim tolerance in studs, and cooldown in seconds |
 | `src/shared/VacuumConfig.luau` | Vacuum range, suction speed, collections per second, capacity and hold timing |
 | `src/server/Config/Factory.luau` | Resource yield, pile cell size, factory layout, deposit range, queue capacity, processing rate, conveyor speed, can spacing and sale reward |
+| `src/shared/UpgradeCatalog.luau` | Branches, node IDs, positions, prerequisites, prices, and effects |
+| `src/server/Config/UpgradeRules.luau` | Purchase cooldown and minimum melee cooldown |
 | `src/client/Melee/PresentationConfig.luau` | Health bar visibility and swing motion |
 | `default.project.json` | First-person camera lock and Roblox instance mappings |
 

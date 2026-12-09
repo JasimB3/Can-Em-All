@@ -14,7 +14,7 @@ local presentation = require(script.Parent.PresentationConfig)
 local healthBar = require(script.Parent.HealthBar)
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
-local nextSwing = 0
+local lastSwing = -math.huge
 
 local grip: JointInstance? = nil
 local restingC0 = CFrame.identity
@@ -32,7 +32,7 @@ local function resetGrip()
 	grip = nil
 end
 
-local function animateSwing(character: Model)
+local function animateSwing(character: Model, cooldown: number)
 	resetGrip()
 	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
 	local joint = hand and hand:FindFirstChild("RightGrip")
@@ -44,7 +44,7 @@ local function animateSwing(character: Model)
 	local rest = joint.C0
 	restingC0 = rest
 	local strike = TweenService:Create(joint,
-		TweenInfo.new(config.Cooldown * presentation.StrikeCooldownFraction, Enum.EasingStyle.Quad),
+		TweenInfo.new(cooldown * presentation.StrikeCooldownFraction, Enum.EasingStyle.Quad),
 		{ C0 = rest * presentation.StrikeRotation })
 	gripTween = strike
 	strike.Completed:Once(function(state)
@@ -52,7 +52,7 @@ local function animateSwing(character: Model)
 			return
 		end
 		local recovery = TweenService:Create(joint,
-			TweenInfo.new(config.Cooldown * presentation.RecoveryCooldownFraction, Enum.EasingStyle.Quad),
+			TweenInfo.new(cooldown * presentation.RecoveryCooldownFraction, Enum.EasingStyle.Quad),
 			{ C0 = rest })
 		gripTween = recovery
 		recovery:Play()
@@ -68,7 +68,9 @@ local function attack()
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local now = os.clock()
-	if not camera or not character or tool.Parent ~= character or not tool.Enabled or now < nextSwing then
+	local cooldown = player:GetAttribute("Stat_MeleeCooldown") or config.Cooldown
+	if not camera or not character or tool.Parent ~= character or not tool.Enabled
+		or playerGui:GetAttribute("FactorySkillTreeOpen") or now - lastSwing < cooldown then
 		return
 	end
 	local head = character:FindFirstChild("Head")
@@ -76,17 +78,18 @@ local function attack()
 		return
 	end
 
-	nextSwing = now + config.Cooldown
+	lastSwing = now
 	local center = camera.ViewportSize / 2
 	local aim = camera:ViewportPointToRay(center.X, center.Y)
-	local rayLength = config.Range + (aim.Origin - head.Position).Magnitude
+	local range = player:GetAttribute("Stat_MeleeRange") or config.Range
+	local rayLength = range + (aim.Origin - head.Position).Magnitude
 	aimParams.FilterDescendantsInstances = { character }
 	local hit = Workspace:Raycast(aim.Origin, aim.Direction * rayLength, aimParams)
 	local aimPoint = if hit then hit.Position else aim.Origin + aim.Direction * rayLength
 
 	-- Gameplay requests go out even if the local rig has no usable grip joint.
 	swing:FireServer(aimPoint - head.Position)
-	animateSwing(character)
+	animateSwing(character, cooldown)
 end
 
 tool.Activated:Connect(attack)

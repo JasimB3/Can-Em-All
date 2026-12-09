@@ -13,7 +13,15 @@
 - Added a shared processor, individual cans on a conveyor, a selling zone, and owner-specific payouts. All balances are scoped to the current server session.
 - Extended the Studio checklist to cover the factory loop, capacity, simultaneous claims, and multiplayer sale ownership.
 
+## Milestone 3
+
+- Moved the balance HUD into a top-level `StarterGui` ScreenGui. Both counters render independently of the skill tree and read server-replicated values.
+- Added a full-screen, pannable and zoomable tree with 25 nodes across Combat, Vacuum, Creatures, Factory, and Economy. Updated the Studio checklist for HUD visibility, purchase states, currency deduction, and upgrade effects.
+- Added server-validated purchases, prerequisite checks, and personal and shared modifiers. Purchases remain session-only.
+
 ## Verification
+
+- Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.
 
 - Milestone 2 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A standalone simulation with Roblox API stubs passed simultaneous claims, stack handling, storage capacity, interrupted suction, deposit validation, conveyor travel, owner-specific payouts, and disconnect cleanup. The existing melee simulation also passed. Studio playtesting remains pending.
 

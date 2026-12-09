@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForCh
 local remote = ReplicatedStorage:WaitForChild("FactoryVacuum") :: RemoteEvent
 local player = Players.LocalPlayer
 local tool = script.Parent :: Tool
+local playerGui = player:WaitForChild("PlayerGui")
 local holding: thread? = nil
 
 local function stop()
@@ -18,7 +19,8 @@ local function stop()
 end
 
 local function start()
-	if holding or not player.Character or tool.Parent ~= player.Character or not tool.Enabled then
+	if holding or not player.Character or tool.Parent ~= player.Character or not tool.Enabled
+		or playerGui:GetAttribute("FactorySkillTreeOpen") then
 		return
 	end
 	remote:FireServer(true)
@@ -44,10 +46,16 @@ local mouseUp = UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 local focusLost = UserInputService.WindowFocusReleased:Connect(stop)
+local menuChanged = playerGui:GetAttributeChangedSignal("FactorySkillTreeOpen"):Connect(function()
+	if playerGui:GetAttribute("FactorySkillTreeOpen") then
+		stop()
+	end
+end)
 
 tool.Destroying:Connect(function()
 	stop()
 	mouseDown:Disconnect()
 	mouseUp:Disconnect()
 	focusLost:Disconnect()
+	menuChanged:Disconnect()
 end)

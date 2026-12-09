@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Arena = require(script.Parent.Config.Arena)
 local Config = require(script.Parent.Config.Factory)
 local Economy = require(script.Parent.PlayerEconomy)
+local Upgrades = require(script.Parent.UpgradeService)
 
 type Batch = { owner: Player, units: number }
 type Can = { owner: Player, part: Part, distance: number }
@@ -57,7 +58,7 @@ local function canUseDeposit(player: Player, position: Vector3): boolean
 		return false
 	end
 	local offset = position - head.Position
-	if offset.Magnitude > Config.DepositRange then
+	if offset.Magnitude > Upgrades.stat(player, "DepositRange") then
 		return false
 	end
 	local params = RaycastParams.new()
@@ -91,7 +92,7 @@ function Line.new(parent: Instance)
 	prompt.Name = "DepositResources"
 	prompt.ActionText = "Deposit resources"
 	prompt.ObjectText = "Processor"
-	prompt.MaxActivationDistance = Config.DepositRange
+	prompt.MaxActivationDistance = Upgrades.maximum("DepositRange")
 	prompt.RequiresLineOfSight = true
 	prompt.Parent = deposit
 
@@ -115,7 +116,7 @@ function Line.new(parent: Instance)
 		queue = {} :: { Batch },
 		pending = 0,
 		progress = 0,
-		spacingTime = 0,
+		spacingRemaining = 0,
 		cans = {} :: { Can },
 		moveParts = {} :: { BasePart },
 		moveFrames = {} :: { CFrame },
@@ -123,7 +124,7 @@ function Line.new(parent: Instance)
 	model:SetAttribute("QueuedResources", 0)
 
 	prompt.Triggered:Connect(function(player: Player)
-		local room = Config.QueueCapacity - self.pending
+		local room = Upgrades.shared("QueueCapacity") - self.pending
 		if room <= 0 or Economy.resources(player) <= 0 or not canUseDeposit(player, deposit.WorldPosition) then
 			return
 		end
@@ -168,13 +169,15 @@ local function canFrame(self: Service, distance: number): CFrame
 end
 
 function Line.update(self: Service, dt: number)
+	local travel = Upgrades.shared("BeltSpeed") * dt
 	table.clear(self.moveParts)
 	table.clear(self.moveFrames)
 	for i = #self.cans, 1, -1 do
 		local can = self.cans[i]
-		can.distance += Config.ConveyorSpeed * dt
+		can.distance += travel
 		if can.distance >= self.saleDistance then
-			Economy.sell(can.owner, Config.MoneyPerCan)
+			local reward = Upgrades.stat(can.owner, "CanValue") * (1 + Upgrades.stat(can.owner, "SaleBonus") / 100)
+			Economy.sell(can.owner, math.floor(reward + 0.5))
 			can.part:Destroy()
 			table.remove(self.cans, i)
 		else
@@ -187,15 +190,15 @@ function Line.update(self: Service, dt: number)
 		Workspace:BulkMoveTo(self.moveParts, self.moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 
-	self.spacingTime = math.max(0, self.spacingTime - dt)
+	self.spacingRemaining = math.max(0, self.spacingRemaining - travel)
 	local batch = self.queue[1]
 	if not batch then
 		return
 	end
 
-	local interval = 1 / Config.CansPerSecond
-	self.progress = math.min(interval + dt, self.progress + dt)
-	if self.progress < interval or self.spacingTime > 0 then
+	local work = Upgrades.stat(batch.owner, "ProcessRate") * dt
+	self.progress = math.min(1 + work, self.progress + work)
+	if self.progress < 1 or self.spacingRemaining > 0 then
 		return
 	end
 
@@ -213,15 +216,13 @@ function Line.update(self: Service, dt: number)
 	can.CastShadow = false
 	can.Parent = self.model
 	table.insert(self.cans, { owner = batch.owner, part = can, distance = 0 })
-	self.spacingTime = Config.CanSpacing / Config.ConveyorSpeed
-	self.progress = math.max(0, self.progress - interval)
+	self.spacingRemaining = Config.CanSpacing
+	self.progress = math.max(0, self.progress - 1)
 
 	batch.units -= 1
 	self.pending -= 1
 	if batch.units == 0 then
 		table.remove(self.queue, 1)
-	end
-	if self.pending == 0 then
 		self.progress = 0
 	end
 	self.model:SetAttribute("QueuedResources", self.pending)

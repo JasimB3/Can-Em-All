@@ -7,12 +7,13 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.FactoryShared.CombatConfig)
 local CreatureService = require(script.Parent.CreatureService)
 local CreatureConfig = require(script.Parent.Config.Creatures)
+local Upgrades = require(script.Parent.UpgradeService)
 
 local MeleeService = {}
 
 local function findTarget(creatures: CreatureService.Service, origin: Vector3,
-	direction: Vector3, params: RaycastParams): BasePart?
-	local reach = direction * Config.Range
+	direction: Vector3, range: number, params: RaycastParams): BasePart?
+	local reach = direction * range
 	local direct = Workspace:Raycast(origin, reach, params)
 	if direct and creatures:contains(direct.Instance) then
 		return direct.Instance
@@ -23,7 +24,7 @@ local function findTarget(creatures: CreatureService.Service, origin: Vector3,
 	end
 	local assisted = Workspace:Spherecast(origin, Config.AimAssistRadius, reach, params)
 	if not assisted or not creatures:contains(assisted.Instance)
-		or (assisted.Position - origin).Magnitude > Config.Range then
+		or (assisted.Position - origin).Magnitude > range then
 		return nil
 	end
 
@@ -36,18 +37,18 @@ local function findTarget(creatures: CreatureService.Service, origin: Vector3,
 end
 
 function MeleeService.start(remote: RemoteEvent, creatures: CreatureService.Service)
-	local nextSwing: { [Player]: number } = {}
+	local lastSwing: { [Player]: number } = {}
 
 	Players.PlayerRemoving:Connect(function(player)
-		nextSwing[player] = nil
+		lastSwing[player] = nil
 	end)
 
 	remote.OnServerEvent:Connect(function(player: Player, direction: unknown)
 		local now = os.clock()
-		if now < (nextSwing[player] or 0) then
+		if now - (lastSwing[player] or -math.huge) < Upgrades.stat(player, "MeleeCooldown") then
 			return
 		end
-		nextSwing[player] = now + Config.Cooldown
+		lastSwing[player] = now
 
 		if typeof(direction) ~= "Vector3" then
 			return
@@ -74,9 +75,9 @@ function MeleeService.start(remote: RemoteEvent, creatures: CreatureService.Serv
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.FilterDescendantsInstances = { character }
 		params.IgnoreWater = true
-		local target = findTarget(creatures, head.Position, direction.Unit, params)
+		local target = findTarget(creatures, head.Position, direction.Unit, Upgrades.stat(player, "MeleeRange"), params)
 		if target then
-			local health = creatures:damage(target, Config.Damage, head.Position)
+			local health = creatures:damage(target, Upgrades.stat(player, "MeleeDamage"), head.Position, player)
 			if health ~= nil then
 				remote:FireClient(player, if health > 0 then target else nil, health, CreatureConfig.MaxHealth)
 			end

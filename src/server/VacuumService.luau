@@ -6,12 +6,13 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.FactoryShared.VacuumConfig)
 local Economy = require(script.Parent.PlayerEconomy)
 local Drops = require(script.Parent.ResourceDrops)
+local Upgrades = require(script.Parent.UpgradeService)
 
 type Flight = { part: Part, ground: Vector3, position: Vector3 }
 type Session = {
 	expires: number,
 	nextRefresh: number,
-	nextClaim: number,
+	lastClaim: number,
 	flights: { Flight },
 }
 
@@ -66,7 +67,7 @@ function Vacuum.new(remote: RemoteEvent, drops: Drops.Service)
 			return
 		end
 		if not state then
-			state = { expires = 0, nextRefresh = 0, nextClaim = 0, flights = {} }
+			state = { expires = 0, nextRefresh = 0, lastClaim = -math.huge, flights = {} }
 			self.sessions[player] = state
 		end
 		state.nextRefresh = now + Config.MinRefreshInterval
@@ -90,7 +91,6 @@ type Service = typeof(Vacuum.new(nil :: any, nil :: any))
 
 function Vacuum.update(self: Service, dt: number)
 	local now = os.clock()
-	local travel = Config.SuctionSpeed * dt
 	table.clear(self.moveParts)
 	table.clear(self.moveFrames)
 
@@ -109,12 +109,15 @@ function Vacuum.update(self: Service, dt: number)
 			continue
 		end
 
+		local range = Upgrades.stat(player, "VacuumRange")
+		local capacity = Upgrades.stat(player, "StorageCapacity")
+		local travel = Upgrades.stat(player, "SuctionSpeed") * dt
 		local nozzle = handle.CFrame:PointToWorldSpace(Config.NozzleOffset)
 		self.sightParams.FilterDescendantsInstances = { character }
-		if state.expires > now and now >= state.nextClaim
-			and Economy.resources(player) + #state.flights < Config.StorageCapacity then
-			state.nextClaim = now + 1 / Config.CollectionsPerSecond
-			local part, ground = self.drops:claim(nozzle, Config.Range, self.sightParams)
+		if state.expires > now and now - state.lastClaim >= 1 / Upgrades.stat(player, "CollectionRate")
+			and Economy.resources(player) + #state.flights < capacity then
+			state.lastClaim = now
+			local part, ground = self.drops:claim(nozzle, range, self.sightParams)
 			if part and ground then
 				table.insert(state.flights, { part = part, ground = ground, position = ground })
 			end
@@ -125,11 +128,11 @@ function Vacuum.update(self: Service, dt: number)
 			local flight = state.flights[i]
 			local offset = nozzle - flight.position
 			local distance = offset.Magnitude
-			if distance > Config.Range then
+			if distance > range then
 				self.drops:add(flight.ground, 1, flight.part)
 				table.remove(state.flights, i)
 			elseif distance <= travel then
-				if not Workspace:Raycast(nozzle, flight.position - nozzle, self.sightParams) and Economy.collect(player) then
+				if not Workspace:Raycast(nozzle, flight.position - nozzle, self.sightParams) and Economy.collect(player, capacity) then
 					flight.part:Destroy()
 				else
 					self.drops:add(flight.ground, 1, flight.part)

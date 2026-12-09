@@ -1,8 +1,6 @@
 --!strict
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Config = require(ReplicatedStorage.FactoryShared.VacuumConfig)
 
 type Balance = { resources: number, money: number }
 local balances: { [Player]: Balance } = {}
@@ -32,9 +30,9 @@ function Economy.resources(player: Player): number
 	return if balance then balance.resources else 0
 end
 
-function Economy.collect(player: Player): boolean
+function Economy.collect(player: Player, capacity: number): boolean
 	local balance = balances[player]
-	if not balance or balance.resources >= Config.StorageCapacity then
+	if not balance or balance.resources >= capacity then
 		return false
 	end
 	balance.resources += 1
@@ -51,6 +49,16 @@ function Economy.withdraw(player: Player, limit: number): number
 	balance.resources -= amount
 	player:SetAttribute("Resources", balance.resources)
 	return amount
+end
+
+function Economy.trySpend(player: Player, amount: number): boolean
+	local balance = balances[player]
+	if not balance or amount < 0 or amount > balance.money then
+		return false
+	end
+	balance.money -= amount
+	player:SetAttribute("Money", balance.money)
+	return true
 end
 
 function Economy.sell(player: Player, reward: number)
