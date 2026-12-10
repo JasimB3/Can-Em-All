@@ -9,13 +9,25 @@ local Schema = require(script.Parent.ProfileSchema)
 type Data = Schema.Data
 type State = {
 	player: Player, key: string, token: string, data: Data?, snapshot: (() -> Data)?,
-	expires: number, nextSave: number, busy: boolean, closing: boolean, lost: boolean,
+	expires: number, nextSave: number, busy: boolean, closing: boolean, lost: boolean, closeReason: string?,
 }
 local sessions: { [Player]: State } = {}
 local memory: { [string]: any } = {}
 local store: GlobalDataStore? = nil
 local closingServer = false
+local debugLogs = false
+local backend = "uninitialized"
 local Service = {}
+
+local function debugLog(message: string)
+	if debugLogs then
+		print("[FactoryData] " .. message)
+	end
+end
+
+local function summary(data: Data): string
+	return string.format("money=%d storage=%d upgrades=%d", data.money, data.storage, #data.upgrades)
+end
 
 function Service.start()
 	assert(Config.AutosaveSeconds + Config.AutosaveJitter + Config.LeaseSafetySeconds < Config.LeaseSeconds,
@@ -25,10 +37,20 @@ function Service.start()
 		and Config.ShutdownSeconds > 0,
 		"Invalid profile retry or shutdown tuning")
 	local studio = RunService:IsStudio()
-	if not studio or Config.StudioUsesDataStore then
-		assert(not studio or Config.StudioScope ~= Config.LiveScope, "Studio saves must use a separate scope")
-		store = DataStoreService:GetDataStore(Config.StoreName, if studio then Config.StudioScope else Config.LiveScope)
+	debugLogs = studio or Config.DebugInLive
+	if studio and (not Config.StudioUsesDataStore or game.GameId == 0) then
+		store = nil
+		backend = "Studio memory"
+		local reason = if not Config.StudioUsesDataStore then "StudioUsesDataStore is disabled" else "this place has no published universe"
+		warn("[FactoryData] Using " .. backend .. " because " .. reason .. ". Progress resets when Play stops.")
+		return
 	end
+
+	assert(not studio or Config.StudioScope ~= Config.LiveScope, "Studio saves must use a separate scope")
+	local scope = if studio then Config.StudioScope else Config.LiveScope
+	store = DataStoreService:GetDataStore(Config.StoreName, scope)
+	backend = string.format("DataStore %s/%s universe=%d", Config.StoreName, scope, game.GameId)
+	debugLog("Using " .. backend)
 end
 
 local function update(key: string, transform: (any) -> any): any
@@ -81,11 +103,11 @@ local function write(state: State, mode: "load" | "save" | "release", data: Data
 		if ok and result ~= nil then
 			return result, nil
 		end
-		if ok and rejected and rejected ~= "profile is in use" then
-			return nil, rejected
-		end
-		reason = if ok then rejected or "save transaction was cancelled" else tostring(result)
-		if attempt < Config.RequestAttempts and not (mode == "load" and state.closing) then
+		reason = if ok then rejected or "transaction was cancelled" else tostring(result)
+		local terminal = ok and rejected ~= nil and rejected ~= "profile is in use"
+		if not terminal and attempt < Config.RequestAttempts and not (mode == "load" and state.closing) then
+			warn(string.format("[FactoryData] %s %s attempt %d/%d failed (%s): %s; retrying",
+				mode, state.key, attempt, Config.RequestAttempts, backend, reason))
 			task.wait(Config.RetrySeconds * 2 ^ (attempt - 1))
 		else
 			break
@@ -106,8 +128,13 @@ local function finish(state: State)
 	state.busy = true
 	task.spawn(function()
 		local result, reason = write(state, "release", data)
-		if not result then
-			warn("Final factory save failed for " .. state.key .. ": " .. tostring(reason))
+		local trigger = state.closeReason or "close"
+		if result and result.lease == nil then
+			debugLog(string.format("Final save %s via %s (%s): %s; session lock released",
+				state.key, trigger, backend, summary(result.data)))
+		else
+			warn(string.format("[FactoryData] Final save failed for %s via %s (%s): %s",
+				state.key, trigger, backend, reason or "release was not confirmed"))
 		end
 		sessions[state.player] = nil
 	end)
@@ -124,12 +151,15 @@ function Service.open(player: Player): (Data?, string?)
 	sessions[player] = state
 	local record, reason = write(state, "load", nil)
 	state.busy = false
-	if not record then
+	if not record or not record.lease or record.lease.token ~= state.token then
+		local message = reason or "session lock was not confirmed"
+		warn(string.format("[FactoryData] Load failed for %s (%s): %s", state.key, backend, message))
 		sessions[player] = nil
-		return nil, reason
+		return nil, message
 	end
+	debugLog(string.format("Loaded %s (%s): %s; session lock acquired", state.key, backend, summary(record.data)))
 	state.data = record.data
-	state.expires = assert(record.lease).expires
+	state.expires = record.lease.expires
 	if state.closing or closingServer then
 		finish(state)
 		return nil, "profile opening was cancelled"
@@ -148,19 +178,20 @@ function Service.active(player: Player): boolean
 		and os.time() < state.expires - Config.LeaseSafetySeconds
 end
 
-function Service.close(player: Player)
+function Service.close(player: Player, reason: string?)
 	local state = sessions[player]
 	if not state or state.closing then
 		return
 	end
 	state.closing = true
+	state.closeReason = reason
 	if state.snapshot and not state.lost then
 		local ok, data = pcall(state.snapshot)
 		if ok then
 			state.data = data
 		else
 			state.lost = true
-			warn("Could not capture final factory state for " .. state.key .. ": " .. tostring(data))
+			warn("[FactoryData] Final save failed to capture state for " .. state.key .. ": " .. tostring(data))
 		end
 	end
 	state.snapshot = nil
@@ -178,7 +209,7 @@ function Service.step(onUnsafe: (Player) -> ())
 		elseif not state.busy and now >= state.nextSave then
 			local captured, data = pcall(state.snapshot)
 			if not captured then
-				warn("Could not capture factory state for " .. state.key .. ": " .. tostring(data))
+				warn("[FactoryData] Autosave failed to capture state for " .. state.key .. ": " .. tostring(data))
 				onUnsafe(player)
 				continue
 			end
@@ -187,14 +218,19 @@ function Service.step(onUnsafe: (Player) -> ())
 			task.spawn(function()
 				local result, reason = write(state, "save", data)
 				state.busy = false
-				if result and result.lease then
+				if result and result.lease and result.lease.token == state.token then
 					state.expires = result.lease.expires
-				elseif reason == "session lock lost" or reason == "invalid save data" or reason == "unsupported save version" or reason == "invalid session lock"
-					or reason == "invalid write ID" then
-					state.lost = true
+					debugLog(string.format("Autosaved %s (%s): %s; session lock renewed",
+						state.key, backend, summary(result.data)))
 				else
-					warn("Factory autosave failed for " .. state.key .. ": " .. tostring(reason))
-					state.nextSave = math.min(state.nextSave, os.clock() + Config.RetrySeconds)
+					warn(string.format("[FactoryData] Autosave failed for %s (%s): %s",
+						state.key, backend, reason or "session lock renewal was not confirmed"))
+					if result or reason == "session lock lost" or reason == "invalid save data"
+						or reason == "unsupported save version" or reason == "invalid session lock" or reason == "invalid write ID" then
+						state.lost = true
+					else
+						state.nextSave = math.min(state.nextSave, os.clock() + Config.RetrySeconds)
+					end
 				end
 				if state.closing then
 					finish(state)
@@ -207,7 +243,7 @@ end
 function Service.beginShutdown()
 	closingServer = true
 	for player in sessions do
-		Service.close(player)
+		Service.close(player, "BindToClose")
 	end
 end
 
@@ -215,6 +251,9 @@ function Service.awaitShutdown()
 	local endTime = os.clock() + Config.ShutdownSeconds
 	while next(sessions) and os.clock() < endTime do
 		task.wait(0.1)
+	end
+	for _, state in sessions do
+		warn("[FactoryData] Shutdown reached its save deadline before completion for " .. state.key .. " (" .. backend .. ")")
 	end
 end
 

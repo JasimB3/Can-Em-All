@@ -45,6 +45,11 @@
 - Added versioned DataStore profiles, fenced session leases, staggered autosaves, retry handling, final saves, and shutdown handling. Saves restore the wallet, storage, upgrades and derived unlocks, and accepted factory work. Default Studio Play uses memory, and persistent Studio tests use a separate scope.
 - Tested two-owner routing and isolation, capacity, slot reuse, respawn, automated and manual production, work reloading without duplicate sales, failed loads, version rejection, competing leases, ambiguous writes, and shutdown with Roblox API stubs. Live multiplayer and DataStore API checks remain pending in Studio.
 
+## Studio persistence repair
+
+- Published Studio sessions now use the isolated `studio-test` DataStore by default. Unpublished places and explicitly disabled Studio persistence use memory and emit a reset warning.
+- Server Output reports the store and universe, stable player key, loaded and saved balances and upgrade count, retries, lock acquisition and release, and shutdown save timeouts.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.

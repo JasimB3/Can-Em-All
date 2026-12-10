@@ -73,12 +73,12 @@ local function disconnect(connections: { RBXScriptConnection })
 	table.clear(connections)
 end
 
-local function remove(player: Player)
+local function remove(player: Player, reason: string?)
 	local entry = entries[player]
 	if not entry then
 		return
 	end
-	Profiles.close(player) -- Snapshot while the wallet, upgrades and machines still exist.
+	Profiles.close(player, reason) -- Snapshot while the wallet, upgrades and machines still exist.
 	entries[player] = nil
 	disconnect(entry.connections)
 	disconnect(entry.characterConnections)
@@ -164,7 +164,9 @@ local function join(player: Player)
 	spawnCharacter()
 end
 
-Players.PlayerRemoving:Connect(remove)
+Players.PlayerRemoving:Connect(function(player)
+	remove(player, "PlayerRemoving")
+end)
 Players.PlayerAdded:Connect(join)
 for _, player in Players:GetPlayers() do
 	task.spawn(join, player)
