@@ -47,6 +47,10 @@ Buy sightings in **Creatures** to add fast, heavy, rare, giant, and golden creat
 
 Variants have distinct colors, sizes, health, movement, flee behavior, and resource yields. The order from common through golden yields **1, 2, 3, 5, 8, and 12** units before the killer's resource upgrades. Several units can appear as one pile. Each vacuum pickup still collects one unit.
 
+## Studio dev command
+
+During Studio **Play**, type `/infmoney` in Roblox chat to toggle unlimited money for your test player. The HUD switches to **∞ (DEV)**. Upgrade prerequisites still apply, and toggling off restores normal spending from your existing balance.
+
 ## Studio smoke test
 
 - Verify the camera starts in first person and stays there when zooming out. Verify the sword appears in the character’s hand and the reticle appears while Sword is equipped. Swing at empty space and check that the sword strikes and returns to its resting pose. Unequip mid-swing, then re-equip and check the resting pose.

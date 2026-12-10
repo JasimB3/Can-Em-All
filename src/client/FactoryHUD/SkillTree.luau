@@ -187,6 +187,9 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	end
 
 	local function money(): number
+		if player:GetAttribute("DevInfiniteMoney") then
+			return math.huge
+		end
 		local balance = player:GetAttribute("Money")
 		return if typeof(balance) == "number" then balance else 0
 	end
@@ -253,7 +256,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 
 	local function refresh()
 		local balance = money()
-		wallet.Text = string.format("$%d", balance)
+		wallet.Text = if balance == math.huge then "∞ (DEV)" else string.format("$%d", balance)
 		for id, nodeButton in buttons do
 			local current, color = state(Catalog.ById[id], balance)
 			nodeButton.BackgroundColor3 = color
@@ -442,6 +445,9 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		refresh()
 	end)
 	player:GetAttributeChangedSignal("Money"):Connect(function()
+		if menu.Visible then refresh() end
+	end)
+	player:GetAttributeChangedSignal("DevInfiniteMoney"):Connect(function()
 		if menu.Visible then refresh() end
 	end)
 	owned.AttributeChanged:Connect(function()

@@ -1,8 +1,10 @@
 --!strict
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 
-type Balance = { resources: number, money: number }
+type Balance = { resources: number, money: number, unlimited: boolean }
 local balances: { [Player]: Balance } = {}
 local Economy = {}
 
@@ -11,7 +13,7 @@ function Economy.start()
 		if balances[player] then
 			return
 		end
-		balances[player] = { resources = 0, money = 0 }
+		balances[player] = { resources = 0, money = 0, unlimited = false }
 		player:SetAttribute("Resources", 0)
 		player:SetAttribute("Money", 0)
 	end
@@ -22,6 +24,22 @@ function Economy.start()
 	end)
 	for _, player in Players:GetPlayers() do
 		init(player)
+	end
+
+	if RunService:IsStudio() then
+		local command = Instance.new("TextChatCommand")
+		command.Name = "FactoryInfiniteMoney"
+		command.PrimaryAlias = "/infmoney"
+		command.SecondaryAlias = "/infinitemoney"
+		command.Triggered:Connect(function(source: TextSource)
+			local player = if source then Players:GetPlayerByUserId(source.UserId) else nil
+			local balance = if player then balances[player] else nil
+			if player and balance then
+				balance.unlimited = not balance.unlimited
+				player:SetAttribute("DevInfiniteMoney", balance.unlimited)
+			end
+		end)
+		command.Parent = TextChatService
 	end
 end
 
@@ -53,7 +71,13 @@ end
 
 function Economy.trySpend(player: Player, amount: number): boolean
 	local balance = balances[player]
-	if not balance or amount < 0 or amount > balance.money then
+	if not balance or not (amount >= 0 and amount < math.huge) then
+		return false
+	end
+	if balance.unlimited then
+		return true
+	end
+	if amount > balance.money then
 		return false
 	end
 	balance.money -= amount

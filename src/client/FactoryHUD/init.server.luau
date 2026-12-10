@@ -64,11 +64,13 @@ local function update()
 	storage.Text = if typeof(capacity) == "number"
 		then string.format("Storage  %d / %d", player:GetAttribute("Resources") or 0, capacity)
 		else string.format("Storage  %d", player:GetAttribute("Resources") or 0)
-	money.Text = string.format("Money  $%d", player:GetAttribute("Money") or 0)
+	money.Text = if player:GetAttribute("DevInfiniteMoney") then "Money  ∞ (DEV)"
+		else string.format("Money  $%d", player:GetAttribute("Money") or 0)
 end
 
 player:GetAttributeChangedSignal("Resources"):Connect(update)
 player:GetAttributeChangedSignal("Money"):Connect(update)
+player:GetAttributeChangedSignal("DevInfiniteMoney"):Connect(update)
 player:GetAttributeChangedSignal("Stat_StorageCapacity"):Connect(update)
 update()
 
