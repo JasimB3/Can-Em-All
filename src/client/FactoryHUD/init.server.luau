@@ -3,6 +3,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local player = Players.LocalPlayer
@@ -21,7 +22,8 @@ gui.Parent = playerGui
 
 local card = Instance.new("Frame")
 card.Name = "Balances"
-card.Position = UDim2.fromOffset(16, 14)
+card.AnchorPoint = Vector2.new(0, 1)
+card.Position = UDim2.new(0, 16, 1, -18)
 card.Size = UDim2.fromOffset(205, 108)
 card.BackgroundColor3 = Color3.fromRGB(23, 30, 41)
 card.BorderSizePixel = 0
@@ -83,7 +85,8 @@ update()
 
 local notice = Instance.new("TextLabel")
 notice.Name = "ProcessorNotice"
-notice.Position = UDim2.fromOffset(16, 130)
+notice.AnchorPoint = Vector2.new(0, 1)
+notice.Position = UDim2.new(0, 16, 1, -136)
 notice.Size = UDim2.fromOffset(250, 48)
 notice.BackgroundColor3 = Color3.fromRGB(23, 30, 41)
 notice.BorderSizePixel = 0
@@ -104,6 +107,30 @@ local function notify(message: string)
 		if version == noticeVersion then
 			notice.Visible = false
 		end
+	end)
+end
+
+if RunService:IsStudio() then
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild("FactoryDevMoney", 10)
+		if not remote or not remote:IsA("RemoteEvent") then
+			return
+		end
+		card.Size = UDim2.fromOffset(205, 135)
+		notice.Position = UDim2.new(0, 16, 1, -163)
+
+		local devButton = open:Clone()
+		devButton.Name = "ToggleInfiniteMoney"
+		devButton.Position = UDim2.fromOffset(10, 105)
+		local function updateDevButton()
+			devButton.Text = if player:GetAttribute("DevInfiniteMoney") then "Infinite money: ON" else "Infinite money: OFF"
+		end
+		devButton.Activated:Connect(function()
+			remote:FireServer()
+		end)
+		player:GetAttributeChangedSignal("DevInfiniteMoney"):Connect(updateDevButton)
+		updateDevButton()
+		devButton.Parent = card
 	end)
 end
 

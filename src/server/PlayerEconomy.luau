@@ -1,6 +1,7 @@
 --!strict
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
@@ -27,16 +28,27 @@ function Economy.start()
 	end
 
 	if RunService:IsStudio() then
+		local function toggle(player: Player)
+			local balance = balances[player]
+			if balance then
+				balance.unlimited = not balance.unlimited
+				player:SetAttribute("DevInfiniteMoney", balance.unlimited)
+			end
+		end
+
+		local remote = Instance.new("RemoteEvent")
+		remote.Name = "FactoryDevMoney"
+		remote.OnServerEvent:Connect(toggle)
+		remote.Parent = ReplicatedStorage
+
 		local command = Instance.new("TextChatCommand")
 		command.Name = "FactoryInfiniteMoney"
 		command.PrimaryAlias = "/infmoney"
 		command.SecondaryAlias = "/infinitemoney"
 		command.Triggered:Connect(function(source: TextSource)
 			local player = if source then Players:GetPlayerByUserId(source.UserId) else nil
-			local balance = if player then balances[player] else nil
-			if player and balance then
-				balance.unlimited = not balance.unlimited
-				player:SetAttribute("DevInfiniteMoney", balance.unlimited)
+			if player then
+				toggle(player)
 			end
 		end)
 		command.Parent = TextChatService

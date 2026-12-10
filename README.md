@@ -51,9 +51,9 @@ Variants have distinct colors, sizes, health, movement, flee behavior, and resou
 
 Press **Left Alt** to free the cursor so you can click Roblox chat or the HUD. Press **Left Alt** again after leaving chat, or click **Lock cursor** to return to aiming. The white dot is visible while aiming with a weapon.
 
-## Studio dev command
+## Studio infinite money
 
-During Studio **Play**, type `/infmoney` in Roblox chat to toggle unlimited money for your test player. The HUD switches to **∞ (DEV)**. Upgrade prerequisites still apply, and toggling off restores normal spending from your existing balance.
+During Studio **Play**, press **Left Alt** to free the cursor, then click **Infinite money: OFF** on the bottom-left HUD. When chat is available, `/infmoney` also toggles the same setting. The HUD switches to **∞ (DEV)**. Upgrade prerequisites still apply, and toggling off restores normal spending from your existing balance.
 
 ## Studio smoke test
 
@@ -66,7 +66,7 @@ During Studio **Play**, type `/infmoney` in Roblox chat to toggle unlimited mone
 - Kill a creature and wait before collecting. Confirm the drop remains on the ground and vacuuming does nothing out of range or from behind solid cover. Fill storage to 24 and verify additional drops stay on the ground. Releasing stops new pickups. Unequipping or dying during suction should put any uncollected units back on the ground.
 - Deposit several units. Confirm storage drops immediately, cans appear individually, and money changes only after each can reaches the green zone. Reset the player and confirm their storage and money survive the respawn.
 - With two players, try vacuuming the same single resource. Only one storage count should increase. Deposit from both players, observe FIFO processing, and verify each can pays the player who deposited its resource. Test a full queue by temporarily lowering `QueueCapacity` and confirm excess resources stay in storage.
-- Start a fresh Play session and check the top-left HUD before equipping a tool. Pick up a drop and sell a can to verify both counters update. Open the tree with **K**, pan and zoom, and select nodes in all five branches. Check purchased, available, unaffordable, and locked states.
+- Start a fresh Play session and check the bottom-left HUD before equipping a tool. Pick up a drop and sell a can to verify both counters update. Open the tree with **K**, pan and zoom, and select nodes in all five branches. Check purchased, available, unaffordable, and locked states.
 - Sell three cans at the base rate to earn $15. Buy **Honed Edge**, check that the HUD deducts $15 once, and confirm a fresh creature takes two hits instead of three. Try selecting the final Combat node before buying both prerequisites. Close the tree and verify first-person aiming resumes.
 - Buy **Wide Nozzle** and **Large Tank** and verify the pickup range and displayed capacity increase. In a two-player test, verify personal stats and money belong to the buyer, then check that a shared creature or conveyor upgrade affects both players while its owner remains connected.
 - Unlock the wooden bat and compare its damage and reach to the Sword, then try the metal bat. Verify newly purchased weapons appear in the Backpack, survive respawn in the same session, and remain unavailable to a different player until they buy the corresponding node.
