@@ -31,7 +31,8 @@ The original editable Blender scene and three renders are preserved. The Roblox 
    | `CF04_Roughness.png` | `RoughnessMap` |
    | `CF04_Metalness.png` | `MetalnessMap` |
 
-5. Move **CF04_Conveyor** into **ServerStorage**. This keeps the template off the map until you preview it. Save the place if you want to reuse the imported template.
+5. With Play stopped, sync Rojo and expand **ServerStorage → ManualAssets** in Explorer. Move **CF04_Conveyor** into **ManualAssets**. If you already have a saved model (`.rbxm` or `.rbxmx`), right-click **ManualAssets**, choose **Insert from File**, and select that model. If you saved a place (`.rbxl` or `.rbxlx`), open it separately and copy just the conveyor model into **ManualAssets** in the game place.
+6. Save the game place if you want to reuse the imported template. Rojo preserves manually added instances inside **ManualAssets** when syncing. Restart `rojo serve` and reconnect if the folder does not appear after pulling the update.
 
 [Roblox Studio Importer documentation](https://create.roblox.com/docs/studio/importer)
 
@@ -40,7 +41,7 @@ The original editable Blender scene and three renders are preserved. The Roblox 
 1. Press **Play** and let your plot load. To preview automatic belts too, unlock the automatic processors before applying the preview.
 2. Switch Studio's test context to **Server**. Open the **Command Bar** from the **View** tab. Copy the entire contents of `studio_tools/preview_conveyor.luau` into the bar and run it.
 3. The script fits a copy of the model over each existing manual and automatic `Conveyor` part. It hides the plain block visually and leaves its collision, label, position, and can path in place. The new meshes are anchored and excluded from collision, touch, and query checks. No supplemental collision mesh is needed for this test. Run the command again if you unlock another processor during Play.
-4. Deposit a few resources and watch the cans run from processor to selling zone. Stop Play to discard the overlays. The template remains in ServerStorage if you saved it in edit mode.
+4. Deposit a few resources and watch the cans run from processor to selling zone. Stop Play to discard the overlays. The template remains in `ServerStorage.ManualAssets` if you saved it in edit mode.
 
 The current placeholder is 16 × 1.2 × 3.5 studs. The preview script fits the belt length, deck height, and belt width to those dimensions, which compresses the source proportions vertically. The unmodified FBX is the reference for the original proportions. The helper is deliberately outside Rojo. A persistent replacement would need to be wired into the factory's runtime construction separately.
 

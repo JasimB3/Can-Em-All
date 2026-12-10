@@ -11,6 +11,14 @@
       "FactoryClient": { "$path": "src/client/FactoryHUD" },
       "WeaponClient": { "$path": "src/client/Weapons" }
     },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$ignoreUnknownInstances": true,
+      "ManualAssets": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true
+      }
+    },
     "ServerScriptService": {
       "FactoryServer": { "$path": "src/server" }
     },

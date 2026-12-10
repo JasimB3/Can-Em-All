@@ -4,8 +4,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 assert(RunService:IsStudio() and RunService:IsServer() and RunService:IsRunning(), "Run from the Studio server Command Bar during Play")
-local template = ServerStorage:FindFirstChild("CF04_Conveyor")
-assert(template and template:IsA("Model"), "Import the model as ServerStorage.CF04_Conveyor")
+local manualAssets = ServerStorage:FindFirstChild("ManualAssets")
+local template = (manualAssets and manualAssets:FindFirstChild("CF04_Conveyor"))
+	or ServerStorage:FindFirstChild("CF04_Conveyor")
+assert(template and template:IsA("Model"), "Place the model at ServerStorage.ManualAssets.CF04_Conveyor")
 local factories = Workspace:FindFirstChild("Factories")
 assert(factories, "Wait until your factory has loaded")
 
