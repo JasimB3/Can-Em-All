@@ -52,6 +52,50 @@ local function label(part: Part, text: string)
 	caption.Parent = billboard
 end
 
+local function createPackager(model: Model, floor: Vector3)
+	-- A lightweight placeholder packager built from anchored primitives.  It is
+	-- deliberately separate from the processor collider so the visual can later
+	-- be replaced by a mesh without changing deposits or production.
+	local h = Config.PackagerFrameHeight
+	local hopperCenter = floor + Vector3.new(0, h - Config.HopperSize.Y / 2, 0)
+	local hopper = makePart(model, "PackagerHopper", Config.HopperSize, hopperCenter,
+		Config.HopperColor, true)
+	hopper.Material = Enum.Material.WoodPlanks
+	-- Open-top rim makes the input direction obvious while retaining a simple
+	-- collision volume for now.
+	local rimY = hopperCenter.Y + Config.HopperSize.Y / 2 + 0.12
+	local rimT = Config.PackagerPanelThickness
+	makePart(model, "HopperRimFront", Vector3.new(Config.HopperSize.X, rimT, rimT),
+		floor + Vector3.new(0, rimY, -Config.HopperSize.Z / 2), Config.FrameColor, true)
+	makePart(model, "HopperRimBack", Vector3.new(Config.HopperSize.X, rimT, rimT),
+		floor + Vector3.new(0, rimY, Config.HopperSize.Z / 2), Config.FrameColor, true)
+	makePart(model, "HopperRimLeft", Vector3.new(rimT, rimT, Config.HopperSize.Z),
+		floor + Vector3.new(-Config.HopperSize.X / 2, rimY, 0), Config.FrameColor, true)
+	makePart(model, "HopperRimRight", Vector3.new(rimT, rimT, Config.HopperSize.Z),
+		floor + Vector3.new(Config.HopperSize.X / 2, rimY, 0), Config.FrameColor, true)
+
+	local legT = Config.PackagerLegThickness
+	for _, x in {-Config.HopperSize.X / 2 + 0.45, Config.HopperSize.X / 2 - 0.45} do
+		for _, z in {-Config.HopperSize.Z / 2 + 0.45, Config.HopperSize.Z / 2 - 0.45} do
+			makePart(model, "HopperLeg", Vector3.new(legT, h - Config.MachineSize.Y, legT),
+				floor + Vector3.new(x, (h - Config.MachineSize.Y) / 2 + Config.MachineSize.Y, z),
+				Config.FrameColor, true)
+		end
+	end
+
+	local chuteX = floor.X + Config.MachineSize.X / 2 + Config.PackagerChuteLength / 2
+	local chute = makePart(model, "PackagerChute", Vector3.new(Config.PackagerChuteLength, 0.35, 2.4),
+		Vector3.new(chuteX, floor.Y + Config.ConveyorSize.Y + 0.55, floor.Z), Config.ChuteColor, true)
+	chute.Material = Enum.Material.Metal
+	local motor = makePart(model, "PackagerMotor", Vector3.new(1.4, 1.4, 1.4),
+		Vector3.new(floor.X + Config.MachineSize.X / 2 + 0.55, floor.Y + 1.0, floor.Z - 2.9),
+		Config.MotorColor, true)
+	motor.Shape = Enum.PartType.Cylinder
+	motor.CFrame = motor.CFrame * CFrame.Angles(0, 0, math.pi / 2)
+	motor.Material = Enum.Material.Metal
+	label(hopper, "Packager hopper")
+end
+
 local function depositBlocker(player: Player, position: Vector3, center: Vector3): string?
 	local character = player.Character
 	if not character or not character:IsDescendantOf(Workspace) then
@@ -88,6 +132,7 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player, autom
 	local machine = makePart(model, "Processor", Config.MachineSize,
 		floor + Vector3.new(0, Config.MachineSize.Y / 2, 0), Config.MachineColor, true)
 	label(machine, if automatic then "Auto processor" else "Processor")
+	createPackager(model, floor)
 
 	local inlet = floor + Vector3.new(Config.MachineSize.X / 2, Config.ConveyorSize.Y, 0)
 	local length = Config.ConveyorSize.X

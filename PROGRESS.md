@@ -55,6 +55,16 @@
 - Preserved the original CF-04 Blender source, generator, textures, and three renders. Exported a Roblox FBX with two stationary assemblies, one rubber belt, and 13 independently pivoted drums and rollers.
 - Verified the FBX in a fresh Blender import. The Studio-only Command Bar helper and import guide keep the existing collision and can path during the visual preview. The asset has not been previewed in Roblox Studio.
 
+## Packager visual pass
+
+- Replaced the flat processor silhouette with a configurable hopper-style packager built
+  from lightweight Roblox primitives: raised hopper and rim, four support legs, discharge
+  chute, and a side motor. The original processor collider, blue intake prompt, queue,
+  conveyor, and server-authoritative deposit path are unchanged.
+- Packager dimensions and colors live in `src/server/Config/Factory.luau`; automatic
+  processing lines use the same visual constructor. Studio visual verification remains
+  pending.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.

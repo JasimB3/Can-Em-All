@@ -5,6 +5,17 @@ return table.freeze({
 	MachineOffset = Vector2.new(-26, 9),
 	MachineSize = Vector3.new(5, 4, 5),
 	MachineColor = Color3.fromRGB(217, 142, 61),
+	-- Packager silhouette: the gameplay block stays unchanged while these parts
+	-- provide a readable hopper, frame, chute, and drive assembly.
+	HopperSize = Vector3.new(6.4, 2.2, 5.8),
+	HopperColor = Color3.fromRGB(128, 76, 35),
+	FrameColor = Color3.fromRGB(42, 91, 74),
+	ChuteColor = Color3.fromRGB(58, 125, 96),
+	MotorColor = Color3.fromRGB(48, 52, 58),
+	PackagerFrameHeight = 7.2,
+	PackagerLegThickness = 0.28,
+	PackagerPanelThickness = 0.22,
+	PackagerChuteLength = 2.2,
 	DepositOffset = Vector3.new(0, 2, 2.65),
 	DepositRange = 9,
 	DepositCooldown = 0.25,

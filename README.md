@@ -24,6 +24,10 @@ Open the freshly built place for a quick test. If Play is already running when y
 3. Walk to the orange **Processor** on the left of the spawn pad. Stand in front of the blue intake and press **E**. The HUD confirms the deposit or displays why it was rejected.
 4. Watch individual cans travel along the conveyor into the green **Sell zone**. Each sale adds $5 to the depositing player's HUD.
 
+The processor is presented as a placeholder packager: a raised hopper, four-leg frame,
+intake chute, and side-mounted motor sit around the same blue deposit intake. The hopper
+is visual scaffolding only; resources are still validated and transferred by the server.
+
 ## Open the skill tree
 
 Press **K** to open or close the skill tree. Drag the background to pan and scroll to zoom. The **+**, **−**, and **Fit** controls also work with touch. Select a node to inspect its price, effects, and prerequisites, then choose **Buy upgrade** once it is available.
