@@ -61,6 +61,23 @@ local function createPackager(model: Model, floor: Vector3)
 	local hopper = makePart(model, "PackagerHopper", Config.HopperSize, hopperCenter,
 		Config.HopperColor, true)
 	hopper.Material = Enum.Material.WoodPlanks
+	-- Structural trim and panel seams make the hopper read as one fabricated
+	-- machine instead of a floating box.
+	local trimY = hopperCenter.Y - Config.HopperSize.Y / 2 + 0.18
+	makePart(model, "HopperLowerTrim", Vector3.new(Config.HopperSize.X + 0.18, 0.22, 0.28),
+		floor + Vector3.new(0, trimY, -Config.HopperSize.Z / 2 - 0.02), Config.FrameColor, true)
+	makePart(model, "HopperSideTrim", Vector3.new(0.28, 1.9, Config.HopperSize.Z + 0.2),
+		floor + Vector3.new(-Config.HopperSize.X / 2 - 0.02, hopperCenter.Y, 0), Config.FrameColor, true)
+	makePart(model, "HopperSideTrim", Vector3.new(0.28, 1.9, Config.HopperSize.Z + 0.2),
+		floor + Vector3.new(Config.HopperSize.X / 2 + 0.02, hopperCenter.Y, 0), Config.FrameColor, true)
+	for _, x in {-Config.HopperSize.X / 2 + 0.65, Config.HopperSize.X / 2 - 0.65} do
+		for _, y in {hopperCenter.Y - 0.62, hopperCenter.Y + 0.62} do
+			local bolt = makePart(model, "HopperBolt", Vector3.new(0.16, 0.16, 0.08),
+				floor + Vector3.new(x, y, -Config.HopperSize.Z / 2 - 0.16), Config.MotorColor, false)
+			bolt.Shape = Enum.PartType.Cylinder
+			bolt.CFrame = bolt.CFrame * CFrame.Angles(math.pi / 2, 0, 0)
+		end
+	end
 	-- Open-top rim makes the input direction obvious while retaining a simple
 	-- collision volume for now.
 	local rimY = hopperCenter.Y + Config.HopperSize.Y / 2 + 0.12
@@ -87,6 +104,10 @@ local function createPackager(model: Model, floor: Vector3)
 	local chute = makePart(model, "PackagerChute", Vector3.new(Config.PackagerChuteLength, 0.35, 2.4),
 		Vector3.new(chuteX, floor.Y + Config.ConveyorSize.Y + 0.55, floor.Z), Config.ChuteColor, true)
 	chute.Material = Enum.Material.Metal
+	local throat = makePart(model, "PackagerThroat", Vector3.new(1.3, 0.55, 2.0),
+		floor + Vector3.new(Config.MachineSize.X / 2 + 0.35, Config.ConveyorSize.Y + 0.75, 0),
+		Config.ChuteColor, true)
+	throat.Material = Enum.Material.Metal
 	local motor = makePart(model, "PackagerMotor", Vector3.new(1.4, 1.4, 1.4),
 		Vector3.new(floor.X + Config.MachineSize.X / 2 + 0.55, floor.Y + 1.0, floor.Z - 2.9),
 		Config.MotorColor, true)

@@ -12,7 +12,8 @@ return table.freeze({
 	FrameColor = Color3.fromRGB(42, 91, 74),
 	ChuteColor = Color3.fromRGB(58, 125, 96),
 	MotorColor = Color3.fromRGB(48, 52, 58),
-	PackagerFrameHeight = 7.2,
+	-- The hopper is seated directly on the processor body (4 studs tall).
+	PackagerFrameHeight = 5.15,
 	PackagerLegThickness = 0.28,
 	PackagerPanelThickness = 0.22,
 	PackagerChuteLength = 2.2,
