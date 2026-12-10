@@ -1,9 +1,10 @@
 --!strict
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.FactoryShared.VacuumConfig)
+local Plot = require(ReplicatedStorage.FactoryShared.PlotConfig)
+local Access = require(script.Parent.PlotAccess)
 local Economy = require(script.Parent.PlayerEconomy)
 local Drops = require(script.Parent.ResourceDrops)
 local Upgrades = require(script.Parent.UpgradeService)
@@ -19,7 +20,7 @@ type Session = {
 local Vacuum = {}
 Vacuum.__index = Vacuum
 
-local function equipped(player: Player): (Tool?, BasePart?, Model?)
+local function equipped(player: Player, center: Vector3): (Tool?, BasePart?, Model?)
 	local character = player.Character
 	if not character or not character:IsDescendantOf(Workspace) then
 		return nil, nil, nil
@@ -32,20 +33,21 @@ local function equipped(player: Player): (Tool?, BasePart?, Model?)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local handle = tool:FindFirstChild("Handle")
 	if not root or not root:IsA("BasePart") or not handle or not handle:IsA("BasePart")
-		or not ((handle.Position - root.Position).Magnitude <= Config.MaxHandleDistance) then
+		or not ((handle.Position - root.Position).Magnitude <= Config.MaxHandleDistance)
+		or not Access.contains(center, root.Position) then
 		return nil, nil, nil
 	end
 	return tool, handle, character
 end
 
-function Vacuum.new(remote: RemoteEvent, drops: Drops.Service)
+function Vacuum.new(owner: Player, center: Vector3, drops: Drops.Service)
 	assert(Config.Range > 0 and Config.SuctionSpeed > 0 and Config.CollectionsPerSecond > 0, "Invalid vacuum tuning")
 	assert(Config.StorageCapacity > 0 and Config.StorageCapacity % 1 == 0, "Invalid storage capacity")
 	assert(Config.MinRefreshInterval > 0 and Config.HoldRefreshInterval >= Config.MinRefreshInterval
 		and Config.HoldTimeout > Config.HoldRefreshInterval + Config.MinRefreshInterval, "Invalid vacuum hold timing")
 	assert(Config.MaxHandleDistance > 0, "Invalid vacuum handle distance")
 	local self = setmetatable({
-		drops = drops,
+		drops = drops, owner = owner, center = center,
 		sessions = {} :: { [Player]: Session },
 		moveParts = {} :: { BasePart },
 		moveFrames = {} :: { CFrame },
@@ -53,41 +55,32 @@ function Vacuum.new(remote: RemoteEvent, drops: Drops.Service)
 	}, Vacuum)
 	self.sightParams.RespectCanCollide = true
 	self.sightParams.IgnoreWater = true
-
-	remote.OnServerEvent:Connect(function(player: Player, held: unknown)
-		local state = self.sessions[player]
-		if held == false then
-			if state then
-				state.expires = 0
-			end
-			return
-		end
-		local now = os.clock()
-		if held ~= true or (state and now < state.nextRefresh) or not equipped(player) then
-			return
-		end
-		if not state then
-			state = { expires = 0, nextRefresh = 0, lastClaim = -math.huge, flights = {} }
-			self.sessions[player] = state
-		end
-		state.nextRefresh = now + Config.MinRefreshInterval
-		state.expires = now + Config.HoldTimeout
-	end)
-
-	Players.PlayerRemoving:Connect(function(player)
-		local state = self.sessions[player]
-		if state then
-			for _, flight in state.flights do
-				drops:add(flight.ground, 1, flight.part)
-			end
-			self.sessions[player] = nil
-		end
-	end)
-
+	self.sightParams.CollisionGroup = Plot.QueryGroup
 	return self
 end
 
-type Service = typeof(Vacuum.new(nil :: any, nil :: any))
+export type Service = typeof(Vacuum.new(nil :: any, Vector3.zero, nil :: any))
+
+function Vacuum.handle(self: Service, player: Player, held: unknown)
+	if player ~= self.owner then return end
+	local state = self.sessions[player]
+	if held == false then
+		if state then
+			state.expires = 0
+		end
+		return
+	end
+	local now = os.clock()
+	if held ~= true or (state and now < state.nextRefresh) or not equipped(player, self.center) then
+		return
+	end
+	if not state then
+		state = { expires = 0, nextRefresh = 0, lastClaim = -math.huge, flights = {} }
+		self.sessions[player] = state
+	end
+	state.nextRefresh = now + Config.MinRefreshInterval
+	state.expires = now + Config.HoldTimeout
+end
 
 function Vacuum.update(self: Service, dt: number)
 	local now = os.clock()
@@ -99,7 +92,7 @@ function Vacuum.update(self: Service, dt: number)
 			continue
 		end
 
-		local _, handle, character = equipped(player)
+		local _, handle, character = equipped(player, self.center)
 		if not handle or not character then
 			for _, flight in state.flights do
 				self.drops:add(flight.ground, 1, flight.part)

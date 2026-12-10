@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage").FactoryShared
 local Combat = require(Shared.CombatConfig)
+local Plot = require(Shared.PlotConfig)
+local Access = require(script.Parent.PlotAccess)
 local Weapons = require(Shared.WeaponCatalog)
 local Tuning = require(script.Parent.Config.Weapons)
 local CreatureService = require(script.Parent.CreatureService)
@@ -20,7 +22,7 @@ type Projectile = {
 
 local Service = {}
 Service.__index = Service
-local function equipped(player: Player): (Tool?, string?, BasePart?, Model?)
+local function equipped(player: Player, center: Vector3): (Tool?, string?, BasePart?, Model?)
 	local character = player.Character
 	if not character or not character:IsDescendantOf(Workspace) then
 		return nil, nil, nil, nil
@@ -28,7 +30,8 @@ local function equipped(player: Player): (Tool?, string?, BasePart?, Model?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local head = character:FindFirstChild("Head")
 	local tool = character:FindFirstChildOfClass("Tool")
-	if not humanoid or humanoid.Health <= 0 or not head or not head:IsA("BasePart") or not tool or not tool.Enabled then
+	if not humanoid or humanoid.Health <= 0 or not head or not head:IsA("BasePart") or not tool or not tool.Enabled
+		or not Access.contains(center, head.Position) then
 		return nil, nil, nil, nil
 	end
 
@@ -39,7 +42,7 @@ local function equipped(player: Player): (Tool?, string?, BasePart?, Model?)
 	return tool, id, head, character
 end
 
-function Service.new(remote: RemoteEvent, creatures: CreatureService.Service, root: Instance)
+function Service.new(remote: RemoteEvent, creatures: CreatureService.Service, root: Instance, owner: Player, center: Vector3)
 	local folder = Instance.new("Folder")
 	folder.Name = "Projectiles"
 	folder.Parent = root
@@ -48,19 +51,20 @@ function Service.new(remote: RemoteEvent, creatures: CreatureService.Service, ro
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	overlap.FilterDescendantsInstances = { creatures:queryFolder() }
 	return setmetatable({
-		remote = remote, creatures = creatures, folder = folder, overlap = overlap, random = Random.new(),
+		remote = remote, owner = owner, center = center, creatures = creatures, folder = folder, overlap = overlap, random = Random.new(),
 		states = {} :: { [Player]: State }, projectiles = {} :: { Projectile },
 		moveParts = {} :: { BasePart }, moveFrames = {} :: { CFrame },
 	}, Service)
 end
 
-type Runtime = typeof(Service.new(nil :: any, nil :: any, nil :: any))
+export type Runtime = typeof(Service.new(nil :: any, nil :: any, nil :: any, nil :: any, Vector3.zero))
 
 local function rayParams(character: Model): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 	params.IgnoreWater = true
+	params.CollisionGroup = Plot.QueryGroup
 	return params
 end
 
@@ -227,58 +231,54 @@ local function fire(self: Runtime, player: Player, id: string, head: BasePart,
 	end
 end
 
-function Service.connect(self: Runtime)
-	Players.PlayerRemoving:Connect(function(player)
-		self.states[player] = nil
-	end)
-	self.remote.OnServerEvent:Connect(function(player: Player, action: unknown, direction: unknown)
-		local state = self.states[player]
-		if action == "stop" then
-			if state then
-				state.heldTool = nil
-			end
-			return
-		end
-		if (action ~= "press" and action ~= "hold") or typeof(direction) ~= "Vector3" then
-			return
-		end
-		local magnitude = direction.Magnitude
-		if not (magnitude > 0 and magnitude < math.huge) then
-			return
-		end
-		local now = os.clock()
-		if state and now < state.nextRequest then
-			return
-		end
-		local tool, id, head, character = equipped(player)
-		if not tool or not id or not head or not character then
-			return
-		end
-		local weapon = Weapons.ById[id]
-		if action == "hold" and not weapon.automatic then
-			return
-		end
-		if not state then
-			state = { nextRequest = 0, nextAttack = 0, expires = 0, direction = direction.Unit }
-			self.states[player] = state
-		end
-		state.nextRequest = now + Tuning.MinRequestInterval
-		state.direction = direction.Unit
-		if weapon.automatic then
-			state.heldTool = tool
-			state.expires = now + Tuning.HoldTimeout
-		else
+function Service.handle(self: Runtime, player: Player, action: unknown, direction: unknown)
+	if player ~= self.owner then return end
+	local state = self.states[player]
+	if action == "stop" then
+		if state then
 			state.heldTool = nil
 		end
-		fire(self, player, id, head, character, state, now)
-	end)
+		return
+	end
+	if (action ~= "press" and action ~= "hold") or typeof(direction) ~= "Vector3" then
+		return
+	end
+	local magnitude = direction.Magnitude
+	if not (magnitude > 0 and magnitude < math.huge) then
+		return
+	end
+	local now = os.clock()
+	if state and now < state.nextRequest then
+		return
+	end
+	local tool, id, head, character = equipped(player, self.center)
+	if not tool or not id or not head or not character then
+		return
+	end
+	local weapon = Weapons.ById[id]
+	if action == "hold" and not weapon.automatic then
+		return
+	end
+	if not state then
+		state = { nextRequest = 0, nextAttack = 0, expires = 0, direction = direction.Unit }
+		self.states[player] = state
+	end
+	state.nextRequest = now + Tuning.MinRequestInterval
+	state.direction = direction.Unit
+	if weapon.automatic then
+		state.heldTool = tool
+		state.expires = now + Tuning.HoldTimeout
+	else
+		state.heldTool = nil
+	end
+	fire(self, player, id, head, character, state, now)
 end
 
 function Service.update(self: Runtime, dt: number)
 	local now = os.clock()
 	for player, state in self.states do
 		if state.heldTool then
-			local tool, id, head, character = equipped(player)
+			local tool, id, head, character = equipped(player, self.center)
 			if tool ~= state.heldTool or now >= state.expires then
 				state.heldTool = nil
 			elseif id and head and character then

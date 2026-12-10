@@ -150,7 +150,8 @@ task.spawn(function()
 		if prompt and prompt:IsDescendantOf(Workspace) then
 			return prompt
 		end
-		local root = Workspace:FindFirstChild("FactoryTest")
+		local plots = Workspace:FindFirstChild("Factories")
+		local root = plots and plots:FindFirstChild("Factory_" .. player.UserId)
 		local line = root and root:FindFirstChild("ProcessingLine")
 		local intake = line and line:FindFirstChild("ProcessorIntake")
 		local found = intake and intake:FindFirstChild("DepositResources")

@@ -1,14 +1,13 @@
 --!strict
 
 local Workspace = game:GetService("Workspace")
-local Arena = require(script.Parent.Config.Arena)
 local Config = require(script.Parent.Config.Factory)
 
 type Pile = { part: Part, units: number }
 local Drops = {}
 Drops.__index = Drops
 
-function Drops.new(parent: Instance)
+function Drops.new(parent: Instance, groundY: number)
 	assert(Config.ResourceCellSize > 0, "Resource cell size must be positive")
 	assert(Config.UnitsPerCreature >= 0 and Config.UnitsPerCreature % 1 == 0, "Invalid resource yield")
 	local folder = Instance.new("Folder")
@@ -16,12 +15,12 @@ function Drops.new(parent: Instance)
 	folder.Parent = parent
 
 	return setmetatable({
-		folder = folder,
+		folder = folder, groundY = groundY,
 		piles = {} :: { [string]: Pile },
 	}, Drops)
 end
 
-export type Service = typeof(Drops.new(nil :: any))
+export type Service = typeof(Drops.new(nil :: any, 0))
 
 local function createPart(position: Vector3): Part
 	local part = Instance.new("Part")
@@ -63,7 +62,7 @@ function Drops.add(self: Service, position: Vector3, amount: number, returnedPar
 		return
 	end
 
-	local ground = Vector3.new(position.X, Arena.Center.Y + Config.ResourceSize.Y / 2, position.Z)
+	local ground = Vector3.new(position.X, self.groundY + Config.ResourceSize.Y / 2, position.Z)
 	local part = returnedPart or createPart(ground)
 	part.Position = ground
 	part:SetAttribute("Units", amount)

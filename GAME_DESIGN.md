@@ -34,6 +34,14 @@ Automation unlocks through its own skill branch. Players begin with the manual l
 
 In Studio, each skill branch has a Max button that applies its nodes to the test player for free. It uses the same stat and unlock paths as purchases.
 
+## Milestone 6
+
+Factories are allocated per player. Every plot contains its own arena, ground resources, manual line, and unlocked automation. Owners can fight, vacuum, and deposit only at their own factory. Visitors can walk through enabled plots and observe the factory. Avatars do not collide with one another or block gameplay queries. Plot capacity and visitor access are configurable.
+
+One versioned record stores money, handheld storage, upgrades, hopper stock, and accepted production inputs and unsold output. Stable upgrade IDs rebuild all unlocks and stats. Each sale updates the wallet in the same in-memory state from which already-sold cans are removed. When a save is loaded, accepted work restarts from its queue without carrying forward already paid output. Ground drops, moving pickups, and live creatures are session objects.
+
+DataStore `UpdateAsync` transactions acquire and renew a time-limited token and only the current session can write or release it. Failed or unsupported loads never enter gameplay. Autosaves are staggered, failed requests retry with backoff, leave saves serialize after any pending autosave, and shutdown waits up to its configured budget. A crashed server's lock expires when its lease ends. For a future schema change, add an explicit migration to `ProfileSchema.read` and keep stable upgrade IDs or migrate them together with the record.
+
 ## Runtime design
 
 - `Main.server.luau` builds the arena and connects one server Heartbeat. `CreatureService` owns spawn timing, population, movement, and health.
@@ -45,9 +53,9 @@ In Studio, each skill branch has a Max button that applies its nodes to the test
 - Creature deaths pass a world position to `ResourceDrops`. Ground piles are indexed by X/Z grid cell. `VacuumService` accepts hold intent and validates equipment, range, line of sight, claim cadence, and remaining storage. A claimed unit is reserved for one collector until arrival or cancellation.
 - `FactoryLine` verifies deposit proximity and visibility on the server. It tracks batch ownership, drives anchored cans along a configured belt path, and awards each sale once. `PlayerEconomy` keeps the authoritative balances and exposes replicated attributes for the HUD.
 
-- `UpgradeService` validates IDs, prerequisite graphs, funds, and ownership before spending from `PlayerEconomy`. It caches personal modifiers and shared bonuses so the simulation does not traverse the tree each tick. Clients send only a node ID and read replicated ownership and display values.
+- `UpgradeService` validates IDs, prerequisite graphs, funds, and ownership before spending from `PlayerEconomy`. It caches plot and owner modifiers so the simulation does not traverse the tree each tick. Clients send only a node ID and read replicated ownership and display values.
 - To add upgrades that use existing stats, add entries to `src/shared/UpgradeCatalog.luau` with a stable ID, position, price, required IDs, and stat deltas. The graph and server both read that catalog. New effect types also need a base value and an integration point in the owning gameplay system. Use unique positions and keep prerequisite paths acyclic.
 
 
 - `AutomationService` queries nearby creatures on turret cooldowns and claims resources through the same spatial grid as handheld vacuums. A transport parcel reserves queue space at dispatch and converts that reservation into queued resources on arrival. Separate processors run independent queues through `FactoryLine`, which also powers the manual workshop.
-- `ProductionStats` counts successful collection, can emission, and completed sales server-side. Workshops, pending jobs, and unsold cans disappear when the owner leaves. Resource units still in suction flight return to their original ground pile, and plot slots are reused.
+- `ProductionStats` counts successful collection, can emission, and completed sales server-side. The leaving owner’s plot is removed after its snapshot is captured. Queued work and unsold cans are captured once, and plot slots are reused.

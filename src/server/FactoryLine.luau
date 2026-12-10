@@ -1,12 +1,14 @@
 --!strict
 
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Arena = require(script.Parent.Config.Arena)
+local Plot = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
 local Config = require(script.Parent.Config.Factory)
 local Economy = require(script.Parent.PlayerEconomy)
 local Upgrades = require(script.Parent.UpgradeService)
 local Stats = require(script.Parent.ProductionStats)
+local Profiles = require(script.Parent.ProfileService)
+local Access = require(script.Parent.PlotAccess)
 
 type Batch = { owner: Player, units: number }
 type Can = { owner: Player, part: Part, distance: number }
@@ -48,7 +50,7 @@ local function label(part: Part, text: string)
 	caption.Parent = billboard
 end
 
-local function depositBlocker(player: Player, position: Vector3): string?
+local function depositBlocker(player: Player, position: Vector3, center: Vector3): string?
 	local character = player.Character
 	if not character or not character:IsDescendantOf(Workspace) then
 		return "You need a character to deposit."
@@ -61,27 +63,29 @@ local function depositBlocker(player: Player, position: Vector3): string?
 		or not head or not head:IsA("BasePart") then
 		return "You need a living character to deposit."
 	end
-	if (position - root.Position).Magnitude > Upgrades.stat(player, "DepositRange") then
+	if not Access.contains(center, root.Position)
+		or not ((position - root.Position).Magnitude <= Upgrades.stat(player, "DepositRange")) then
 		return "Move closer to the blue processor intake."
 	end
 
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
+	params.CollisionGroup = Plot.QueryGroup
 	if Workspace:Raycast(head.Position, position - head.Position, params) then
 		return "Stand in front of the blue processor intake."
 	end
 	return nil
 end
 
-local function createLine(parent: Instance, floor: Vector3, owner: Player?)
+local function createLine(parent: Instance, floor: Vector3, owner: Player, automatic: boolean)
 	local model = Instance.new("Model")
-	model.Name = if owner then "AutomaticProcessingLine" else "ProcessingLine"
+	model.Name = if automatic then "AutomaticProcessingLine" else "ProcessingLine"
 	model.Parent = parent
 
 	local machine = makePart(model, "Processor", Config.MachineSize,
 		floor + Vector3.new(0, Config.MachineSize.Y / 2, 0), Config.MachineColor, true)
-	label(machine, if owner then "Auto processor" else "Processor")
+	label(machine, if automatic then "Auto processor" else "Processor")
 
 	local inlet = floor + Vector3.new(Config.MachineSize.X / 2, Config.ConveyorSize.Y, 0)
 	local length = Config.ConveyorSize.X
@@ -97,7 +101,8 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player?)
 
 	local self = setmetatable({
 		model = model,
-		owner = owner,
+		owner = owner, automatic = automatic,
+		deposit = nil :: BasePart?, center = floor, nextDeposit = 0,
 		inlet = inlet,
 		beltLength = length,
 		saleDistance = saleDistance,
@@ -114,20 +119,20 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player?)
 	return self
 end
 
-export type Service = typeof(createLine(nil :: any, Vector3.zero, nil))
+export type Service = typeof(createLine(nil :: any, Vector3.zero, nil :: any, false))
 
 function Line.newAutomatic(parent: Instance, floor: Vector3, owner: Player): Service
-	return createLine(parent, floor, owner)
+	return createLine(parent, floor, owner, true)
 end
 
 function Line.space(self: Service): number
 	local owner = self.owner
-	local cap = if owner then Upgrades.stat(owner, "AutoQueueCapacity") else Upgrades.shared("QueueCapacity")
+	local cap = Upgrades.stat(owner, if self.automatic then "AutoQueueCapacity" else "QueueCapacity")
 	return math.max(0, cap - self.pending)
 end
 
 function Line.enqueue(self: Service, player: Player, amount: number)
-	assert(amount > 0 and amount <= self:space() and (not self.owner or self.owner == player),
+	assert(amount > 0 and amount <= self:space() and self.owner == player,
 		"Invalid processing enqueue")
 	local tail = self.queue[#self.queue]
 	if tail and tail.owner == player then
@@ -139,15 +144,15 @@ function Line.enqueue(self: Service, player: Player, amount: number)
 	self.model:SetAttribute("QueuedResources", self.pending)
 end
 
-function Line.new(parent: Instance, request: RemoteEvent?): Service
+function Line.new(parent: Instance, center: Vector3, owner: Player, request: RemoteEvent): Service
 	assert(Config.CansPerSecond > 0 and Config.ConveyorSpeed > 0 and Config.CanSpacing > 0,
 		"Invalid processing or conveyor tuning")
 	assert(Config.QueueCapacity > 0 and Config.QueueCapacity % 1 == 0, "Invalid processor capacity")
 	assert(Config.MoneyPerCan >= 0 and Config.MoneyPerCan % 1 == 0, "Can value must be a nonnegative integer")
 	assert(Config.DepositRange > 0 and Config.DepositCooldown > 0, "Invalid deposit tuning")
 
-	local floor = Arena.Center + Vector3.new(Config.MachineOffset.X, 0, Arena.Size.Y / 2 + Config.MachineOffset.Y)
-	local self = createLine(parent, floor, nil)
+	local floor = center + Vector3.new(Config.MachineOffset.X, 0, Arena.Size.Y / 2 + Config.MachineOffset.Y)
+	local self = createLine(parent, floor, owner, false)
 	local model = self.model
 	local deposit = makePart(model, "ProcessorIntake", Vector3.new(2, 1.1, 0.24),
 		floor + Config.DepositOffset, Color3.fromRGB(91, 209, 238), false)
@@ -162,63 +167,57 @@ function Line.new(parent: Instance, request: RemoteEvent?): Service
 	prompt.RequiresLineOfSight = true
 	prompt.Parent = deposit
 
-	local nextDeposit: { [Player]: number } = {}
-	local function feedback(player: Player, message: string)
-		if request then
-			request:FireClient(player, message)
-		end
-	end
-	local function depositResources(player: Player)
-		local now = os.clock()
-		if now < (nextDeposit[player] or 0) then
-			return
-		end
-		nextDeposit[player] = now + Config.DepositCooldown
-
-		local blocked = depositBlocker(player, deposit.Position)
-		if blocked then
-			feedback(player, blocked)
-			return
-		end
-		local room = self:space()
-		if Economy.resources(player) <= 0 then
-			feedback(player, "Storage is empty. Vacuum a resource first.")
-			return
-		end
-		if room <= 0 then
-			feedback(player, "The processor is full. Try again as it makes space.")
-			return
-		end
-
-		local amount = Economy.withdraw(player, room)
-		if amount <= 0 then
-			return
-		end
-		self:enqueue(player, amount)
-		feedback(player, string.format("Deposited %d %s.", amount, if amount == 1 then "resource" else "resources"))
-	end
-
-	prompt.Triggered:Connect(depositResources)
-	if request then
-		request.OnServerEvent:Connect(depositResources)
-	end
-
-	Players.PlayerRemoving:Connect(function(player)
-		nextDeposit[player] = nil
-		for i = #self.queue, 1, -1 do
-			local batch = self.queue[i]
-			if batch.owner == player then
-				self.pending -= batch.units
-				table.remove(self.queue, i)
-				if i == 1 then
-					self.progress = 0
-				end
-			end
-		end
-		model:SetAttribute("QueuedResources", self.pending)
+	self.deposit = deposit
+	self.center = center
+	prompt.Triggered:Connect(function(player)
+		self:depositResources(player, request)
 	end)
-
 	return self
+end
+
+function Line.depositResources(self: Service, player: Player, request: RemoteEvent)
+	local deposit = self.deposit
+	if player ~= self.owner or not deposit or not Profiles.active(player) then
+		return
+	end
+	local now = os.clock()
+	if now < self.nextDeposit then
+		return
+	end
+	self.nextDeposit = now + Config.DepositCooldown
+
+	local blocked = depositBlocker(player, deposit.Position, self.center)
+	if blocked then
+		request:FireClient(player, blocked)
+		return
+	end
+	local room = self:space()
+	if Economy.resources(player) <= 0 then
+		request:FireClient(player, "Storage is empty. Vacuum a resource first.")
+		return
+	end
+	if room <= 0 then
+		request:FireClient(player, "The processor is full. Try again as it makes space.")
+		return
+	end
+
+	local amount = Economy.withdraw(player, room)
+	self:enqueue(player, amount)
+	request:FireClient(player, string.format("Deposited %d %s.", amount, if amount == 1 then "resource" else "resources"))
+end
+
+function Line.work(self: Service): number
+	return self.pending + #self.cans
+end
+
+function Line.restore(self: Service, amount: number)
+	if amount > 0 then
+		assert(self.pending == 0 and #self.cans == 0, "Processing line already running")
+		-- A saved belt can contain extra completed units beyond the queue limit.
+		self.pending = amount
+		self.queue[1] = { owner = self.owner, units = amount }
+		self.model:SetAttribute("QueuedResources", amount)
+	end
 end
 
 local upright = CFrame.Angles(0, 0, math.pi / 2)
@@ -231,7 +230,7 @@ end
 
 function Line.update(self: Service, dt: number)
 	local owner = self.owner
-	local speed = if owner then Upgrades.stat(owner, "AutoBeltSpeed") else Upgrades.shared("BeltSpeed")
+	local speed = Upgrades.stat(owner, if self.automatic then "AutoBeltSpeed" else "BeltSpeed")
 	local travel = speed * dt
 	table.clear(self.moveParts)
 	table.clear(self.moveFrames)
@@ -259,7 +258,7 @@ function Line.update(self: Service, dt: number)
 		return
 	end
 
-	local rate = Upgrades.stat(batch.owner, if owner then "AutoProcessRate" else "ProcessRate")
+	local rate = Upgrades.stat(batch.owner, if self.automatic then "AutoProcessRate" else "ProcessRate")
 	local work = rate * dt
 	self.progress = math.min(1 + work, self.progress + work)
 	if self.progress < 1 or self.spacingRemaining > 0 then

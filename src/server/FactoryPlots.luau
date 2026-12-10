@@ -1,0 +1,97 @@
+--!strict
+
+local Workspace = game:GetService("Workspace")
+local PlotConfig = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
+local ArenaConfig = require(script.Parent.Config.Arena)
+local AutomationConfig = require(script.Parent.Config.Automation)
+local FactoryConfig = require(script.Parent.Config.Factory)
+local Arena = require(script.Parent.Arena)
+local CreatureService = require(script.Parent.CreatureService)
+local WeaponService = require(script.Parent.WeaponService)
+local ResourceDrops = require(script.Parent.ResourceDrops)
+local VacuumService = require(script.Parent.VacuumService)
+local FactoryLine = require(script.Parent.FactoryLine)
+local Automation = require(script.Parent.AutomationService)
+local Access = require(script.Parent.PlotAccess)
+local Economy = require(script.Parent.PlayerEconomy)
+local Upgrades = require(script.Parent.UpgradeService)
+local Schema = require(script.Parent.ProfileSchema)
+
+export type Plot = {
+	root: Folder, center: Vector3, spawn: SpawnLocation,
+	creatures: CreatureService.Service, weapons: WeaponService.Runtime, vacuum: VacuumService.Service,
+	line: FactoryLine.Service, automation: Automation.Service,
+}
+
+local Plots = {}
+local folder = Instance.new("Folder")
+folder.Name = "Factories"
+
+function Plots.start()
+	assert(PlotConfig.MaxPlayers > 0 and PlotConfig.MaxPlayers % 1 == 0
+		and PlotConfig.Columns > 0 and PlotConfig.Columns % 1 == 0, "Invalid plot slots")
+	assert(PlotConfig.Spacing.X >= ArenaConfig.Size.X + 2 * ArenaConfig.SideMargin
+		and PlotConfig.Spacing.Y / 2 >= ArenaConfig.Size.Y / 2 + AutomationConfig.PlotStart + AutomationConfig.PlotSize.Z / 2,
+		"Plot spacing must fit the arena and workshop")
+
+	-- A low floor connects occupied and unoccupied slots for walking visits.
+	local columns = math.min(PlotConfig.Columns, PlotConfig.MaxPlayers)
+	local rows = math.ceil(PlotConfig.MaxPlayers / PlotConfig.Columns)
+	local walkway = Instance.new("Part")
+	walkway.Name = "FactoryWalkway"
+	walkway.Size = Vector3.new(columns * PlotConfig.Spacing.X, 1, rows * PlotConfig.Spacing.Y)
+	walkway.Position = ArenaConfig.Center + Vector3.new(
+		(columns - 1) * PlotConfig.Spacing.X / 2, -0.6, (rows - 1) * PlotConfig.Spacing.Y / 2)
+	walkway.Color = Color3.fromRGB(66, 72, 78)
+	walkway.Anchored, walkway.CanTouch = true, false
+	walkway.Parent = folder
+	folder.Parent = Workspace
+end
+
+function Plots.create(player: Player, slot: number, data: Schema.Data, combat: RemoteEvent, deposit: RemoteEvent): Plot
+	local center = ArenaConfig.Center + Vector3.new((slot % PlotConfig.Columns) * PlotConfig.Spacing.X,
+		0, math.floor(slot / PlotConfig.Columns) * PlotConfig.Spacing.Y)
+	local root, creatureFolder, spawn = Arena.create(folder, center, player)
+	local ok, plot = pcall(function(): Plot
+		local drops = ResourceDrops.new(root, center.Y)
+		local creatures = CreatureService.new(creatureFolder, center, player, function(position, killer, creatureYield)
+			local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature
+			drops:add(position, creatureYield + bonus)
+		end)
+		local line = FactoryLine.new(root, center, player, deposit)
+		local automation = Automation.new(root, creatures, drops, player, center, slot)
+		line:restore(data.manualWork)
+		automation:activate(player)
+		automation:restore(data.hopper, data.autoWork)
+		return {
+			root = root, center = center, spawn = spawn, creatures = creatures,
+			weapons = WeaponService.new(combat, creatures, root, player, center),
+			vacuum = VacuumService.new(player, center, drops), line = line, automation = automation,
+		}
+	end)
+	if not ok then
+		root:Destroy()
+		error(plot)
+	end
+	player.RespawnLocation = spawn
+	return plot
+end
+
+function Plots.snapshot(player: Player, plot: Plot): Schema.Data
+	local money, storage = Economy.snapshot(player)
+	local hopper, autoWork = plot.automation:snapshot()
+	return {
+		money = money, storage = storage, upgrades = Upgrades.snapshot(player),
+		manualWork = plot.line:work(), hopper = hopper, autoWork = autoWork,
+	}
+end
+
+function Plots.returnVisitor(player: Player, home: Plot, foreign: Plot)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if character and root and root:IsA("BasePart") and Access.contains(foreign.center, root.Position) then
+		character:PivotTo(home.spawn.CFrame + Vector3.new(0, 4, 0))
+	end
+end
+
+return Plots

@@ -1,6 +1,7 @@
 --!strict
 
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -10,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local shared = ReplicatedStorage:WaitForChild("FactoryShared")
 local Weapons = require(shared:WaitForChild("WeaponCatalog") :: ModuleScript)
 local Combat = require(shared:WaitForChild("CombatConfig") :: ModuleScript)
+local Plot = require(shared:WaitForChild("PlotConfig") :: ModuleScript)
 local remote = ReplicatedStorage:WaitForChild("FactoryCombat") :: RemoteEvent
 local config = require(script.PresentationConfig)
 local Effects = require(script.Effects)
@@ -108,6 +110,9 @@ local function sendAim(action: string)
 	local aim = camera:ViewportPointToRay(center.X, center.Y)
 	local rayLength = range + (aim.Origin - head.Position).Magnitude
 	aimParams.FilterDescendantsInstances = { character }
+	if aimParams.CollisionGroup ~= Plot.QueryGroup and PhysicsService:IsCollisionGroupRegistered(Plot.QueryGroup) then
+		aimParams.CollisionGroup = Plot.QueryGroup
+	end
 	local hit = Workspace:Raycast(aim.Origin, aim.Direction * rayLength, aimParams)
 	local point = if hit then hit.Position else aim.Origin + aim.Direction * rayLength
 	remote:FireServer(action, point - head.Position)

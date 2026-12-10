@@ -39,6 +39,12 @@
 - Reviewed ownership, duplicate processing, connection cleanup, and repeated scans. Each transport reserves capacity once, each can pays once, one shared server update advances the machines, and workshop departure restores incomplete pickups and releases the plot.
 - Rojo 7.7.1 builds. Luau simulations with Roblox API stubs cover independent Studio branch grants, staged automation, solid cover, exclusive claims, queue capacity, parallel lines, manual deposits, exact payouts, rate samples, and workshop cleanup. Live Studio visuals and multiplayer profiling remain pending.
 
+## Milestone 6
+
+- Added spawn and ownership for individual plots with independent creatures, vacuum pickups, manual processors, automation, and payouts. Visitors can observe without using the owner’s gameplay systems or blocking them through avatar collisions.
+- Added versioned DataStore profiles, fenced session leases, staggered autosaves, retry handling, final saves, and shutdown handling. Saves restore the wallet, storage, upgrades and derived unlocks, and accepted factory work. Default Studio Play uses memory, and persistent Studio tests use a separate scope.
+- Tested two-owner routing and isolation, capacity, slot reuse, respawn, automated and manual production, work reloading without duplicate sales, failed loads, version rejection, competing leases, ambiguous writes, and shutdown with Roblox API stubs. Live multiplayer and DataStore API checks remain pending in Studio.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.

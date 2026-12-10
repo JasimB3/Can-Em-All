@@ -57,6 +57,12 @@ function Inventory.grant(player: Player, id: string)
 	end
 end
 
+function Inventory.grantOwned(player: Player)
+	for _, id in Weapons.Order do
+		Inventory.grant(player, id)
+	end
+end
+
 function Inventory.start()
 	for id, weapon in Weapons.ById do
 		if not weapon.starter then
@@ -66,9 +72,7 @@ function Inventory.start()
 
 	local function watch(player: Player)
 		local function grantOwned()
-			for _, id in Weapons.Order do
-				Inventory.grant(player, id)
-			end
+			Inventory.grantOwned(player)
 		end
 		player.CharacterAdded:Connect(function()
 			task.defer(grantOwned)

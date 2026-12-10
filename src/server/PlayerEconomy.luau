@@ -1,6 +1,7 @@
 --!strict
 
 local Players = game:GetService("Players")
+local Persistence = require(script.Parent.Config.Persistence)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
@@ -10,25 +11,24 @@ type Balance = { resources: number, money: number, unlimited: boolean }
 local balances: { [Player]: Balance } = {}
 local Economy = {}
 
-function Economy.start()
-	local function init(player: Player)
-		if balances[player] then
-			return
-		end
-		balances[player] = { resources = 0, money = 0, unlimited = false }
-		player:SetAttribute("Resources", 0)
-		player:SetAttribute("Money", 0)
-		Stats.addPlayer(player)
-	end
+function Economy.load(player: Player, money: number, storage: number)
+	balances[player] = { resources = storage, money = money, unlimited = false }
+	player:SetAttribute("Resources", storage)
+	player:SetAttribute("Money", money)
+	Stats.addPlayer(player)
+end
 
-	Players.PlayerAdded:Connect(init)
-	Players.PlayerRemoving:Connect(function(player)
-		balances[player] = nil
-		Stats.removePlayer(player)
-	end)
-	for _, player in Players:GetPlayers() do
-		init(player)
-	end
+function Economy.snapshot(player: Player): (number, number)
+	local balance = assert(balances[player])
+	return balance.money, balance.resources
+end
+
+function Economy.remove(player: Player)
+	balances[player] = nil
+	Stats.removePlayer(player)
+end
+
+function Economy.start()
 
 	if RunService:IsStudio() then
 		local function toggle(player: Player)
@@ -104,8 +104,9 @@ end
 function Economy.sell(player: Player, reward: number)
 	local balance = balances[player]
 	if balance then
-		balance.money += reward
-		Stats.record(player, "MoneyRate", reward)
+		local credited = math.min(reward, Persistence.MaxInteger - balance.money)
+		balance.money += credited
+		Stats.record(player, "MoneyRate", credited)
 		player:SetAttribute("Money", balance.money)
 	end
 end

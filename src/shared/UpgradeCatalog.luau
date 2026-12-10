@@ -22,7 +22,7 @@ local branches = {
 	{ id = "Economy", color = Color3.fromRGB(201, 154, 243) },
 	{ id = "Automation", color = Color3.fromRGB(122, 216, 197) },
 }
-type Stat = { label: string, unit: string, shared: boolean? }
+type Stat = { label: string, unit: string }
 local stats: { [string]: Stat } = table.freeze({
 	MeleeDamage = { label = "Melee damage", unit = " damage" },
 	MeleeRange = { label = "Melee reach", unit = " studs" },
@@ -31,12 +31,12 @@ local stats: { [string]: Stat } = table.freeze({
 	SuctionSpeed = { label = "Suction speed", unit = " studs/s" },
 	CollectionRate = { label = "Collection rate", unit = " units/s" },
 	StorageCapacity = { label = "Storage capacity", unit = " units" },
-	SpawnRate = { label = "Shared creature spawn rate", unit = " creatures/s", shared = true },
-	Population = { label = "Shared creature cap", unit = " creatures", shared = true },
+	SpawnRate = { label = "Plot creature spawn rate", unit = " creatures/s" },
+	Population = { label = "Plot creature cap", unit = " creatures" },
 	DropUnits = { label = "Drops from your kills", unit = " units" },
 	ProcessRate = { label = "Processing rate for your batches", unit = " cans/s" },
-	BeltSpeed = { label = "Shared conveyor speed", unit = " studs/s", shared = true },
-	QueueCapacity = { label = "Shared processor queue", unit = " units", shared = true },
+	BeltSpeed = { label = "Manual conveyor speed", unit = " studs/s" },
+	QueueCapacity = { label = "Manual processor queue", unit = " units" },
 	DepositRange = { label = "Deposit reach", unit = " studs" },
 	CanValue = { label = "Base sale value", unit = " dollars/can" },
 	SaleBonus = { label = "Sale bonus", unit = " percentage points" },
@@ -87,14 +87,14 @@ add("Vacuum", "fast_impeller", "Fast Impeller", "Pull resources toward the nozzl
 add("Vacuum", "dual_intake", "Dual Intake", "Start collecting more drops per second.", 80, 556, 305, { "large_tank" }, { CollectionRate = 4 })
 add("Vacuum", "field_vacuum", "Field Vacuum", "Extend pickup range and storage.", 150, 774, 350, { "dual_intake", "fast_impeller" }, { VacuumRange = 4, StorageCapacity = 18 })
 
-add("Creatures", "lure", "Creature Lure", "Refill the shared arena faster.", 20, 120, 570, {}, { SpawnRate = 1 })
-add("Creatures", "habitat", "Expanded Habitat", "Allow more creatures in the shared arena.", 45, 338, 525, { "lure" }, { Population = 12 })
+add("Creatures", "lure", "Creature Lure", "Refill your arena faster.", 20, 120, 570, {}, { SpawnRate = 1 })
+add("Creatures", "habitat", "Expanded Habitat", "Allow more creatures in your arena.", 45, 338, 525, { "lure" }, { Population = 12 })
 add("Creatures", "rich_drops", "Rich Drops", "Creatures you defeat drop extra resources.", 55, 338, 615, { "lure" }, { DropUnits = 1 })
-add("Creatures", "strong_lure", "Strong Lure", "Increase the shared refill rate again.", 90, 556, 525, { "habitat" }, { SpawnRate = 2 })
-add("Creatures", "thriving_arena", "Thriving Arena", "Increase the shared cap and your drop yield.", 175, 774, 570, { "strong_lure", "rich_drops" }, { Population = 18, DropUnits = 1 })
+add("Creatures", "strong_lure", "Strong Lure", "Increase your arena refill rate again.", 90, 556, 525, { "habitat" }, { SpawnRate = 2 })
+add("Creatures", "thriving_arena", "Thriving Arena", "Increase your plot cap and drop yield.", 175, 774, 570, { "strong_lure", "rich_drops" }, { Population = 18, DropUnits = 1 })
 
-add("Creatures", "fast_sightings", "Fast Sightings", "Add fast creatures to the shared spawn pool.", 30, 990, 525, { "lure" }, {}, { variant = "fast" })
-add("Creatures", "heavy_sightings", "Heavy Sightings", "Add heavy creatures to the shared spawn pool.", 55, 1208, 525, { "fast_sightings", "habitat" }, {}, { variant = "heavy" })
+add("Creatures", "fast_sightings", "Fast Sightings", "Add fast creatures to your plot.", 30, 990, 525, { "lure" }, {}, { variant = "fast" })
+add("Creatures", "heavy_sightings", "Heavy Sightings", "Add heavy creatures to your plot.", 55, 1208, 525, { "fast_sightings", "habitat" }, {}, { variant = "heavy" })
 add("Creatures", "rare_sightings", "Rare Sightings", "Add rare creatures with richer drops.", 70, 990, 615, { "rich_drops" }, {}, { variant = "rare" })
 add("Creatures", "giant_sightings", "Giant Sightings", "Add giant creatures with larger resource drops.", 100, 1426, 525, { "heavy_sightings" }, {}, { variant = "giant" })
 add("Creatures", "golden_sightings", "Golden Sightings", "Add golden creatures, the highest-yield variant.", 150, 1426, 615, { "rare_sightings", "giant_sightings" }, {}, { variant = "golden" })
@@ -103,10 +103,10 @@ add("Creatures", "prismatic_lures", "Prismatic Lures", "Improve the odds of seei
 })
 
 add("Factory", "tuned_press", "Tuned Press", "Process your batches faster.", 20, 120, 790, {}, { ProcessRate = 1 })
-add("Factory", "fast_belt", "Fast Belt", "Move every can faster on the shared belt.", 45, 338, 745, { "tuned_press" }, { BeltSpeed = 3 })
+add("Factory", "fast_belt", "Fast Belt", "Move cans faster on your manual belt.", 45, 338, 745, { "tuned_press" }, { BeltSpeed = 3 })
 add("Factory", "loading_chute", "Loading Chute", "Reach the intake from farther away.", 35, 338, 835, { "tuned_press" }, { DepositRange = 3 })
-add("Factory", "buffer_hopper", "Buffer Hopper", "Increase the shared processor queue limit.", 70, 556, 745, { "fast_belt" }, { QueueCapacity = 60 })
-add("Factory", "production_line", "Production Line", "Accelerate your processing and the shared belt.", 155, 774, 790, { "buffer_hopper", "loading_chute" }, { ProcessRate = 2, BeltSpeed = 4 })
+add("Factory", "buffer_hopper", "Buffer Hopper", "Increase your manual processor queue limit.", 70, 556, 745, { "fast_belt" }, { QueueCapacity = 60 })
+add("Factory", "production_line", "Production Line", "Accelerate your manual processing and conveyor.", 155, 774, 790, { "buffer_hopper", "loading_chute" }, { ProcessRate = 2, BeltSpeed = 4 })
 
 add("Economy", "better_labels", "Better Labels", "Raise the base price of your cans.", 15, 120, 1010, {}, { CanValue = 1 })
 add("Economy", "sales_contract", "Sales Contract", "Add a percentage bonus to your sales.", 40, 338, 965, { "better_labels" }, { SaleBonus = 20 })

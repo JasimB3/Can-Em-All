@@ -47,7 +47,7 @@ type Creature = {
 local CreatureService = {}
 CreatureService.__index = CreatureService
 
-function CreatureService.new(folder: Folder, onDeath: ((Vector3, Player?, number) -> ())?)
+function CreatureService.new(folder: Folder, center: Vector3, owner: Player, onDeath: ((Vector3, Player?, number) -> ())?)
 	assert(Config.SpawnInterval > 0 and Config.SimulationStep > 0, "Intervals must be positive")
 	assert(Config.MaxSimulationDelta >= Config.SimulationStep, "Simulation delta must cover a step")
 	assert(Config.MaxPopulation >= 0 and Config.MaxPopulation % 1 == 0, "Population must be a nonnegative integer")
@@ -56,7 +56,7 @@ function CreatureService.new(folder: Folder, onDeath: ((Vector3, Player?, number
 	assert(Config.IdleTimeMin >= 0 and Config.IdleTimeMax >= Config.IdleTimeMin, "Invalid idle times")
 
 	return setmetatable({
-		folder = folder,
+		folder = folder, center = center, owner = owner,
 		onDeath = onDeath,
 		weights = nil :: { [string]: number }?,
 		spawnTable = {} :: { { variant: Variant, threshold: number } },
@@ -71,15 +71,15 @@ function CreatureService.new(folder: Folder, onDeath: ((Vector3, Player?, number
 	}, CreatureService)
 end
 
-export type Service = typeof(CreatureService.new(nil :: any))
+export type Service = typeof(CreatureService.new(nil :: any, Vector3.zero, nil :: any, nil))
 
 local function randomPosition(self: Service, variant: Variant): Vector3
-	return Arena.Center + Vector3.new(self.random:NextNumber(-variant.halfX, variant.halfX),
+	return self.center + Vector3.new(self.random:NextNumber(-variant.halfX, variant.halfX),
 		variant.size.Y / 2, self.random:NextNumber(-variant.halfZ, variant.halfZ))
 end
 
 local function selectVariant(self: Service): Variant
-	local weights = Upgrades.spawnWeights()
+	local weights = Upgrades.spawnWeights(self.owner)
 	if weights ~= self.weights then
 		self.weights = weights
 		self.totalWeight = 0
@@ -143,6 +143,9 @@ function CreatureService.contains(self: Service, part: BasePart): boolean
 end
 
 function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3, killer: Player?): (number?, number?)
+	if killer ~= self.owner then
+		return nil, nil
+	end
 	local creature = self.byPart[part]
 	if not creature then
 		return nil, nil
@@ -194,10 +197,10 @@ end
 local function moveFleeing(self: Service, creature: Creature, dt: number)
 	local time = math.min(creature.fleeRemaining, dt)
 	local direction = creature.fleeDirection
-	local projected = creature.position - Arena.Center + direction * (creature.variant.fleeSpeed * time)
+	local projected = creature.position - self.center + direction * (creature.variant.fleeSpeed * time)
 	local x, directionX = reflectAxis(projected.X, direction.X, creature.variant.halfX)
 	local z, directionZ = reflectAxis(projected.Z, direction.Z, creature.variant.halfZ)
-	creature.position = Arena.Center + Vector3.new(x, projected.Y, z)
+	creature.position = self.center + Vector3.new(x, projected.Y, z)
 	creature.fleeDirection = Vector3.new(directionX, 0, directionZ)
 	creature.fleeRemaining -= time
 	if creature.fleeRemaining == 0 then
@@ -227,9 +230,9 @@ local function moveWandering(self: Service, creature: Creature, dt: number): boo
 end
 
 function CreatureService.update(self: Service, dt: number)
-	local openSlots = Upgrades.shared("Population") - #self.live
+	local openSlots = Upgrades.stat(self.owner, "Population") - #self.live
 	if openSlots > 0 then
-		local interval = 1 / Upgrades.shared("SpawnRate")
+		local interval = 1 / Upgrades.stat(self.owner, "SpawnRate")
 		self.spawnElapsed += dt
 		local spawnCount = math.min(openSlots, math.floor(self.spawnElapsed / interval))
 		self.spawnElapsed -= spawnCount * interval

@@ -1,73 +1,214 @@
 --!strict
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+Players.CharacterAutoLoads = false
 
-local Arena = require(script.Parent.Arena)
-local CreatureService = require(script.Parent.CreatureService)
-local WeaponService = require(script.Parent.WeaponService)
-local WeaponInventory = require(script.Parent.WeaponInventory)
+local PlotConfig = require(ReplicatedStorage.FactoryShared.PlotConfig)
 local FactoryConfig = require(script.Parent.Config.Factory)
-local PlayerEconomy = require(script.Parent.PlayerEconomy)
-local ResourceDrops = require(script.Parent.ResourceDrops)
-local VacuumService = require(script.Parent.VacuumService)
-local FactoryLine = require(script.Parent.FactoryLine)
+local Economy = require(script.Parent.PlayerEconomy)
 local Upgrades = require(script.Parent.UpgradeService)
-local Automation = require(script.Parent.AutomationService)
+local WeaponInventory = require(script.Parent.WeaponInventory)
+local Profiles = require(script.Parent.ProfileService)
+local Plots = require(script.Parent.FactoryPlots)
+local Access = require(script.Parent.PlotAccess)
 local Stats = require(script.Parent.ProductionStats)
+
+type Entry = { slot: number, plot: Plots.Plot?, connections: { RBXScriptConnection }, characterConnections: { RBXScriptConnection } }
+local entries: { [Player]: Entry } = {}
+local available = {}
+local shuttingDown = false
+local combat = ReplicatedStorage:WaitForChild("FactoryCombat") :: RemoteEvent
+local vacuum = ReplicatedStorage:WaitForChild("FactoryVacuum") :: RemoteEvent
+local deposit = ReplicatedStorage:WaitForChild("FactoryDeposit") :: RemoteEvent
+local upgrade = ReplicatedStorage:WaitForChild("FactoryUpgrade") :: RemoteEvent
 
 assert(FactoryConfig.UpdateInterval > 0 and FactoryConfig.MaxUpdateDelta >= FactoryConfig.UpdateInterval,
 	"Invalid factory update timing")
-
-local creatureFolder = Arena.create()
-local root = assert(creatureFolder.Parent)
-local drops = ResourceDrops.new(root)
-local creatures = CreatureService.new(creatureFolder, function(position, killer, creatureYield)
-	local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature
-	drops:add(position, creatureYield + bonus)
-end)
-PlayerEconomy.start()
-
-local combat = ReplicatedStorage:WaitForChild("FactoryCombat") :: RemoteEvent
-local vacuumRemote = ReplicatedStorage:WaitForChild("FactoryVacuum") :: RemoteEvent
-local weapons = WeaponService.new(combat, creatures, root)
-weapons:connect()
+Profiles.start()
+Plots.start()
+Access.start()
+Economy.start()
 WeaponInventory.start()
+for index = PlotConfig.MaxPlayers - 1, 0, -1 do
+	table.insert(available, index)
+end
 
-local vacuum = VacuumService.new(vacuumRemote, drops)
-local deposit = ReplicatedStorage:FindFirstChild("FactoryDeposit")
-local line = FactoryLine.new(root, if deposit and deposit:IsA("RemoteEvent") then deposit else nil)
-local automation = Automation.new(root, creatures, drops)
+local function activePlot(player: Player): Plots.Plot?
+	local entry = entries[player]
+	return if entry and Profiles.active(player) then entry.plot else nil
+end
+
+Upgrades.start(upgrade, function(player, node)
+	local plot = activePlot(player)
+	local unlock = node.unlock
+	if plot and unlock then
+		if unlock.weapon then
+			WeaponInventory.grant(player, unlock.weapon)
+		end
+		if unlock.machine then
+			plot.automation:activate(player)
+		end
+	end
+end)
+
+combat.OnServerEvent:Connect(function(player: Player, action: unknown, direction: unknown)
+	local plot = activePlot(player)
+	if plot then plot.weapons:handle(player, action, direction) end
+end)
+vacuum.OnServerEvent:Connect(function(player: Player, held: unknown)
+	local plot = activePlot(player)
+	if plot then plot.vacuum:handle(player, held) end
+end)
+deposit.OnServerEvent:Connect(function(player: Player)
+	local plot = activePlot(player)
+	if plot then plot.line:depositResources(player, deposit) end
+end)
+
+local function disconnect(connections: { RBXScriptConnection })
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+end
+
+local function remove(player: Player)
+	local entry = entries[player]
+	if not entry then
+		return
+	end
+	Profiles.close(player) -- Snapshot while the wallet, upgrades and machines still exist.
+	entries[player] = nil
+	disconnect(entry.connections)
+	disconnect(entry.characterConnections)
+	local plot = entry.plot
+	if plot then
+		player.RespawnLocation = nil
+		plot.root:Destroy()
+	end
+	Upgrades.remove(player)
+	Economy.remove(player)
+	table.insert(available, entry.slot)
+end
+
+local function join(player: Player)
+	if entries[player] or shuttingDown or player.Parent ~= Players then
+		return
+	end
+	local slot = table.remove(available)
+	if slot == nil then
+		player:Kick("This server has no free factory plots. Please join another server.")
+		return
+	end
+	local entry: Entry = { slot = slot, plot = nil, connections = {}, characterConnections = {} }
+	entries[player] = entry
+	local data, reason = Profiles.open(player)
+	if not data or entries[player] ~= entry or not Profiles.active(player) then
+		if entries[player] == entry then
+			remove(player)
+		end
+		if player.Parent == Players and not shuttingDown then
+			warn("Factory data was not loaded for " .. player.UserId .. ": " .. tostring(reason))
+			player:Kick("Your factory data could not be loaded safely. Please rejoin in a moment.")
+		end
+		return
+	end
+
+	local ok, failure = pcall(function()
+		Economy.load(player, data.money, data.storage)
+		Upgrades.load(player, data.upgrades)
+		local plot = Plots.create(player, slot, data, combat, deposit)
+		entry.plot = plot
+		Profiles.attach(player, function()
+			return Plots.snapshot(player, plot)
+		end)
+		WeaponInventory.grantOwned(player)
+	end)
+	if not ok then
+		warn("Factory setup failed for " .. player.UserId .. ": " .. tostring(failure))
+		remove(player)
+		player:Kick("Your factory could not be started. Please rejoin.")
+		return
+	end
+
+	local function spawnCharacter()
+		if entries[player] == entry and Profiles.active(player) and player.Parent == Players then
+			local spawned, failure = pcall(player.LoadCharacterAsync, player)
+			if not spawned and player.Parent == Players and entries[player] == entry then
+				warn("Factory spawn failed: " .. tostring(failure))
+				remove(player)
+				player:Kick("Your character could not be loaded. Please rejoin.")
+			end
+		end
+	end
+	table.insert(entry.connections, player.CharacterAdded:Connect(function(character)
+		disconnect(entry.characterConnections)
+		table.insert(entry.characterConnections, character.DescendantAdded:Connect(Access.configurePart))
+		for _, item in character:GetDescendants() do
+			Access.configurePart(item)
+		end
+		task.spawn(function()
+			local humanoid = character:WaitForChild("Humanoid", 10)
+			if humanoid and humanoid:IsA("Humanoid") and entries[player] == entry and player.Character == character then
+				table.insert(entry.characterConnections, humanoid.Died:Once(function()
+					task.delay(Players.RespawnTime, function()
+						if player.Character == character or player.Character == nil then
+							spawnCharacter()
+						end
+					end)
+				end))
+			end
+		end)
+	end))
+	spawnCharacter()
+end
+
+Players.PlayerRemoving:Connect(remove)
+Players.PlayerAdded:Connect(join)
+for _, player in Players:GetPlayers() do
+	task.spawn(join, player)
+end
+
 local elapsed = 0
-
 RunService.Heartbeat:Connect(function(dt)
-	creatures:update(dt)
-	weapons:update(dt)
+	if shuttingDown then return end
 	elapsed += dt
-	if elapsed >= FactoryConfig.UpdateInterval then
-		local step = math.min(elapsed, FactoryConfig.MaxUpdateDelta)
+	local factoryStep = elapsed >= FactoryConfig.UpdateInterval
+	local step = math.min(elapsed, FactoryConfig.MaxUpdateDelta)
+	if factoryStep then
 		elapsed = 0
-		vacuum:update(step)
-		line:update(step)
-		automation:update(step)
+		Profiles.step(function(player)
+			remove(player)
+			player:Kick("Your factory session could not be renewed safely. Please rejoin.")
+		end)
+	end
+	for player in entries do
+		local plot = activePlot(player)
+		if not plot then continue end
+		plot.creatures:update(dt)
+		plot.weapons:update(dt)
+		if factoryStep then
+			if not PlotConfig.AllowVisitors then
+				for otherPlayer, entry in entries do
+					if otherPlayer ~= player and entry.plot then
+						Plots.returnVisitor(player, plot, entry.plot)
+					end
+				end
+			end
+			plot.vacuum:update(step)
+			plot.line:update(step)
+			plot.automation:update(step)
+		end
 	end
 	Stats.update(dt)
 end)
 
--- Base gameplay uses default stats while the skill tree is initializing.
-task.defer(function()
-	local remote = ReplicatedStorage:WaitForChild("FactoryUpgrade", 10)
-	if remote and remote:IsA("RemoteEvent") then
-		Upgrades.start(remote, function(player, node)
-			local unlock = node.unlock
-			if unlock and unlock.weapon then
-				WeaponInventory.grant(player, unlock.weapon)
-			end
-			if unlock and unlock.machine then
-				automation:activate(player)
-			end
-		end)
-	else
-		warn("FactoryUpgrade is missing. Base gameplay is still available.")
+game:BindToClose(function()
+	shuttingDown = true
+	Profiles.beginShutdown()
+	for player in entries do
+		remove(player)
 	end
+	Profiles.awaitShutdown()
 end)

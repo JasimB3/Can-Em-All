@@ -232,7 +232,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			end
 			if unlock.variant then
 				local variant = Variants.ById[unlock.variant]
-				table.insert(changes, string.format("Shared spawn pool: %s (weight %g)", variant.name, variant.weight))
+				table.insert(changes, string.format("Your plot spawn pool: %s (weight %g)", variant.name, variant.weight))
 			end
 			for id, weight in unlock.weights or {} do
 				table.insert(changes, string.format("%s spawn weight  +%g", Variants.ById[id].name, weight))

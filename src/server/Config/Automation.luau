@@ -16,8 +16,6 @@ return table.freeze({
 	BeltSpeed = 7,
 	StatisticsInterval = 1,
 
-	PlotColumns = 5,
-	PlotSpacing = Vector2.new(36, 25),
 	PlotSize = Vector3.new(34, 1, 24),
 	PlotStart = 26,
 	FieldColumns = 5,

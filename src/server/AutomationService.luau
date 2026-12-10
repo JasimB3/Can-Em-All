@@ -1,6 +1,6 @@
 --!strict
 
-local Players = game:GetService("Players")
+local Plot = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
 local Workspace = game:GetService("Workspace")
 local Arena = require(script.Parent.Config.Arena)
 local Config = require(script.Parent.Config.Automation)
@@ -33,8 +33,8 @@ local function part(parent: Instance, name: string, size: Vector3, position: Vec
 	return item
 end
 
-function Automation.new(root: Instance, creatures: Creatures.Service, drops: Drops.Service)
-	assert(Config.PlotColumns > 0 and Config.PlotColumns % 1 == 0 and Config.FieldColumns > 0
+function Automation.new(root: Instance, creatures: Creatures.Service, drops: Drops.Service, owner: Player, center: Vector3, slot: number)
+	assert(Config.FieldColumns > 0
 		and Config.FieldColumns % 1 == 0 and Config.FieldRows > 0 and Config.FieldRows % 1 == 0, "Invalid station layout")
 	assert(Config.TurretDamage > 0 and Config.TurretRate > 0 and Config.TurretRange > 0, "Invalid turret tuning")
 	assert(Config.VacuumRange > 0 and Config.VacuumRate > 0 and Config.VacuumSpeed > 0 and Config.HopperCapacity >= 1 and Config.HopperCapacity % 1 == 0,
@@ -53,49 +53,27 @@ function Automation.new(root: Instance, creatures: Creatures.Service, drops: Dro
 	local sight = RaycastParams.new()
 	sight.RespectCanCollide = true
 	sight.IgnoreWater = true
+	sight.CollisionGroup = Plot.QueryGroup
 
 	local self = setmetatable({
 		folder = folder, creatures = creatures, drops = drops, overlap = overlap, sight = sight,
-		stations = {} :: { [Player]: Station }, freeSlots = {} :: { number }, slots = 0,
+		stations = {} :: { [Player]: Station }, owner = owner, center = center, slot = slot,
 		moveParts = {} :: { BasePart }, moveFrames = {} :: { CFrame },
 	}, Automation)
 
-	Players.PlayerRemoving:Connect(function(player)
-		local station = self.stations[player]
-		if station then
-			for _, flight in station.flights do
-				drops:add(flight.ground, 1, flight.part)
-			end
-			station.model:Destroy()
-			table.insert(self.freeSlots, station.slot)
-			self.stations[player] = nil
-		end
-	end)
 	return self
 end
 
-type Service = typeof(Automation.new(nil :: any, nil :: any, nil :: any))
+export type Service = typeof(Automation.new(nil :: any, nil :: any, nil :: any, nil :: any, Vector3.zero, 0))
 local turquoise = Color3.fromRGB(91, 209, 238)
 
 local function createStation(self: Service, player: Player): Station
-	local slot = table.remove(self.freeSlots)
-	if slot == nil then
-		slot = self.slots
-		self.slots += 1
-	end
-	local column = slot % Config.PlotColumns
-	if column % 2 == 1 then
-		column = (column + 1) / 2
-	else
-		column = -column / 2
-	end
-	local row = math.floor(slot / Config.PlotColumns)
-	local plot = Arena.Center + Vector3.new(column * Config.PlotSpacing.X, 0,
-		Arena.Size.Y / 2 + Config.PlotStart + row * Config.PlotSpacing.Y)
+	local slot = self.slot
+	local plot = self.center + Vector3.new(0, 0, Arena.Size.Y / 2 + Config.PlotStart)
 
 	local fieldColumn = slot % Config.FieldColumns
 	local fieldRow = math.floor(slot / Config.FieldColumns) % Config.FieldRows
-	local field = Arena.Center + Vector3.new(
+	local field = self.center + Vector3.new(
 		((fieldColumn + 0.5) / Config.FieldColumns - 0.5) * Arena.Size.X * Config.FieldCoverage,
 		0, ((fieldRow + 0.5) / Config.FieldRows - 0.5) * Arena.Size.Y * Config.FieldCoverage)
 
@@ -133,7 +111,7 @@ local function addLane(station: Station, player: Player)
 end
 
 function Automation.activate(self: Service, player: Player)
-	if not Upgrades.hasMachine(player, "turret") then
+	if player ~= self.owner or not Upgrades.hasMachine(player, "turret") then
 		return
 	end
 	local station = self.stations[player]
@@ -159,6 +137,36 @@ function Automation.activate(self: Service, player: Player)
 	end
 	if #station.lanes == 1 and Upgrades.hasMachine(player, "parallel") then
 		addLane(station, player)
+	end
+end
+
+function Automation.snapshot(self: Service): (number, { number })
+	local station = self.stations[self.owner]
+	if not station then
+		return 0, {}
+	end
+	local work = {}
+	for i, lane in station.lanes do
+		work[i] = lane.line:work() + lane.reserved
+	end
+	return station.stock, work
+end
+
+function Automation.restore(self: Service, hopper: number, work: { number })
+	local station = self.stations[self.owner]
+	if not station then
+		assert(hopper == 0 and #work == 0, "Saved automation work requires an unlocked station")
+		return
+	end
+	station.stock = hopper
+	if station.hopper then
+		station.hopper:SetAttribute("StoredResources", hopper)
+	else
+		assert(hopper == 0, "Saved hopper requires an unlocked vacuum")
+	end
+	for i, amount in work do
+		local lane = assert(station.lanes[i], "Saved queue requires an unlocked processor")
+		lane.line:restore(amount)
 	end
 end
 

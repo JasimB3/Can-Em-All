@@ -1,6 +1,5 @@
 --!strict
 
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.FactoryShared
@@ -15,6 +14,7 @@ local Creatures = require(script.Parent.Config.Creatures)
 local Factory = require(script.Parent.Config.Factory)
 local Rules = require(script.Parent.Config.UpgradeRules)
 local Economy = require(script.Parent.PlayerEconomy)
+local Profiles = require(script.Parent.ProfileService)
 
 local base: { [string]: number } = table.freeze({
 	MeleeDamage = Combat.Damage, MeleeRange = Combat.Range, MeleeCooldown = Combat.Cooldown,
@@ -41,11 +41,11 @@ type Progress = {
 	variants: { [string]: boolean },
 	weightBonuses: { [string]: number },
 	folder: Folder,
+	spawnWeights: { [string]: number },
 	nextPurchase: number,
 }
 local players: { [Player]: Progress } = {}
-local globalBonuses: { [string]: number } = {}
-local spawnWeights: { [string]: number } = table.freeze({ common = Variants.ById.common.weight })
+local defaultWeights: { [string]: number } = table.freeze({ common = Variants.ById.common.weight })
 local Upgrades = {}
 
 function Upgrades.canUseWeapon(player: Player, id: string): boolean
@@ -59,8 +59,9 @@ function Upgrades.hasMachine(player: Player, id: string): boolean
 	return state ~= nil and state.machines[id] == true
 end
 
-function Upgrades.spawnWeights(): { [string]: number }
-	return spawnWeights
+function Upgrades.spawnWeights(player: Player): { [string]: number }
+	local state = players[player]
+	return if state then state.spawnWeights else defaultWeights
 end
 
 local function combined(key: string, change: number): number
@@ -84,37 +85,12 @@ function Upgrades.maximum(key: string): number
 	return combined(key, bonus)
 end
 
-function Upgrades.shared(key: string): number
-	return combined(key, globalBonuses[key] or 0)
-end
-
-local function refreshShared()
-	for key, spec in Catalog.Stats do
-		if spec.shared then
-			local highest = 0
-			for _, state in players do
-				highest = math.max(highest, state.bonuses[key] or 0)
-			end
-			globalBonuses[key] = highest
-		end
+local function rebuildWeights(state: Progress)
+	local weights = table.clone(defaultWeights)
+	for id in state.variants do
+		weights[id] = Variants.ById[id].weight + (state.weightBonuses[id] or 0)
 	end
-
-	local weights: { [string]: number } = { common = Variants.ById.common.weight }
-	for id, variant in Variants.ById do
-		if id == "common" then
-			continue
-		end
-		local highest = 0
-		for _, state in players do
-			if state.variants[id] then
-				highest = math.max(highest, variant.weight + (state.weightBonuses[id] or 0))
-			end
-		end
-		if highest > 0 then
-			weights[id] = highest
-		end
-	end
-	spawnWeights = table.freeze(weights)
+	state.spawnWeights = table.freeze(weights)
 end
 
 local function validateCatalog()
@@ -170,16 +146,6 @@ local function publishStats(player: Player)
 	end
 end
 
-local function init(player: Player)
-	if players[player] then
-		return
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "PurchasedUpgrades"
-	players[player] = { owned = {}, bonuses = {}, weapons = {}, machines = {}, variants = {}, weightBonuses = {}, folder = folder, nextPurchase = 0 }
-	publishStats(player)
-	folder.Parent = player
-end
 
 local function applyNode(state: Progress, node: Catalog.Node)
 	state.owned[node.id] = true
@@ -203,9 +169,51 @@ local function applyNode(state: Progress, node: Catalog.Node)
 	end
 end
 
+function Upgrades.load(player: Player, owned: { string })
+	assert(not players[player], "Upgrades already loaded")
+	local folder = Instance.new("Folder")
+	folder.Name = "PurchasedUpgrades"
+	local state: Progress = {
+		owned = {}, bonuses = {}, weapons = {}, machines = {}, variants = {}, weightBonuses = {},
+		folder = folder, nextPurchase = 0, spawnWeights = defaultWeights,
+	}
+	players[player] = state
+	for _, id in owned do
+		if not state.owned[id] then
+			local node = Catalog.ById[id]
+			if node then
+				applyNode(state, node)
+				folder:SetAttribute(id, true)
+			else
+				state.owned[id] = true -- Preserve IDs from retired nodes until a schema migration removes them.
+			end
+		end
+	end
+	rebuildWeights(state)
+	publishStats(player)
+	folder.Parent = player
+end
+
+function Upgrades.snapshot(player: Player): { string }
+	local out = {}
+	for id in assert(players[player]).owned do
+		table.insert(out, id)
+	end
+	table.sort(out)
+	return out
+end
+
+function Upgrades.remove(player: Player)
+	local state = players[player]
+	if state then
+		state.folder:Destroy()
+		players[player] = nil
+	end
+end
+
 local function purchase(player: Player, id: unknown): (boolean?, string?)
 	local state = players[player]
-	if not state then
+	if not state or not Profiles.active(player) then
 		return nil, nil
 	end
 	local now = os.clock()
@@ -231,7 +239,7 @@ local function purchase(player: Player, id: unknown): (boolean?, string?)
 	end
 
 	applyNode(state, node)
-	refreshShared()
+	rebuildWeights(state)
 	publishStats(player)
 	state.folder:SetAttribute(id, true)
 	return true, "Purchased " .. node.name .. "."
@@ -239,14 +247,6 @@ end
 
 function Upgrades.start(remote: RemoteEvent, onUnlocked: ((Player, Catalog.Node) -> ())?)
 	validateCatalog()
-	Players.PlayerAdded:Connect(init)
-	Players.PlayerRemoving:Connect(function(player)
-		players[player] = nil
-		refreshShared()
-	end)
-	for _, player in Players:GetPlayers() do
-		init(player)
-	end
 
 	remote.OnServerEvent:Connect(function(player: Player, id: unknown)
 		local ok, message = purchase(player, id)
@@ -270,7 +270,7 @@ function Upgrades.start(remote: RemoteEvent, onUnlocked: ((Player, Catalog.Node)
 		maxBranch.Name = "FactoryDevMaxBranch"
 		maxBranch.OnServerEvent:Connect(function(player: Player, branch: unknown)
 			local state = players[player]
-			if not state or typeof(branch) ~= "string" then
+			if not state or not Profiles.active(player) or typeof(branch) ~= "string" then
 				return
 			end
 			local nodes = byBranch[branch]
@@ -287,7 +287,7 @@ function Upgrades.start(remote: RemoteEvent, onUnlocked: ((Player, Catalog.Node)
 			if #granted == 0 then
 				return
 			end
-			refreshShared()
+			rebuildWeights(state)
 			publishStats(player)
 			for _, node in granted do
 				state.folder:SetAttribute(node.id, true)
