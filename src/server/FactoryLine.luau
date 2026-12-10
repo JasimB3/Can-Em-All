@@ -58,14 +58,35 @@ local function createPackager(model: Model, floor: Vector3)
 	-- be replaced by a mesh without changing deposits or production.
 	local h = Config.PackagerFrameHeight
 	local hopperCenter = floor + Vector3.new(0, h - Config.HopperSize.Y / 2, 0)
-	local hopper = makePart(model, "PackagerHopper", Config.HopperSize, hopperCenter,
-		Config.HopperColor, true)
-	hopper.Material = Enum.Material.WoodPlanks
+	local topX, topZ = Config.HopperSize.X, Config.HopperSize.Z
+	local bottomX, bottomZ = topX * 0.56, topZ * 0.48
+	local wallHeight = Config.HopperSize.Y
+	local wallThickness = Config.PackagerPanelThickness
+	local slopeX = math.atan(((topX - bottomX) / 2) / wallHeight)
+	local slopeZ = math.atan(((topZ - bottomZ) / 2) / wallHeight)
+	local function hopperWall(name: string, size: Vector3, position: Vector3, angle: number): Part
+		local wall = makePart(model, name, size, position, Config.HopperColor, true)
+		wall.Material = Enum.Material.WoodPlanks
+		wall.CFrame = CFrame.new(position) * CFrame.Angles(angle, 0, 0)
+		return wall
+	end
+	local front = hopperWall("HopperFrontPanel", Vector3.new(topX, wallHeight, wallThickness),
+		floor + Vector3.new(0, h - wallHeight / 2, -(topZ + bottomZ) / 4), -slopeZ)
+	local back = hopperWall("HopperBackPanel", Vector3.new(topX, wallHeight, wallThickness),
+		floor + Vector3.new(0, h - wallHeight / 2, (topZ + bottomZ) / 4), slopeZ)
+	local left = makePart(model, "HopperLeftPanel", Vector3.new(wallThickness, wallHeight, topZ),
+		floor + Vector3.new(-(topX + bottomX) / 4, h - wallHeight / 2, 0), Config.HopperColor, true)
+	left.Material = Enum.Material.WoodPlanks
+	left.CFrame = CFrame.new(left.Position) * CFrame.Angles(0, 0, slopeX)
+	local right = makePart(model, "HopperRightPanel", Vector3.new(wallThickness, wallHeight, topZ),
+		floor + Vector3.new((topX + bottomX) / 4, h - wallHeight / 2, 0), Config.HopperColor, true)
+	right.Material = Enum.Material.WoodPlanks
+	right.CFrame = CFrame.new(right.Position) * CFrame.Angles(0, 0, -slopeX)
 	-- Structural trim and panel seams make the hopper read as one fabricated
 	-- machine instead of a floating box.
 	local trimY = hopperCenter.Y - Config.HopperSize.Y / 2 + 0.18
-	makePart(model, "HopperLowerTrim", Vector3.new(Config.HopperSize.X + 0.18, 0.22, 0.28),
-		floor + Vector3.new(0, trimY, -Config.HopperSize.Z / 2 - 0.02), Config.FrameColor, true)
+	makePart(model, "HopperLowerTrim", Vector3.new(bottomX + 0.35, 0.22, 0.28),
+		floor + Vector3.new(0, trimY, -bottomZ / 2 - 0.04), Config.FrameColor, true)
 	makePart(model, "HopperSideTrim", Vector3.new(0.28, 1.9, Config.HopperSize.Z + 0.2),
 		floor + Vector3.new(-Config.HopperSize.X / 2 - 0.02, hopperCenter.Y, 0), Config.FrameColor, true)
 	makePart(model, "HopperSideTrim", Vector3.new(0.28, 1.9, Config.HopperSize.Z + 0.2),
@@ -73,7 +94,7 @@ local function createPackager(model: Model, floor: Vector3)
 	for _, x in {-Config.HopperSize.X / 2 + 0.65, Config.HopperSize.X / 2 - 0.65} do
 		for _, y in {hopperCenter.Y - 0.62, hopperCenter.Y + 0.62} do
 			local bolt = makePart(model, "HopperBolt", Vector3.new(0.16, 0.16, 0.08),
-				floor + Vector3.new(x, y, -Config.HopperSize.Z / 2 - 0.16), Config.MotorColor, false)
+				floor + Vector3.new(x, y, -topZ / 2 - 0.16), Config.MotorColor, false)
 			bolt.Shape = Enum.PartType.Cylinder
 			bolt.CFrame = bolt.CFrame * CFrame.Angles(math.pi / 2, 0, 0)
 		end
@@ -114,7 +135,7 @@ local function createPackager(model: Model, floor: Vector3)
 	motor.Shape = Enum.PartType.Cylinder
 	motor.CFrame = motor.CFrame * CFrame.Angles(0, 0, math.pi / 2)
 	motor.Material = Enum.Material.Metal
-	label(hopper, "Packager hopper")
+	label(front, "Packager hopper")
 end
 
 local function depositBlocker(player: Player, position: Vector3, center: Vector3): string?
