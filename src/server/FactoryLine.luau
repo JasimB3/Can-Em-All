@@ -10,6 +10,8 @@ local Stats = require(script.Parent.ProductionStats)
 local Profiles = require(script.Parent.ProfileService)
 local Access = require(script.Parent.PlotAccess)
 
+local StudioConveyorPreview = require(script.Parent.StudioConveyorPreview)
+
 type Batch = { owner: Player, units: number }
 type Can = { owner: Player, part: Part, distance: number }
 
@@ -92,6 +94,7 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player, autom
 	local belt = makePart(model, "Conveyor", Config.ConveyorSize,
 		inlet + Vector3.new(length / 2, -Config.ConveyorSize.Y / 2, 0), Color3.fromRGB(35, 39, 47), true)
 	label(belt, "Conveyor")
+	StudioConveyorPreview.attach(belt)
 
 	local saleDistance = length + Config.SellZoneSize.X / 2
 	local sellZone = makePart(model, "SellingZone", Config.SellZoneSize,

@@ -8,7 +8,7 @@ The original editable Blender scene and three renders are preserved. The Roblox 
 | `blender_scripts/` | Original asset generator, headless check, and scripts to export and verify the Roblox version |
 | `exports/` | `CF04_Industrial_Conveyor_Roblox.fbx`, assembly and pivot manifest, verification report, and four PBR PNGs |
 | `rendered_previews/` | Original 1200 × 800 hero, reverse, and motor-detail PNGs |
-| `studio_tools/` | Optional Studio Command Bar script for a temporary visual replacement |
+| `studio_tools/` | Optional Studio Command Bar script to recheck existing conveyors |
 
 ## Export specifications
 
@@ -36,14 +36,15 @@ The original editable Blender scene and three renders are preserved. The Roblox 
 
 [Roblox Studio Importer documentation](https://create.roblox.com/docs/studio/importer)
 
-## Replace the placeholder visually for one Play session
+## Preview the conveyor in Studio Play
 
-1. Press **Play** and let your plot load. To preview automatic belts too, unlock the automatic processors before applying the preview.
-2. Switch Studio's test context to **Server**. Open the **Command Bar** from the **View** tab. Copy the entire contents of `studio_tools/preview_conveyor.luau` into the bar and run it.
-3. The script fits a copy of the model over each existing manual and automatic `Conveyor` part. It hides the plain block visually and leaves its collision, label, position, and can path in place. The new meshes are anchored and excluded from collision, touch, and query checks. No supplemental collision mesh is needed for this test. Run the command again if you unlock another processor during Play.
-4. Deposit a few resources and watch the cans run from processor to selling zone. Stop Play to discard the overlays. The template remains in `ServerStorage.ManualAssets` if you saved it in edit mode.
+1. With Play stopped, confirm the model is named **CF04_Conveyor** in **ServerStorage → ManualAssets**.
+2. Press **Play** (F5), stay in **Client** view, and walk to your processor. Studio applies the conveyor visual when each manual or automatic line is created. Automatic lines appear as you unlock them.
+3. Deposit a few resources and watch the cans run from processor to selling zone. The test keeps the original conveyor's collider, label, and can path. If the visual is missing, check **Output** for an error beginning with `[CF04]`.
 
-The current placeholder is 16 × 1.2 × 3.5 studs. The preview script fits the belt length, deck height, and belt width to those dimensions, which compresses the source proportions vertically. The unmodified FBX is the reference for the original proportions. The helper is deliberately outside Rojo. A persistent replacement would need to be wired into the factory's runtime construction separately.
+The Command Bar helper is optional if you need to recheck existing conveyors after inserting a template during a Studio Play session. Stop Play to discard the overlays.
+
+The current placeholder is 16 × 1.2 × 3.5 studs. The preview script fits the belt length, deck height, and belt width to those dimensions, which compresses the source proportions vertically. The unmodified FBX is the reference for the original proportions. The automatic overlay runs during Studio testing. A published visual replacement would require separate asset integration.
 
 ## Animation and manual checks
 
