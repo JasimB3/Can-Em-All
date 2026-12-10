@@ -75,6 +75,10 @@
   `ServerStorage.ManualAssets`. The existing processor body is now an invisible hitbox;
   deposits, queues, upgrades, production, and conveyor movement remain unchanged. The
   primitive packager remains a safe fallback until the imported model is present.
+- Corrected the import integration after the first Studio check: the attachment applies
+  the Z-up-to-Y-up rotation, preserves the floor origin and +X discharge alignment, and
+  recolors imported MeshParts by component name when FBX material colors arrive gray.
+  Blender rotation/scale transforms are now applied before saving the source and export.
 
 ## Verification
 
