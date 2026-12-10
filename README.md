@@ -96,6 +96,10 @@ In the skill tree, scroll the right-hand details panel to **Studio testing** and
 - With two players, watch their workshop payouts and then disconnect one. That player's whole factory should disappear and its slot should become available. Rejoin and verify accepted work resumes and sold cans do not pay again. Check that the other player's lines continue running.
 - For a load check, set `MaxPopulation = 300` and `SpawnInterval = 0.02`. Restart Play, allow the population to fill, then inspect server and client frame times and replication in the Studio MicroProfiler and developer console. Restore the defaults afterward if desired.
 
+## Conveyor visual integration
+
+The [CF-04 asset guide](assets/README.md) covers the editable Blender source, Roblox FBX, PBR maps, and a temporary Studio preview over the existing factory conveyors.
+
 ## Configuration
 
 | File | Controls |

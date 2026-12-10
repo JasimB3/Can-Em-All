@@ -1,0 +1,331 @@
+{
+  "asset": "CF04_Industrial_Conveyor_Roblox.fbx",
+  "source": "CF04_Industrial_Conveyor.blend",
+  "blender": "4.3.2",
+  "units": "meters in source; Studio import scale can be adjusted",
+  "forward": "-Z",
+  "up": "+Y",
+  "line_travel": "+X",
+  "model_origin_blender_xyz": [
+    0,
+    0,
+    0
+  ],
+  "model_origin_studio_xyz": [
+    0,
+    0,
+    0
+  ],
+  "belt_deck": {
+    "length": 7.168,
+    "width": 1.508,
+    "height_above_floor": 1.854
+  },
+  "components": [
+    {
+      "name": "Stationary_Frame_Legs_and_Bearings",
+      "kind": "stationary",
+      "pivot_blender_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pivot_studio_xyz": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "triangles": 6392
+    },
+    {
+      "name": "Stationary_Motor_and_Gearbox",
+      "kind": "stationary",
+      "pivot_blender_xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pivot_studio_xyz": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "triangles": 2876
+    },
+    {
+      "name": "Moving_Belt_Rubber",
+      "kind": "belt",
+      "pivot_blender_xyz": [
+        0.0,
+        0.0,
+        1.58
+      ],
+      "pivot_studio_xyz": [
+        0.0,
+        1.58,
+        -0.0
+      ],
+      "triangles": 368
+    },
+    {
+      "name": "Moving_Drum_Infeed",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        -3.31,
+        0.0,
+        1.58
+      ],
+      "pivot_studio_xyz": [
+        -3.31,
+        1.58,
+        -0.0
+      ],
+      "triangles": 532,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Drum_Discharge",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        3.31,
+        0.0,
+        1.58
+      ],
+      "pivot_studio_xyz": [
+        3.31,
+        1.58,
+        -0.0
+      ],
+      "triangles": 532,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Load_01",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        -2.67,
+        0.0,
+        1.714
+      ],
+      "pivot_studio_xyz": [
+        -2.67,
+        1.714,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Load_02",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        -1.78,
+        0.0,
+        1.714
+      ],
+      "pivot_studio_xyz": [
+        -1.78,
+        1.714,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Load_03",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        -0.89,
+        0.0,
+        1.714
+      ],
+      "pivot_studio_xyz": [
+        -0.89,
+        1.714,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Load_04",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        0.0,
+        0.0,
+        1.714
+      ],
+      "pivot_studio_xyz": [
+        0.0,
+        1.714,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Load_05",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        0.89,
+        0.0,
+        1.714
+      ],
+      "pivot_studio_xyz": [
+        0.89,
+        1.714,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Load_06",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        1.78,
+        0.0,
+        1.714
+      ],
+      "pivot_studio_xyz": [
+        1.78,
+        1.714,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Load_07",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        2.67,
+        0.0,
+        1.714
+      ],
+      "pivot_studio_xyz": [
+        2.67,
+        1.714,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Return_01",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        -2.1,
+        0.0,
+        1.253
+      ],
+      "pivot_studio_xyz": [
+        -2.1,
+        1.253,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Return_02",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        -0.7,
+        0.0,
+        1.253
+      ],
+      "pivot_studio_xyz": [
+        -0.7,
+        1.253,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Return_03",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        0.7,
+        0.0,
+        1.253
+      ],
+      "pivot_studio_xyz": [
+        0.7,
+        1.253,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Moving_Roller_Return_04",
+      "kind": "roller",
+      "pivot_blender_xyz": [
+        2.1,
+        0.0,
+        1.253
+      ],
+      "pivot_studio_xyz": [
+        2.1,
+        1.253,
+        -0.0
+      ],
+      "triangles": 52,
+      "axle_studio_local_xyz": [
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

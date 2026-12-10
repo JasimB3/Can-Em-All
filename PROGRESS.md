@@ -50,6 +50,11 @@
 - Published Studio sessions now use the isolated `studio-test` DataStore by default. Unpublished places and explicitly disabled Studio persistence use memory and emit a reset warning.
 - Server Output reports the store and universe, stable player key, loaded and saved balances and upgrade count, retries, lock acquisition and release, and shutdown save timeouts.
 
+## Conveyor visual integration test
+
+- Preserved the original CF-04 Blender source, generator, textures, and three renders. Exported a Roblox FBX with two stationary assemblies, one rubber belt, and 13 independently pivoted drums and rollers.
+- Verified the FBX in a fresh Blender import. The Studio-only Command Bar helper and import guide keep the existing collision and can path during the visual preview. The asset has not been previewed in Roblox Studio.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.

@@ -1,0 +1,137 @@
+{
+  "status": "passed",
+  "test": "fresh Blender FBX re-import; geometry, axes, physical size, pivots, and textures",
+  "verified_with": "Blender 4.3.2",
+  "fbx_bytes": 2512844,
+  "fbx_sha256": "79f322eede6d7422c613d7cc4c8f6df5809b73d3e171abdf646c7ce39e44b8ed",
+  "fbx_and_textures_bytes": 4700172,
+  "dimensions_blender_meters_xyz": [
+    7.168,
+    3.332,
+    1.9725
+  ],
+  "mesh_count": 16,
+  "components_by_role": {
+    "stationary": 2,
+    "belt": 1,
+    "roller": 13
+  },
+  "triangles": 11272,
+  "largest_mesh_triangles": 6392,
+  "textures": [
+    {
+      "file": "CF04_BaseColor.png",
+      "size_px": [
+        1024,
+        1024
+      ],
+      "bytes": 596830
+    },
+    {
+      "file": "CF04_Normal.png",
+      "size_px": [
+        1024,
+        1024
+      ],
+      "bytes": 1076070
+    },
+    {
+      "file": "CF04_Roughness.png",
+      "size_px": [
+        1024,
+        1024
+      ],
+      "bytes": 501228
+    },
+    {
+      "file": "CF04_Metalness.png",
+      "size_px": [
+        1024,
+        1024
+      ],
+      "bytes": 13200
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Stationary_Frame_Legs_and_Bearings",
+      "triangles": 6392,
+      "pivot_verified": true
+    },
+    {
+      "name": "Stationary_Motor_and_Gearbox",
+      "triangles": 2876,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Belt_Rubber",
+      "triangles": 368,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Drum_Infeed",
+      "triangles": 532,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Drum_Discharge",
+      "triangles": 532,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Load_01",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Load_02",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Load_03",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Load_04",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Load_05",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Load_06",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Load_07",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Return_01",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Return_02",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Return_03",
+      "triangles": 52,
+      "pivot_verified": true
+    },
+    {
+      "name": "Moving_Roller_Return_04",
+      "triangles": 52,
+      "pivot_verified": true
+    }
+  ]
+}
