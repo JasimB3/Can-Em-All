@@ -78,8 +78,9 @@ for i, loc in enumerate(((12, 9, 14), (-13, 7, 10), (9, 11, -15)), 1):
     scene.camera = cam
     scene.render.filepath = os.path.join(ROOT, 'rendered_previews', 'processor_hopper_%02d.png' % i)
     bpy.ops.render.render(write_still=True)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'source_models', 'CF05_Industrial_Processor_Hopper.blend'))
 bpy.ops.object.select_all(action='SELECT')
 bpy.data.objects.get('PreviewFloor').select_set(False)
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'source_models', 'CF05_Industrial_Processor_Hopper.blend'))
 bpy.ops.export_scene.fbx(filepath=os.path.join(ROOT, 'exports', 'CF05_Industrial_Processor_Hopper_Roblox.fbx'), use_selection=True, apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y', object_types={'MESH'})
 print('Created CF05 processor hopper asset')
