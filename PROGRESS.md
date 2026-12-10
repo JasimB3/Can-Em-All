@@ -65,6 +65,17 @@
   processing lines use the same visual constructor. Studio visual verification remains
   pending.
 
+## CF-05 industrial processor replacement
+
+- Generated a Blender replacement with an open orange steel hopper, teal ground-to-frame
+  supports, mounting plates and bolts, diagonal braces, enclosed processing chamber,
+  internal rollers, motor, and a direct output chute. Three preview renders and an FBX
+  export are stored under `assets/` alongside the editable `.blend` and generator script.
+- Added a Studio-only visual attachment using `CF05_Industrial_Processor_Hopper` from
+  `ServerStorage.ManualAssets`. The existing processor body is now an invisible hitbox;
+  deposits, queues, upgrades, production, and conveyor movement remain unchanged. The
+  primitive packager remains a safe fallback until the imported model is present.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.

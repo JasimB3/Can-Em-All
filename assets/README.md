@@ -19,6 +19,10 @@ The original editable Blender scene and three renders are preserved. The Roblox 
 
 ## Import into Roblox Studio
 
+### CF-05 processor hopper
+
+The industrial processor replacement is in `exports/CF05_Industrial_Processor_Hopper_Roblox.fbx`, with the editable Blender source in `source_models/CF05_Industrial_Processor_Hopper.blend` and three previews named `processor_hopper_01.png` through `03.png`. Import with **Merge Meshes off**, **Anchored on**, and **Add to Workspace**. Rename the model `CF05_Industrial_Processor_Hopper`, then move it into **ServerStorage → ManualAssets**. Its origin is the factory floor at the machine center; the output chute points along +X toward the existing conveyor. During Studio Play, the processor body remains an invisible hitbox while this model supplies the visible machine. If it is absent, the primitive fallback remains available.
+
 1. With **Play stopped**, open the published place or a local test copy. Choose **File → Import** and select `exports/CF04_Industrial_Conveyor_Roblox.fbx`.
 2. In the importer, keep **Merge Meshes** off. Enable **Anchored**, **Add to Workspace**, and **Set Pivot to Scene Origin**. Keep **Use Imported Pivot** enabled on each child. Use **World Forward = Front** and **World Up = Top**. The FBX already declares its axes. Leave **Scale Unit** at **Studs** for the visual test below, which fits the imported model to the current conveyor. To preserve the authoring scale for a separate asset test, choose **Meters** and check the dimensions after import. Select the same Creator as the experience if you upload it with the importer.
 3. Import and rename the model **CF04_Conveyor**. Expand it and confirm you have 16 MeshParts, including `Moving_Belt_Rubber`, `Moving_Drum_Infeed`, `Moving_Drum_Discharge`, the seven `Moving_Roller_Load_XX` parts, and the four `Moving_Roller_Return_XX` parts. Check that the belt's long dimension runs along X and its thinnest dimension is Y.
