@@ -20,7 +20,7 @@ end
 
 local function start()
 	if holding or not player.Character or tool.Parent ~= player.Character or not tool.Enabled
-		or playerGui:GetAttribute("FactorySkillTreeOpen") then
+		or playerGui:GetAttribute("FactoryCursorFree") then
 		return
 	end
 	remote:FireServer(true)
@@ -46,8 +46,8 @@ local mouseUp = UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 local focusLost = UserInputService.WindowFocusReleased:Connect(stop)
-local menuChanged = playerGui:GetAttributeChangedSignal("FactorySkillTreeOpen"):Connect(function()
-	if playerGui:GetAttribute("FactorySkillTreeOpen") then
+local menuChanged = playerGui:GetAttributeChangedSignal("FactoryCursorFree"):Connect(function()
+	if playerGui:GetAttribute("FactoryCursorFree") then
 		stop()
 	end
 end)

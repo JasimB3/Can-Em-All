@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 local previous = playerGui:FindFirstChild("FactoryHUD")
 if previous and previous:IsA("ScreenGui") then
 	previous:Destroy()
@@ -22,7 +22,7 @@ gui.Parent = playerGui
 local card = Instance.new("Frame")
 card.Name = "Balances"
 card.Position = UDim2.fromOffset(16, 14)
-card.Size = UDim2.fromOffset(205, 82)
+card.Size = UDim2.fromOffset(205, 108)
 card.BackgroundColor3 = Color3.fromRGB(23, 30, 41)
 card.BorderSizePixel = 0
 card.Parent = gui
@@ -59,6 +59,13 @@ open.TextColor3 = Color3.new(1, 1, 1)
 open.TextSize = 14
 open.Parent = card
 
+local cursorButton = open:Clone()
+cursorButton.Name = "ToggleCursor"
+cursorButton.Position = UDim2.fromOffset(10, 78)
+cursorButton.Text = "Free cursor  [Left Alt]"
+cursorButton.Parent = card
+require(script.Cursor).start(player, playerGui, cursorButton)
+
 local function update()
 	local capacity = player:GetAttribute("Stat_StorageCapacity")
 	storage.Text = if typeof(capacity) == "number"
@@ -76,7 +83,7 @@ update()
 
 local notice = Instance.new("TextLabel")
 notice.Name = "ProcessorNotice"
-notice.Position = UDim2.fromOffset(16, 104)
+notice.Position = UDim2.fromOffset(16, 130)
 notice.Size = UDim2.fromOffset(250, 48)
 notice.BackgroundColor3 = Color3.fromRGB(23, 30, 41)
 notice.BorderSizePixel = 0

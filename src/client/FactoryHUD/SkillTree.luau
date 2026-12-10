@@ -1,7 +1,6 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Catalog = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForChild("UpgradeCatalog") :: ModuleScript)
 
@@ -27,7 +26,6 @@ local nodeSize = Vector2.new(172, 62)
 local minimumZoom = 0.28
 local maximumZoom = 1.6
 local zoomStep = 1.2
-local cursorBinding = "FactorySkillTreeCursor"
 
 local function frame(parent: Instance, name: string, color: Color3): Frame
 	local item = Instance.new("Frame")
@@ -389,24 +387,13 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	menu:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	layout()
 
-	local previousBehavior = Enum.MouseBehavior.Default
-	local previousIcon = true
 	local function toggle()
 		menu.Visible = not menu.Visible
 		playerGui:SetAttribute("FactorySkillTreeOpen", menu.Visible)
 		if menu.Visible then
-			previousBehavior = UserInputService.MouseBehavior
-			previousIcon = UserInputService.MouseIconEnabled
-			RunService:BindToRenderStep(cursorBinding, Enum.RenderPriority.Camera.Value + 1, function()
-				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-				UserInputService.MouseIconEnabled = true
-			end)
 			refresh()
 			task.defer(fit)
 		else
-			RunService:UnbindFromRenderStep(cursorBinding)
-			UserInputService.MouseBehavior = previousBehavior
-			UserInputService.MouseIconEnabled = previousIcon
 			drag = nil
 		end
 	end

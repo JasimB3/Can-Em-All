@@ -47,6 +47,10 @@ Buy sightings in **Creatures** to add fast, heavy, rare, giant, and golden creat
 
 Variants have distinct colors, sizes, health, movement, flee behavior, and resource yields. The order from common through golden yields **1, 2, 3, 5, 8, and 12** units before the killer's resource upgrades. Several units can appear as one pile. Each vacuum pickup still collects one unit.
 
+## Mouse cursor and chat
+
+Press **Left Alt** to free the cursor so you can click Roblox chat or the HUD. Press **Left Alt** again after leaving chat, or click **Lock cursor** to return to aiming. The white dot is visible while aiming with a weapon.
+
 ## Studio dev command
 
 During Studio **Play**, type `/infmoney` in Roblox chat to toggle unlimited money for your test player. The HUD switches to **∞ (DEV)**. Upgrade prerequisites still apply, and toggling off restores normal spending from your existing balance.

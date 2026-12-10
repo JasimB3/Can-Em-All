@@ -29,7 +29,7 @@ local dot = Instance.new("Frame")
 dot.Name = "AimPoint"
 dot.AnchorPoint = Vector2.new(0.5, 0.5)
 dot.Position = UDim2.fromScale(0.5, 0.5)
-dot.Size = UDim2.fromOffset(5, 5)
+dot.Size = UDim2.fromOffset(7, 7)
 dot.BackgroundColor3 = Color3.new(1, 1, 1)
 dot.BorderColor3 = Color3.new(0, 0, 0)
 dot.Parent = reticle
@@ -91,7 +91,7 @@ local function sendAim(action: string)
 	local character = player.Character
 	local weapon = id and Weapons.ById[id]
 	if not camera or not character or not weapon or not active or active.Parent ~= character
-		or not active.Enabled or playerGui:GetAttribute("FactorySkillTreeOpen") then
+		or not active.Enabled or playerGui:GetAttribute("FactoryCursorFree") then
 		return
 	end
 	local head = character:FindFirstChild("Head")
@@ -121,7 +121,7 @@ local function stop()
 end
 
 local function start()
-	if not active or not id or holding or playerGui:GetAttribute("FactorySkillTreeOpen") then
+	if not active or not id or holding or playerGui:GetAttribute("FactoryCursorFree") then
 		return
 	end
 	holding = true
@@ -138,7 +138,7 @@ local function setTool(tool: Tool?, weaponId: string?)
 	if activated then activated:Disconnect() end
 	if deactivated then deactivated:Disconnect() end
 	active, id, activated, deactivated = tool, weaponId, nil, nil
-	reticle.Enabled = tool ~= nil and not playerGui:GetAttribute("FactorySkillTreeOpen")
+	reticle.Enabled = tool ~= nil and not playerGui:GetAttribute("FactoryCursorFree")
 	if tool then
 		activated = tool.Activated:Connect(start)
 		deactivated = tool.Deactivated:Connect(stop)
@@ -183,8 +183,8 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then stop() end
 end)
 UserInputService.WindowFocusReleased:Connect(stop)
-playerGui:GetAttributeChangedSignal("FactorySkillTreeOpen"):Connect(function()
-	local hidden = playerGui:GetAttribute("FactorySkillTreeOpen")
+playerGui:GetAttributeChangedSignal("FactoryCursorFree"):Connect(function()
+	local hidden = playerGui:GetAttribute("FactoryCursorFree")
 	if hidden then stop() end
 	reticle.Enabled = active ~= nil and not hidden
 end)
