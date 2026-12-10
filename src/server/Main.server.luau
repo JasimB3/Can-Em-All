@@ -92,6 +92,21 @@ local function remove(player: Player, reason: string?)
 	table.insert(available, entry.slot)
 end
 
+if RunService:IsStudio() then
+	local wipe = Instance.new("RemoteEvent")
+	wipe.Name = "FactoryDevWipeProfile"
+	wipe.OnServerEvent:Connect(function(player: Player)
+		if not activePlot(player) then return end
+		Profiles.wipeStudio(player, function(saved)
+			if player.Parent == Players then
+				player:Kick(if saved then "Studio test save wiped. Stop and start Play to begin fresh."
+					else "Studio test wipe could not be confirmed. See Server Output before trying again.")
+			end
+		end)
+	end)
+	wipe.Parent = ReplicatedStorage
+end
+
 local function join(player: Player)
 	if entries[player] or shuttingDown or player.Parent ~= Players then
 		return

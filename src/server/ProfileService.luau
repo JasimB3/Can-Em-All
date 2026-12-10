@@ -9,7 +9,7 @@ local Schema = require(script.Parent.ProfileSchema)
 type Data = Schema.Data
 type State = {
 	player: Player, key: string, token: string, data: Data?, snapshot: (() -> Data)?,
-	expires: number, nextSave: number, busy: boolean, closing: boolean, lost: boolean, closeReason: string?,
+	expires: number, nextSave: number, busy: boolean, closing: boolean, lost: boolean, closeReason: string?, onFinished: ((boolean) -> ())?,
 }
 local sessions: { [Player]: State } = {}
 local memory: { [string]: any } = {}
@@ -123,13 +123,15 @@ local function finish(state: State)
 	local data = state.data
 	if not data or state.lost then
 		sessions[state.player] = nil
+		if state.onFinished then state.onFinished(false) end
 		return
 	end
 	state.busy = true
 	task.spawn(function()
 		local result, reason = write(state, "release", data)
 		local trigger = state.closeReason or "close"
-		if result and result.lease == nil then
+		local saved = result ~= nil and result.lease == nil
+		if result and saved then
 			debugLog(string.format("Final save %s via %s (%s): %s; session lock released",
 				state.key, trigger, backend, summary(result.data)))
 		else
@@ -137,6 +139,7 @@ local function finish(state: State)
 				state.key, trigger, backend, reason or "release was not confirmed"))
 		end
 		sessions[state.player] = nil
+		if state.onFinished then state.onFinished(saved) end
 	end)
 end
 
@@ -195,6 +198,21 @@ function Service.close(player: Player, reason: string?)
 		end
 	end
 	state.snapshot = nil
+	finish(state)
+end
+
+function Service.wipeStudio(player: Player, onFinished: (boolean) -> ())
+	local state = sessions[player]
+	if not RunService:IsStudio() or not state or not Service.active(player) then
+		return
+	end
+
+	-- Keep the fenced write and wait for any autosave already in progress.
+	state.closing = true
+	state.closeReason = "Studio wipe"
+	state.snapshot = nil
+	state.data = Schema.new()
+	state.onFinished = onFinished
 	finish(state)
 end
 

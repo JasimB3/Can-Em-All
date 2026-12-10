@@ -305,6 +305,38 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		end)
 	end
 
+	if RunService:IsStudio() then
+		task.spawn(function()
+			local remote = ReplicatedStorage:WaitForChild("FactoryDevWipeProfile", 8)
+			if not remote or not remote:IsA("RemoteEvent") then return end
+
+			local wipe = button(details, "Wipe my test save")
+			wipe.Name = "WipeTestSave"
+			wipe.LayoutOrder = 8 + #Catalog.Branches
+			wipe.Size = UDim2.new(1, -8, 0, 29)
+			local confirmationUntil = 0
+			local pending = false
+			wipe.Activated:Connect(function()
+				if pending then return end
+				local now = os.clock()
+				if now < confirmationUntil then
+					pending = true
+					wipe.Active = false
+					wipe.Text = "Wiping test save…"
+					remote:FireServer()
+				else
+					confirmationUntil = now + 6
+					wipe.Text = "Confirm wipe and exit"
+					task.delay(6, function()
+						if not pending and os.clock() >= confirmationUntil then
+							wipe.Text = "Wipe my test save"
+						end
+					end)
+				end
+			end)
+		end)
+	end
+
 	for _, node in Catalog.List do
 		local nodeButton = button(canvas, "")
 		nodeButton.Name = node.id

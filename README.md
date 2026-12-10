@@ -71,7 +71,7 @@ Press **Left Alt** to free the cursor so you can click Roblox chat or the HUD. P
 
 During Studio **Play**, press **Left Alt** to free the cursor, then click **Infinite money: OFF** on the bottom-left HUD. When chat is available, `/infmoney` also toggles the same setting. The HUD switches to **∞ (DEV)**. Upgrade prerequisites still apply, and toggling off restores normal spending from your existing balance.
 
-In the skill tree, scroll the right-hand details panel to **Studio testing** and click **Max Automation** or another branch. Each button grants every upgrade in that branch to your test player without spending money. You can max branches independently and immediately test their unlocks.
+In the skill tree, scroll the right-hand details panel to **Studio testing** and click **Max Automation** or another branch. Each button grants every upgrade in that branch to your test player without spending money. You can max branches independently and immediately test their unlocks. To start over, click **Wipe my test save** in the same section, then **Confirm wipe and exit** within six seconds. This clears your Studio money, storage, unlocks, and factory work. After confirmation of the save, stop and restart Play.
 
 ## Studio smoke test
 
