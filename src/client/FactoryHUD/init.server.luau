@@ -67,6 +67,7 @@ cursorButton.Position = UDim2.fromOffset(10, 78)
 cursorButton.Text = "Free cursor  [Left Alt]"
 cursorButton.Parent = card
 require(script.Cursor).start(player, playerGui, cursorButton)
+require(script.ProductionPanel).mount(gui, player)
 
 local function update()
 	local capacity = player:GetAttribute("Stat_StorageCapacity")

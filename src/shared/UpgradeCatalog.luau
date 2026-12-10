@@ -1,6 +1,6 @@
 --!strict
 
-export type Unlock = { weapon: string?, variant: string?, weights: { [string]: number }? }
+export type Unlock = { weapon: string?, variant: string?, machine: string?, weights: { [string]: number }? }
 
 export type Node = {
 	id: string,
@@ -20,6 +20,7 @@ local branches = {
 	{ id = "Creatures", color = Color3.fromRGB(126, 208, 141) },
 	{ id = "Factory", color = Color3.fromRGB(235, 170, 87) },
 	{ id = "Economy", color = Color3.fromRGB(201, 154, 243) },
+	{ id = "Automation", color = Color3.fromRGB(122, 216, 197) },
 }
 type Stat = { label: string, unit: string, shared: boolean? }
 local stats: { [string]: Stat } = table.freeze({
@@ -39,6 +40,18 @@ local stats: { [string]: Stat } = table.freeze({
 	DepositRange = { label = "Deposit reach", unit = " studs" },
 	CanValue = { label = "Base sale value", unit = " dollars/can" },
 	SaleBonus = { label = "Sale bonus", unit = " percentage points" },
+	TurretDamage = { label = "Turret damage", unit = " damage" },
+	TurretRange = { label = "Turret range", unit = " studs" },
+	TurretRate = { label = "Turret fire rate", unit = " shots/s" },
+	AutoVacuumRange = { label = "Field vacuum range", unit = " studs" },
+	AutoVacuumSpeed = { label = "Field vacuum suction", unit = " studs/s" },
+	AutoVacuumRate = { label = "Field vacuum pickup rate", unit = " units/s" },
+	HopperCapacity = { label = "Hopper capacity", unit = " units" },
+	TransportSpeed = { label = "Transport speed", unit = " studs/s" },
+	TransportRate = { label = "Transport dispatch rate", unit = " parcels/s" },
+	AutoProcessRate = { label = "Automatic processing rate", unit = " cans/s per processor" },
+	AutoQueueCapacity = { label = "Automatic queue capacity", unit = " units per processor" },
+	AutoBeltSpeed = { label = "Automatic belt speed", unit = " studs/s" },
 })
 
 local list: { Node } = {}
@@ -100,6 +113,16 @@ add("Economy", "sales_contract", "Sales Contract", "Add a percentage bonus to yo
 add("Economy", "premium_stock", "Premium Stock", "Earn a higher base price per can.", 50, 338, 1055, { "better_labels" }, { CanValue = 2 })
 add("Economy", "regional_deal", "Regional Deal", "Increase your percentage sale bonus.", 90, 556, 965, { "sales_contract" }, { SaleBonus = 25 })
 add("Economy", "market_leader", "Market Leader", "Increase both base price and the percentage bonus.", 180, 774, 1010, { "regional_deal", "premium_stock" }, { CanValue = 2, SaleBonus = 30 })
+
+add("Automation", "auto_turret", "Automatic Turret", "Deploy a turret in the arena that attacks creatures for you.", 45, 120, 1230, {}, {}, { machine = "turret" })
+add("Automation", "auto_vacuum", "Field Vacuum", "Collect nearby drops into your automation hopper.", 70, 338, 1185, { "auto_turret" }, {}, { machine = "vacuum" })
+add("Automation", "turret_calibration", "Turret Calibration", "Improve your turret's damage, range, and fire rate.", 100, 338, 1275, { "auto_turret" }, { TurretDamage = 7, TurretRange = 6, TurretRate = 0.8 })
+add("Automation", "auto_transport", "Resource Transport", "Send hopper resources to unlocked automatic processors.", 90, 556, 1185, { "auto_vacuum" }, {}, { machine = "transport" })
+add("Automation", "larger_hopper", "Larger Hopper", "Expand hopper space and improve field suction.", 110, 556, 1275, { "auto_vacuum" }, { HopperCapacity = 18, AutoVacuumRange = 6, AutoVacuumSpeed = 12, AutoVacuumRate = 1.5 })
+add("Automation", "auto_processor", "Automatic Processor", "Open the first processor and sell its cans automatically.", 125, 774, 1185, { "auto_transport" }, {}, { machine = "processor" })
+add("Automation", "fast_dispatch", "Fast Dispatch", "Move more parcels through the transport lanes.", 160, 774, 1275, { "auto_transport", "larger_hopper" }, { TransportSpeed = 8, TransportRate = 1.2 })
+add("Automation", "parallel_processor", "Parallel Processors", "Install a second processor with its own conveyor.", 195, 992, 1185, { "auto_processor" }, {}, { machine = "parallel" })
+add("Automation", "auto_press_tuning", "Press Tuning", "Increase each automatic line's production, queue, and belt speed.", 230, 1210, 1230, { "parallel_processor", "fast_dispatch" }, { AutoProcessRate = 1.6, AutoQueueCapacity = 12, AutoBeltSpeed = 4 })
 
 return table.freeze({
 	Branches = table.freeze(branches),

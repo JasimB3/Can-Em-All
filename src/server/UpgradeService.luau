@@ -1,11 +1,15 @@
 --!strict
 
 local Players = game:GetService("Players")
-local Shared = game:GetService("ReplicatedStorage").FactoryShared
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage.FactoryShared
 local Catalog = require(Shared.UpgradeCatalog)
 local Combat = require(Shared.CombatConfig)
 local Weapons = require(Shared.WeaponCatalog)
 local Variants = require(Shared.CreatureVariants)
+local Machines = require(Shared.AutomationCatalog)
+local Automation = require(script.Parent.Config.Automation)
 local Vacuum = require(Shared.VacuumConfig)
 local Creatures = require(script.Parent.Config.Creatures)
 local Factory = require(script.Parent.Config.Factory)
@@ -20,6 +24,12 @@ local base: { [string]: number } = table.freeze({
 	ProcessRate = Factory.CansPerSecond, BeltSpeed = Factory.ConveyorSpeed,
 	QueueCapacity = Factory.QueueCapacity, DepositRange = Factory.DepositRange,
 	CanValue = Factory.MoneyPerCan, SaleBonus = 0,
+	TurretDamage = Automation.TurretDamage, TurretRange = Automation.TurretRange, TurretRate = Automation.TurretRate,
+	AutoVacuumRange = Automation.VacuumRange, AutoVacuumSpeed = Automation.VacuumSpeed,
+	AutoVacuumRate = Automation.VacuumRate, HopperCapacity = Automation.HopperCapacity,
+	TransportSpeed = Automation.TransportSpeed, TransportRate = Automation.TransportRate,
+	AutoProcessRate = Automation.ProcessorRate, AutoQueueCapacity = Automation.ProcessorCapacity,
+	AutoBeltSpeed = Automation.BeltSpeed,
 })
 local replicated = { "MeleeRange", "MeleeCooldown", "StorageCapacity", "DepositRange" }
 
@@ -27,6 +37,7 @@ type Progress = {
 	owned: { [string]: boolean },
 	bonuses: { [string]: number },
 	weapons: { [string]: boolean },
+	machines: { [string]: boolean },
 	variants: { [string]: boolean },
 	weightBonuses: { [string]: number },
 	folder: Folder,
@@ -41,6 +52,11 @@ function Upgrades.canUseWeapon(player: Player, id: string): boolean
 	local weapon = Weapons.ById[id]
 	local state = players[player]
 	return weapon ~= nil and (weapon.starter == true or (state ~= nil and state.weapons[id] == true))
+end
+
+function Upgrades.hasMachine(player: Player, id: string): boolean
+	local state = players[player]
+	return state ~= nil and state.machines[id] == true
 end
 
 function Upgrades.spawnWeights(): { [string]: number }
@@ -128,6 +144,7 @@ local function validateCatalog()
 		if unlock then
 			assert(not unlock.weapon or Weapons.ById[unlock.weapon], "Invalid weapon for " .. node.id)
 			assert(not unlock.variant or Variants.ById[unlock.variant], "Invalid variant for " .. node.id)
+			assert(not unlock.machine or Machines[unlock.machine], "Invalid machine for " .. node.id)
 			for id, bonus in unlock.weights or {} do
 				assert(id ~= "common" and Variants.ById[id] and bonus > 0 and bonus < math.huge,
 					"Invalid spawn weight in " .. node.id)
@@ -138,7 +155,8 @@ local function validateCatalog()
 			assert(base[key] and spec and math.abs(amount) < math.huge, "Invalid stat " .. key)
 			assert(if key == "MeleeCooldown" then amount < 0 else amount > 0, "Upgrade must improve " .. key)
 			if key == "Population" or key == "DropUnits" or key == "QueueCapacity"
-				or key == "StorageCapacity" or key == "CanValue" then
+				or key == "StorageCapacity" or key == "CanValue" or key == "HopperCapacity"
+				or key == "AutoQueueCapacity" then
 				assert(amount % 1 == 0, "Upgrade must add whole units to " .. key)
 			end
 		end
@@ -158,9 +176,31 @@ local function init(player: Player)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "PurchasedUpgrades"
-	players[player] = { owned = {}, bonuses = {}, weapons = {}, variants = {}, weightBonuses = {}, folder = folder, nextPurchase = 0 }
+	players[player] = { owned = {}, bonuses = {}, weapons = {}, machines = {}, variants = {}, weightBonuses = {}, folder = folder, nextPurchase = 0 }
 	publishStats(player)
 	folder.Parent = player
+end
+
+local function applyNode(state: Progress, node: Catalog.Node)
+	state.owned[node.id] = true
+	for key, amount in node.effects do
+		state.bonuses[key] = (state.bonuses[key] or 0) + amount
+	end
+	local unlock = node.unlock
+	if unlock then
+		if unlock.weapon then
+			state.weapons[unlock.weapon] = true
+		end
+		if unlock.variant then
+			state.variants[unlock.variant] = true
+		end
+		if unlock.machine then
+			state.machines[unlock.machine] = true
+		end
+		for variant, bonus in unlock.weights or {} do
+			state.weightBonuses[variant] = (state.weightBonuses[variant] or 0) + bonus
+		end
+	end
 end
 
 local function purchase(player: Player, id: unknown): (boolean?, string?)
@@ -190,29 +230,14 @@ local function purchase(player: Player, id: unknown): (boolean?, string?)
 		return false, "Not enough money."
 	end
 
-	state.owned[id] = true
-	for key, amount in node.effects do
-		state.bonuses[key] = (state.bonuses[key] or 0) + amount
-	end
-	local unlock = node.unlock
-	if unlock then
-		if unlock.weapon then
-			state.weapons[unlock.weapon] = true
-		end
-		if unlock.variant then
-			state.variants[unlock.variant] = true
-		end
-		for variant, bonus in unlock.weights or {} do
-			state.weightBonuses[variant] = (state.weightBonuses[variant] or 0) + bonus
-		end
-	end
+	applyNode(state, node)
 	refreshShared()
 	publishStats(player)
 	state.folder:SetAttribute(id, true)
 	return true, "Purchased " .. node.name .. "."
 end
 
-function Upgrades.start(remote: RemoteEvent, onWeaponUnlocked: ((Player, string) -> ())?)
+function Upgrades.start(remote: RemoteEvent, onUnlocked: ((Player, Catalog.Node) -> ())?)
 	validateCatalog()
 	Players.PlayerAdded:Connect(init)
 	Players.PlayerRemoving:Connect(function(player)
@@ -227,14 +252,52 @@ function Upgrades.start(remote: RemoteEvent, onWeaponUnlocked: ((Player, string)
 		local ok, message = purchase(player, id)
 		if ok ~= nil then
 			remote:FireClient(player, ok, message)
-			if ok and onWeaponUnlocked and typeof(id) == "string" then
-				local unlock = Catalog.ById[id].unlock
-				if unlock and unlock.weapon then
-					onWeaponUnlocked(player, unlock.weapon)
-				end
+			if ok and onUnlocked and typeof(id) == "string" then
+				onUnlocked(player, Catalog.ById[id])
 			end
 		end
 	end)
+
+	if RunService:IsStudio() then
+		local byBranch: { [string]: { Catalog.Node } } = {}
+		for _, branch in Catalog.Branches do
+			byBranch[branch.id] = {}
+		end
+		for _, node in Catalog.List do
+			table.insert(byBranch[node.branch], node)
+		end
+		local maxBranch = Instance.new("RemoteEvent")
+		maxBranch.Name = "FactoryDevMaxBranch"
+		maxBranch.OnServerEvent:Connect(function(player: Player, branch: unknown)
+			local state = players[player]
+			if not state or typeof(branch) ~= "string" then
+				return
+			end
+			local nodes = byBranch[branch]
+			if not nodes then
+				return
+			end
+			local granted: { Catalog.Node } = {}
+			for _, node in nodes do
+				if not state.owned[node.id] then
+					applyNode(state, node)
+					table.insert(granted, node)
+				end
+			end
+			if #granted == 0 then
+				return
+			end
+			refreshShared()
+			publishStats(player)
+			for _, node in granted do
+				state.folder:SetAttribute(node.id, true)
+				if onUnlocked then
+					onUnlocked(player, node)
+				end
+			end
+		end)
+		maxBranch.Parent = ReplicatedStorage
+	end
 end
 
 return Upgrades

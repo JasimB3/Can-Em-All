@@ -28,6 +28,12 @@ The starter sword stays available. Seven additional weapons unlock through Comba
 
 Common creatures start in the arena. Players unlock fast, heavy, rare, giant, and golden creatures in the Creatures branch. The server rolls against relative spawn weights across the active pool. Connected players contribute their unlocks, with the highest eligible weight per variant used across the server. Existing creatures keep their stats when the pool changes. A kill drops the variant's configured yield plus the killer's existing drop bonuses, then follows the same vacuum, processing, and payout rules.
 
+## Milestone 5
+
+Automation unlocks through its own skill branch. Players begin with the manual loop. A turret unlocks first, then a field vacuum, transport, and the first processor. Players can add a second independent processor and improve machinery stats. Workshops are per player and sell cans for their owners. Automated pickup uses the same public ground drops as handheld vacuums, and feeds a separate workshop hopper. Production counters combine manual and automated activity per player.
+
+In Studio, each skill branch has a Max button that applies its nodes to the test player for free. It uses the same stat and unlock paths as purchases.
+
 ## Runtime design
 
 - `Main.server.luau` builds the arena and connects one server Heartbeat. `CreatureService` owns spawn timing, population, movement, and health.
@@ -41,3 +47,7 @@ Common creatures start in the arena. Players unlock fast, heavy, rare, giant, an
 
 - `UpgradeService` validates IDs, prerequisite graphs, funds, and ownership before spending from `PlayerEconomy`. It caches personal modifiers and shared bonuses so the simulation does not traverse the tree each tick. Clients send only a node ID and read replicated ownership and display values.
 - To add upgrades that use existing stats, add entries to `src/shared/UpgradeCatalog.luau` with a stable ID, position, price, required IDs, and stat deltas. The graph and server both read that catalog. New effect types also need a base value and an integration point in the owning gameplay system. Use unique positions and keep prerequisite paths acyclic.
+
+
+- `AutomationService` queries nearby creatures on turret cooldowns and claims resources through the same spatial grid as handheld vacuums. A transport parcel reserves queue space at dispatch and converts that reservation into queued resources on arrival. Separate processors run independent queues through `FactoryLine`, which also powers the manual workshop.
+- `ProductionStats` counts successful collection, can emission, and completed sales server-side. Workshops, pending jobs, and unsold cans disappear when the owner leaves. Resource units still in suction flight return to their original ground pile, and plot slots are reused.

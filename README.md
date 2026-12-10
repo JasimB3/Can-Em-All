@@ -47,13 +47,21 @@ Buy sightings in **Creatures** to add fast, heavy, rare, giant, and golden creat
 
 Variants have distinct colors, sizes, health, movement, flee behavior, and resource yields. The order from common through golden yields **1, 2, 3, 5, 8, and 12** units before the killer's resource upgrades. Several units can appear as one pile. Each vacuum pickup still collects one unit.
 
+## Factory automation
+
+Open the **Automation** branch. Earn $45 through regular can sales to buy **Automatic Turret**, then unlock **Field Vacuum**, **Resource Transport**, and **Automatic Processor**. The turret and vacuum appear in the arena. The turquoise hopper, transport rails, and automatic processing lines appear on a workshop pad beyond the spawn-side edge of the arena. A second processor runs on its own conveyor after buying **Parallel Processors**.
+
+The field vacuum takes nearby ground drops into the workshop hopper. The transporter sends visible parcels to a processor with space. The workshop shares ground drops with manual players and uses a separate hopper from your handheld vacuum. You can keep fighting, vacuuming, and using the manual processor while it runs. The bottom-right HUD reports your combined manual and automated resources collected, cans produced, and dollars earned per second.
+
 ## Mouse cursor and chat
 
 Press **Left Alt** to free the cursor so you can click Roblox chat or the HUD. Press **Left Alt** again after leaving chat, or click **Lock cursor** to return to aiming. The white dot is visible while aiming with a weapon.
 
-## Studio infinite money
+## Studio testing controls
 
 During Studio **Play**, press **Left Alt** to free the cursor, then click **Infinite money: OFF** on the bottom-left HUD. When chat is available, `/infmoney` also toggles the same setting. The HUD switches to **∞ (DEV)**. Upgrade prerequisites still apply, and toggling off restores normal spending from your existing balance.
+
+In the skill tree, scroll the right-hand details panel to **Studio testing** and click **Max Automation** or another branch. Each button grants every upgrade in that branch to your test player without spending money. You can max branches independently and immediately test their unlocks.
 
 ## Studio smoke test
 
@@ -66,13 +74,16 @@ During Studio **Play**, press **Left Alt** to free the cursor, then click **Infi
 - Kill a creature and wait before collecting. Confirm the drop remains on the ground and vacuuming does nothing out of range or from behind solid cover. Fill storage to 24 and verify additional drops stay on the ground. Releasing stops new pickups. Unequipping or dying during suction should put any uncollected units back on the ground.
 - Deposit several units. Confirm storage drops immediately, cans appear individually, and money changes only after each can reaches the green zone. Reset the player and confirm their storage and money survive the respawn.
 - With two players, try vacuuming the same single resource. Only one storage count should increase. Deposit from both players, observe FIFO processing, and verify each can pays the player who deposited its resource. Test a full queue by temporarily lowering `QueueCapacity` and confirm excess resources stay in storage.
-- Start a fresh Play session and check the bottom-left HUD before equipping a tool. Pick up a drop and sell a can to verify both counters update. Open the tree with **K**, pan and zoom, and select nodes in all five branches. Check purchased, available, unaffordable, and locked states.
+- Start a fresh Play session and check the bottom-left HUD before equipping a tool. Pick up a drop and sell a can to verify both counters update. Open the tree with **K**, pan and zoom, and select nodes in all six branches. Check purchased, available, unaffordable, and locked states.
 - Sell three cans at the base rate to earn $15. Buy **Honed Edge**, check that the HUD deducts $15 once, and confirm a fresh creature takes two hits instead of three. Try selecting the final Combat node before buying both prerequisites. Close the tree and verify first-person aiming resumes.
 - Buy **Wide Nozzle** and **Large Tank** and verify the pickup range and displayed capacity increase. In a two-player test, verify personal stats and money belong to the buyer, then check that a shared creature or conveyor upgrade affects both players while its owner remains connected.
 - Unlock the wooden bat and compare its damage and reach to the Sword, then try the metal bat. Verify newly purchased weapons appear in the Backpack, survive respawn in the same session, and remain unavailable to a different player until they buy the corresponding node.
 - Test a pistol shot in flight, multiple shotgun hits, a rocket hitting nearby creatures, and cover blocking splash. Verify a surviving direct rocket target keeps the health bar even when splash hits other creatures. Hold and release the machine gun and laser cannon, then open the skill tree or switch tools mid-fire. Verify firing stops in each case.
 - Unlock sightings in a server with two players. Verify both see the new variants, each variant stays inside the arena, and only unlocked variants appear. Check the `Variant` and `Health` attributes in Studio. Buy **Prismatic Lures** and compare the incoming spawn mix.
 - Defeat a higher-yield variant, vacuum its pile, deposit the units, and count the resulting cans and payouts. Repeat with a drop bonus and verify that only the killer's upgrade adds units.
+- In a fresh Play session, open the skill tree and confirm no automation stations exist. Buy **Automatic Turret**, verify a creature takes damage, and check that the vacuum and processors remain locked until purchased. Test each stage or click **Max Automation** under **Studio testing** to exercise the whole chain immediately.
+- Place the manual and automatic vacuum near the same pile and confirm each unit is collected once. Check that timed parcels feed both automatic processors, the two lines can produce at the same time, and each can pays its owner only after it reaches the selling zone. Confirm manual deposits still work and contribute to the HUD rates.
+- With two players, watch their workshop payouts and then disconnect one. That player's machines and workshop should disappear, and drops still moving into their field vacuum should return to the ground. Check that the other player's lines continue running.
 - For a load check, set `MaxPopulation = 300` and `SpawnInterval = 0.02`. Restart Play, allow the population to fill, then inspect server and client frame times and replication in the Studio MicroProfiler and developer console. Restore the defaults afterward if desired.
 
 ## Configuration
@@ -88,6 +99,7 @@ During Studio **Play**, press **Left Alt** to free the cursor, then click **Infi
 | `src/shared/VacuumConfig.luau` | Vacuum range, suction speed, collections per second, capacity and hold timing |
 | `src/server/Config/Factory.luau` | Resource yield, pile cell size, factory layout, deposit range, queue capacity, processing rate, conveyor speed, can spacing and sale reward |
 | `src/shared/UpgradeCatalog.luau` | Branches, node IDs, positions, prerequisites, prices, effects, weapon and variant unlocks, and weight bonuses |
+| `src/server/Config/Automation.luau` | Turret, field vacuum, hopper, transport, processing and conveyor tuning, workshop placement, and rate sampling interval |
 | `src/server/Config/UpgradeRules.luau` | Purchase cooldown and minimum melee cooldown |
 | `src/client/Weapons/PresentationConfig.luau` | Health bars, swing and recoil, tracers, particles, and audio settings |
 | `default.project.json` | First-person camera lock and Roblox instance mappings |

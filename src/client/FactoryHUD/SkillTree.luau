@@ -1,11 +1,13 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Catalog = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForChild("UpgradeCatalog") :: ModuleScript)
 
 local Weapons = require(ReplicatedStorage.FactoryShared.WeaponCatalog)
 local Variants = require(ReplicatedStorage.FactoryShared.CreatureVariants)
+local Machines = require(ReplicatedStorage.FactoryShared.AutomationCatalog)
 
 local Tree = {}
 
@@ -225,6 +227,9 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			if unlock.weapon then
 				table.insert(changes, "Weapon: " .. Weapons.ById[unlock.weapon].name)
 			end
+			if unlock.machine then
+				table.insert(changes, "Machine: " .. Machines[unlock.machine])
+			end
 			if unlock.variant then
 				local variant = Variants.ById[unlock.variant]
 				table.insert(changes, string.format("Shared spawn pool: %s (weight %g)", variant.name, variant.weight))
@@ -252,17 +257,52 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		buy.Text = if requesting then "Purchasing…" elseif current == "Available" then "Buy upgrade" else current
 	end
 
+	local maxButtons: { [string]: TextButton } = {}
 	local function refresh()
 		local balance = money()
 		wallet.Text = if balance == math.huge then "∞ (DEV)" else string.format("$%d", balance)
+		local remaining: { [string]: boolean } = {}
 		for id, nodeButton in buttons do
 			local current, color = state(Catalog.ById[id], balance)
+			if current ~= "Purchased" then
+				remaining[Catalog.ById[id].branch] = true
+			end
 			nodeButton.BackgroundColor3 = color
 			captions[id].Text = if current == "Purchased" then current
 				else string.format("%s  ·  $%d", current, Catalog.ById[id].price)
 			outlines[id].Enabled = selected ~= nil and selected.id == id
 		end
+		for branch, maxButton in maxButtons do
+			local unfinished = remaining[branch] == true
+			maxButton.Text = if unfinished then "Max " .. branch else branch .. " maxed"
+			maxButton.Active = unfinished
+			maxButton.AutoButtonColor = unfinished
+			maxButton.BackgroundColor3 = if unfinished then palette.button else palette.purchased
+		end
 		updateDetails()
+	end
+
+	if RunService:IsStudio() then
+		task.spawn(function()
+			local dev = ReplicatedStorage:WaitForChild("FactoryDevMaxBranch", 8)
+			if not dev or not dev:IsA("RemoteEvent") then
+				return
+			end
+			detailRow("Studio testing", 15, palette.text, 7)
+			for i, branch in Catalog.Branches do
+				local maxButton = button(details, "")
+				maxButton.Name = "Max" .. branch.id
+				maxButton.LayoutOrder = 7 + i
+				maxButton.Size = UDim2.new(1, -8, 0, 29)
+				maxButtons[branch.id] = maxButton
+				maxButton.Activated:Connect(function()
+					if maxButton.Active then
+						dev:FireServer(branch.id)
+					end
+				end)
+			end
+			refresh()
+		end)
 	end
 
 	for _, node in Catalog.List do
@@ -437,8 +477,15 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	player:GetAttributeChangedSignal("DevInfiniteMoney"):Connect(function()
 		if menu.Visible then refresh() end
 	end)
+	local refreshPending = false
 	owned.AttributeChanged:Connect(function()
-		if menu.Visible then refresh() end
+		if menu.Visible and not refreshPending then
+			refreshPending = true
+			task.defer(function()
+				refreshPending = false
+				if menu.Visible then refresh() end
+			end)
+		end
 	end)
 	refresh()
 	return toggle

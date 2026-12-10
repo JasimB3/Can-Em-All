@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
+local Stats = require(script.Parent.ProductionStats)
 
 type Balance = { resources: number, money: number, unlimited: boolean }
 local balances: { [Player]: Balance } = {}
@@ -17,11 +18,13 @@ function Economy.start()
 		balances[player] = { resources = 0, money = 0, unlimited = false }
 		player:SetAttribute("Resources", 0)
 		player:SetAttribute("Money", 0)
+		Stats.addPlayer(player)
 	end
 
 	Players.PlayerAdded:Connect(init)
 	Players.PlayerRemoving:Connect(function(player)
 		balances[player] = nil
+		Stats.removePlayer(player)
 	end)
 	for _, player in Players:GetPlayers() do
 		init(player)
@@ -66,6 +69,7 @@ function Economy.collect(player: Player, capacity: number): boolean
 		return false
 	end
 	balance.resources += 1
+	Stats.record(player, "CollectionRate", 1)
 	player:SetAttribute("Resources", balance.resources)
 	return true
 end
@@ -101,6 +105,7 @@ function Economy.sell(player: Player, reward: number)
 	local balance = balances[player]
 	if balance then
 		balance.money += reward
+		Stats.record(player, "MoneyRate", reward)
 		player:SetAttribute("Money", balance.money)
 	end
 end

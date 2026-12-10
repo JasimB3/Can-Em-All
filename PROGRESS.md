@@ -32,6 +32,13 @@
 - Rojo 7.7.1 builds the place and all Luau source compiles. Simulations with Roblox API stubs covered all eight attack behaviors, splash cover, hold release and expiry, all six creature variants, 300 creature bounds, all 38 skill purchases, and vacuum, processor, and currency regressions. An end-to-end golden kill with a drop bonus yielded 13 resources and paid $65 after vacuum collection, deposit, processing, and sales. Studio checks for the new models, visuals, and multiplayer replication remain pending.
 - The player confirmed the HUD, skill tree, processor, and two upgrades worked in the preceding build.
 
+## Milestone 5
+
+- Added Studio-only Max buttons for each skill branch, and an Automation branch with nine nodes that unlock or improve turrets, field vacuums, transport, and two independent processing lines.
+- Added physical resource parcels, bounded hopper and in-transit storage, placeholder workshop models, and per-player rates for pickups, output, and sales. The manual factory and workshop use the same processing and payout logic.
+- Reviewed ownership, duplicate processing, connection cleanup, and repeated scans. Each transport reserves capacity once, each can pays once, one shared server update advances the machines, and workshop departure restores incomplete pickups and releases the plot.
+- Rojo 7.7.1 builds. Luau simulations with Roblox API stubs cover independent Studio branch grants, staged automation, solid cover, exclusive claims, queue capacity, parallel lines, manual deposits, exact payouts, rate samples, and workshop cleanup. Live Studio visuals and multiplayer profiling remain pending.
+
 ## Verification
 
 - Milestone 3 builds with Rojo 7.7.1 and compiles with the standalone Luau compiler. A simulation with Roblox API stubs exercised all 25 purchases, prerequisite and funds checks, duplicate and malformed requests, upgraded collection and processing, sale bonuses, and shared modifier fallback after disconnect. A client startup check also verified that both HUD counters update before the tree remote is available. A melee simulation exercised upgraded damage, range, and cooldown. In-Studio HUD visibility, mouse capture, and graph interaction still require a visual smoke test.
