@@ -135,7 +135,12 @@ local function createPackager(model: Model, floor: Vector3)
 	motor.Shape = Enum.PartType.Cylinder
 	motor.CFrame = motor.CFrame * CFrame.Angles(0, 0, math.pi / 2)
 	motor.Material = Enum.Material.Metal
-	label(front, "Packager hopper")
+	-- Visual panels should never interfere with deposit raycasts or tool queries.
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child.Name ~= "Processor" and child.Name ~= "Conveyor" then
+			child.CanQuery = false
+		end
+	end
 end
 
 local function depositBlocker(player: Player, position: Vector3, center: Vector3): string?
@@ -171,9 +176,11 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player, autom
 	model.Name = if automatic then "AutomaticProcessingLine" else "ProcessingLine"
 	model.Parent = parent
 
-	local machine = makePart(model, "Processor", Config.MachineSize,
+	local machine = makePart(model, "ProcessorHitbox", Config.MachineSize,
 		floor + Vector3.new(0, Config.MachineSize.Y / 2, 0), Config.MachineColor, true)
-	label(machine, if automatic then "Auto processor" else "Processor")
+	-- The legacy processor body remains as an invisible collision/placement volume.
+	machine.Transparency = 1
+	machine.CanQuery = false
 	createPackager(model, floor)
 
 	local inlet = floor + Vector3.new(Config.MachineSize.X / 2, Config.ConveyorSize.Y, 0)
@@ -244,15 +251,16 @@ function Line.new(parent: Instance, center: Vector3, owner: Player, request: Rem
 	local floor = center + Vector3.new(Config.MachineOffset.X, 0, Arena.Size.Y / 2 + Config.MachineOffset.Y)
 	local self = createLine(parent, floor, owner, false)
 	local model = self.model
-	local deposit = makePart(model, "ProcessorIntake", Vector3.new(2, 1.1, 0.24),
-		floor + Config.DepositOffset, Color3.fromRGB(91, 209, 238), false)
-	deposit.Material = Enum.Material.Neon
+	local deposit = makePart(model, "HopperDepositInteraction", Vector3.new(2.4, 1.2, 0.35),
+		floor + Config.HopperDepositOffset, Color3.fromRGB(91, 209, 238), false)
+	deposit.Transparency = 1
+	deposit.CanQuery = false
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "DepositResources"
 	prompt.ActionText = "Deposit resources"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.ObjectText = "Processor"
+	prompt.ObjectText = "Packager hopper"
 	prompt.MaxActivationDistance = Upgrades.maximum("DepositRange")
 	prompt.RequiresLineOfSight = true
 	prompt.Parent = deposit

@@ -18,6 +18,7 @@ return table.freeze({
 	PackagerPanelThickness = 0.22,
 	PackagerChuteLength = 2.2,
 	DepositOffset = Vector3.new(0, 2, 2.65),
+	HopperDepositOffset = Vector3.new(0, 4.35, 3.05),
 	DepositRange = 9,
 	DepositCooldown = 0.25,
 	QueueCapacity = 120,
