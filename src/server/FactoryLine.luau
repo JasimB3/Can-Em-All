@@ -11,6 +11,7 @@ local Profiles = require(script.Parent.ProfileService)
 local Access = require(script.Parent.PlotAccess)
 
 local StudioConveyorPreview = require(script.Parent.StudioConveyorPreview)
+local StudioPackagerPreview = require(script.Parent.StudioPackagerPreview)
 
 type Batch = { owner: Player, units: number }
 type Can = { owner: Player, part: Part, distance: number }
@@ -181,7 +182,9 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player, autom
 	-- The legacy processor body remains as an invisible collision/placement volume.
 	machine.Transparency = 1
 	machine.CanQuery = false
-	createPackager(model, floor)
+	if not StudioPackagerPreview.attach(model, floor) then
+		createPackager(model, floor)
+	end
 
 	local inlet = floor + Vector3.new(Config.MachineSize.X / 2, Config.ConveyorSize.Y, 0)
 	local length = Config.ConveyorSize.X
