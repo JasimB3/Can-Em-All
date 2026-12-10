@@ -64,10 +64,16 @@ local function rayParams(character: Model): RaycastParams
 	return params
 end
 
+local function reportHit(self: Runtime, owner: Player, target: BasePart?, health: number, maxHealth: number?)
+	if owner.Parent == Players then
+		self.remote:FireClient(owner, "hit", if health > 0 then target else nil, health, maxHealth)
+	end
+end
+
 local function feedback(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3)
 	local health, maxHealth = self.creatures:damage(target, amount, origin, owner)
-	if health ~= nil and owner.Parent == Players then
-		self.remote:FireClient(owner, "hit", if health > 0 then target else nil, health, maxHealth)
+	if health ~= nil then
+		reportHit(self, owner, target, health, maxHealth)
 	end
 end
 
@@ -160,20 +166,41 @@ local function launch(self: Runtime, owner: Player, id: string, weapon: Weapons.
 end
 
 local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: number, direct: BasePart?)
-	if direct and self.creatures:contains(direct) then
-		feedback(self, shot.owner, direct, shot.weapon.damage, center)
+	local focus: BasePart? = nil
+	local focusHealth, focusMaxHealth = 0, nil :: number?
+	local nearest = math.huge
+	local damaged = false
+	if direct then
+		local health, maxHealth = self.creatures:damage(direct, shot.weapon.damage, center, shot.owner)
+		damaged = health ~= nil
+		if health and health > 0 then
+			focus, focusHealth, focusMaxHealth = direct, health, maxHealth
+			nearest = 0
+		end
 	end
+
 	for _, target in Workspace:GetPartBoundsInRadius(center, radius, self.overlap) do
 		if target == direct or not self.creatures:contains(target) then
 			continue
 		end
 		local offset = target.Position - center
-		if offset.Magnitude <= radius then
-			local sight = if offset.Magnitude > 0 then Workspace:Raycast(center, offset, shot.params) else nil
+		local distance = offset.Magnitude
+		if distance <= radius then
+			local sight = if distance > 0 then Workspace:Raycast(center, offset, shot.params) else nil
 			if not sight or sight.Instance == target then
-				feedback(self, shot.owner, target, shot.weapon.damage, center)
+				local health, maxHealth = self.creatures:damage(target, shot.weapon.damage, center, shot.owner)
+				damaged = damaged or health ~= nil
+				if health and health > 0 and distance < nearest then
+					focus, focusHealth, focusMaxHealth = target, health, maxHealth
+					nearest = distance
+				end
 			end
 		end
+	end
+
+	-- The client displays one bar. Send one result after all blast damage is applied.
+	if damaged then
+		reportHit(self, shot.owner, focus, focusHealth, focusMaxHealth)
 	end
 end
 
