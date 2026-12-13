@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").FactoryShared
 local Weapons = require(Shared.WeaponCatalog)
 local Upgrades = require(script.Parent.UpgradeService)
+local ServerStorage = game:GetService("ServerStorage")
 
 local Inventory = {}
 local templates: { [string]: Tool } = {}
@@ -25,6 +26,25 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 	local size = assert(weapon.barrel)
 	local handle = makePart("Handle", Vector3.new(0.34, 0.74, 0.34), Color3.fromRGB(48, 55, 69), Vector3.zero)
 	handle.Parent = tool
+	if id == "wood_bat" then
+		local folder = ServerStorage:FindFirstChild("ManualAssets")
+		local source = folder and folder:FindFirstChild("Wooden_Bat")
+		if source and source:IsA("Model") then
+			local visual = source:Clone()
+			visual:PivotTo(handle.CFrame * CFrame.new(0, -0.76, 0))
+			for _, part in visual:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true
+					local weld = Instance.new("WeldConstraint")
+					weld.Part0, weld.Part1, weld.Parent = handle, part, part
+				end
+			end
+			visual.Parent = tool
+			handle.Transparency = 1
+			return tool
+		end
+		warn("[WoodenBat] Import Wooden_Bat into ServerStorage.ManualAssets to use the custom model.")
+	end
 	local melee = weapon.mode == "Melee"
 	local offset = if melee then Vector3.new(0, size.Y / 2 + 0.18, 0)
 		else Vector3.new(0, 0.5, -size.Z / 2 + 0.18)
