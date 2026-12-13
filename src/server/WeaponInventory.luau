@@ -26,6 +26,30 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 	local size = assert(weapon.barrel)
 	local handle = makePart("Handle", Vector3.new(0.34, 0.74, 0.34), Color3.fromRGB(48, 55, 69), Vector3.zero)
 	handle.Parent = tool
+	if id == "pistol" then
+		local folder = ServerStorage:FindFirstChild("ManualAssets")
+		local source = folder and folder:FindFirstChild("Stylized_Pistol")
+		if source and source:IsA("Model") then
+			local visual = source:Clone()
+			local _, bounds = visual:GetBoundingBox()
+			local length = math.max(bounds.X, bounds.Y, bounds.Z)
+			if length > 0 then visual:ScaleTo(visual:GetScale() * 1.35 / length) end
+			visual:PivotTo(handle.CFrame)
+			for _, part in visual:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true
+					local name = string.lower(part.Name)
+					part.Color = if string.find(name, "slidegroove") or string.find(name, "sight") or string.find(name, "trigger") and not string.find(name, "guard") then Color3.fromRGB(30, 30, 30) elseif string.find(name, "slide") or string.find(name, "texture") then Color3.fromRGB(180, 145, 107) else Color3.fromRGB(139, 111, 79)
+					part.Material = Enum.Material.SmoothPlastic
+					local weld = Instance.new("WeldConstraint")
+					weld.Part0, weld.Part1, weld.Parent = handle, part, part
+				end
+			end
+			visual.Parent = tool
+			handle.Transparency = 1
+			return tool
+		end
+	end
 	if id == "wood_bat" then
 		local folder = ServerStorage:FindFirstChild("ManualAssets")
 		local source = folder and folder:FindFirstChild("Wooden_Bat")
