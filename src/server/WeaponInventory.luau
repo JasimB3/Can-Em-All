@@ -31,7 +31,13 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 		local source = folder and folder:FindFirstChild("Wooden_Bat")
 		if source and source:IsA("Model") then
 			local visual = source:Clone()
-			visual:PivotTo(handle.CFrame * CFrame.new(0, -0.76, 0))
+			-- Normalize imported scale, which can vary with Studio's FBX unit setting.
+			local _, bounds = visual:GetBoundingBox()
+			local length = math.max(bounds.X, bounds.Y, bounds.Z)
+			if length > 0 then
+				visual:ScaleTo(visual:GetScale() * 2.4 / length)
+			end
+			visual:PivotTo(handle.CFrame * CFrame.new(0, -0.55, 0))
 			for _, part in visual:GetDescendants() do
 				if part:IsA("BasePart") then
 					part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true

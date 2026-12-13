@@ -4,7 +4,7 @@ bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=Fal
 def mat(name, color):
     m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.roughness=.5; return m
 wood=mat('Golden wood',(.55,.27,.075)); tape=mat('Athletic tape',(.88,.86,.78))
-profile=[(0,.16),(.08,.24),(.16,.25),(.23,.14),(.38,.12),(1.1,.13),(1.5,.2),(2.2,.34),(2.9,.45),(3.4,.47),(3.62,.4),(3.72,.25),(3.76,0)]
+profile=[(0,.12),(.06,.17),(.12,.17),(.18,.11),(.3,.10),(.8,.11),(1.05,.125),(1.4,.155),(1.8,.19),(2.1,.21),(2.28,.20),(2.37,.14),(2.40,0)]
 verts=[]; faces=[]; n=24
 for y,r in profile:
     for i in range(n):
@@ -14,9 +14,9 @@ for j in range(len(profile)-1):
         a=j*n+i; b=j*n+(i+1)%n; faces.append((a,b,b+n,a+n))
 mesh=bpy.data.meshes.new('BatMesh'); mesh.from_pydata(verts,[],faces); mesh.update(); obj=bpy.data.objects.new('Wooden_Bat',mesh); bpy.context.collection.objects.link(obj); obj.data.materials.append(wood)
 for p in mesh.polygons: p.use_smooth=True
-bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=.142, depth=.7, location=(0,0,.76)); bpy.context.object.name='Grip_Tape'; bpy.context.object.data.materials.append(tape)
+bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=.12, depth=.52, location=(0,0,.55)); bpy.context.object.name='Grip_Tape'; bpy.context.object.data.materials.append(tape)
 bpy.ops.object.camera_add(location=(6,-9,5)); cam=bpy.context.object; from mathutils import Vector
-cam.rotation_euler=(Vector((0,0,1.8))-cam.location).to_track_quat('-Z','Y').to_euler(); bpy.context.scene.camera=cam
+cam.rotation_euler=(Vector((0,0,1.2))-cam.location).to_track_quat('-Z','Y').to_euler(); bpy.context.scene.camera=cam
 scene=bpy.context.scene; scene.render.engine='BLENDER_WORKBENCH'; scene.display.shading.color_type='MATERIAL'; scene.render.resolution_x=800; scene.render.resolution_y=800
 scene.render.filepath=os.path.join(root,'rendered_previews','wooden_bat.png'); bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'source_models','Wooden_Bat.blend'))
