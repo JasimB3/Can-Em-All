@@ -9,7 +9,7 @@ def box(name,loc,size,m,rot=(0,0,0)):
  bpy.ops.mesh.primitive_cube_add(location=loc,rotation=rot); o=bpy.context.object; o.name=name; o.dimensions=size; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); o.data.materials.append(m); mod=o.modifiers.new('Bevel','BEVEL'); mod.width=.04; mod.segments=3
  return o
 # Blender Z is up, negative Y is the muzzle; origin is the center of the grip.
-box('Slide',(0,-.3025,.47),(.34,1.345,.29),slide)
+box('Slide',(0,-.24846915,.47),(.34,1.4530617,.29),slide)
 box('Frame',(0,-.26,.26),(.32,1.26,.18),body)
 box('Grip',(0,.20,-.12),(.31,.39,.84),body,rot=(math.radians(-12),0,0))
 box('TriggerGuardBottom',(0,-.25,-.23),(.12,.54,.07),body)
