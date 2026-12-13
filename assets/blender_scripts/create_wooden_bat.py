@@ -2,8 +2,9 @@ import bpy, math, os
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
 def mat(name, color):
-    m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.roughness=.5; return m
-wood=mat('Golden wood',(.55,.27,.075)); tape=mat('Athletic tape',(.88,.86,.78))
+    m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.roughness=.9; return m
+wood=mat('Golden wood',(184/255,117/255,24/255)); tape=mat('Athletic tape',(250/255,248/255,235/255))
+grain=mat('Dark wood grain',(45/255,27/255,12/255))
 profile=[(0,.12),(.06,.17),(.12,.17),(.18,.11),(.3,.10),(.8,.11),(1.05,.125),(1.4,.155),(1.8,.19),(2.1,.21),(2.28,.20),(2.37,.14),(2.40,0)]
 verts=[]; faces=[]; n=24
 for y,r in profile:
@@ -13,6 +14,10 @@ for j in range(len(profile)-1):
     for i in range(n):
         a=j*n+i; b=j*n+(i+1)%n; faces.append((a,b,b+n,a+n))
 mesh=bpy.data.meshes.new('BatMesh'); mesh.from_pydata(verts,[],faces); mesh.update(); obj=bpy.data.objects.new('Wooden_Bat',mesh); bpy.context.collection.objects.link(obj); obj.data.materials.append(wood)
+obj.data.materials.append(grain)
+for p in mesh.polygons:
+    ring, side = divmod(p.index, n)
+    if (side, ring) in {(2,7),(2,8),(7,8),(7,9),(14,7),(14,8),(19,8),(19,9)}: p.material_index=1
 for p in mesh.polygons: p.use_smooth=True
 bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=.12, depth=.52, location=(0,0,.55)); bpy.context.object.name='Grip_Tape'; bpy.context.object.data.materials.append(tape)
 bpy.ops.object.camera_add(location=(6,-9,5)); cam=bpy.context.object; from mathutils import Vector
