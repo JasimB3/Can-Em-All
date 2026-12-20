@@ -5,9 +5,15 @@ local Shared = game:GetService("ReplicatedStorage").FactoryShared
 local Weapons = require(Shared.WeaponCatalog)
 local Upgrades = require(script.Parent.UpgradeService)
 local ServerStorage = game:GetService("ServerStorage")
+local SourcedVisuals = require(script.Parent.SourcedVisuals)
 
 local Inventory = {}
 local templates: { [string]: Tool } = {}
+local sourcedWeapons: { [string]: { name: string, size: Vector3, offset: CFrame, color: Color3 } } = {
+	machine_gun = { name = "SourcedMachineGun", size = Vector3.new(0.32, 0.67, 2.4), offset = CFrame.new(0, 0.35, -0.55), color = Color3.fromRGB(69, 92, 102) },
+	rocket_launcher = { name = "SourcedRocketLauncher", size = Vector3.new(0.60, 0.88, 2.5), offset = CFrame.new(0, 0.44, -0.58), color = Color3.fromRGB(155, 101, 63) },
+	laser_cannon = { name = "SourcedLaserCannon", size = Vector3.new(0.55, 0.85, 2.65), offset = CFrame.new(0, 0.42, -0.65), color = Color3.fromRGB(63, 132, 152) },
+}
 
 local function makePart(name: string, size: Vector3, color: Color3, position: Vector3): Part
 	local item = Instance.new("Part")
@@ -26,6 +32,24 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 	local size = assert(weapon.barrel)
 	local handle = makePart("Handle", Vector3.new(0.34, 0.74, 0.34), Color3.fromRGB(48, 55, 69), Vector3.zero)
 	handle.Parent = tool
+	local sourced = sourcedWeapons[id]
+	if sourced and SourcedVisuals.attach(sourced.name, handle, sourced.size, sourced.offset,
+		sourced.color, Enum.Material.SmoothPlastic) then
+		handle.Transparency = 1
+		return tool
+	end
+	if id == "metal_bat" and SourcedVisuals.attach("SourcedMetalBat", handle,
+		Vector3.new(0.26, 2.8, 0.26), CFrame.new(0, 0.95, 0),
+		Color3.fromRGB(170, 193, 209), Enum.Material.Metal) then
+		handle.Transparency = 1
+		return tool
+	end
+	if id == "shotgun" and SourcedVisuals.attach("SourcedShotgun", handle,
+		Vector3.new(0.36, 0.68, 2.2), CFrame.new(0, 0.35, -0.55),
+		Color3.fromRGB(83, 98, 110), Enum.Material.SmoothPlastic) then
+		handle.Transparency = 1
+		return tool
+	end
 	if id == "pistol" then
 		local folder = ServerStorage:FindFirstChild("ManualAssets")
 		local source = folder and folder:FindFirstChild("Stylized_Pistol")

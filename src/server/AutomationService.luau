@@ -10,6 +10,8 @@ local Creatures = require(script.Parent.CreatureService)
 local Drops = require(script.Parent.ResourceDrops)
 local Stats = require(script.Parent.ProductionStats)
 local Upgrades = require(script.Parent.UpgradeService)
+local SourcedVisuals = require(script.Parent.SourcedVisuals)
+local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
 
 type Flight = { part: Part, ground: Vector3, position: Vector3 }
 type Lane = { line: FactoryLine.Service, destination: Vector3, reserved: number }
@@ -84,6 +86,7 @@ local function createStation(self: Service, player: Player): Station
 
 	local turret = part(model, "Turret", Vector3.new(1.8, 1.6, 1.8), field + Vector3.new(0, 0.8, 0),
 		Color3.fromRGB(227, 159, 91), false)
+	SourcedVisuals.replace("SourcedTurret", turret, Enum.Material.Metal)
 	local flash = part(model, "TurretTracer", Vector3.one * 0.1, field, Color3.fromRGB(255, 205, 123), false)
 	flash.Material, flash.Transparency = Enum.Material.Neon, 1
 
@@ -107,6 +110,7 @@ local function addLane(station: Station, player: Player)
 		local rail = part(station.model, "TransportRail", Vector3.new(1, 0.2, offset.Magnitude),
 			(start + destination) / 2 - Vector3.new(0, 0.45, 0), Color3.fromRGB(64, 101, 126), false)
 		rail.CFrame = CFrame.lookAt(rail.Position, rail.Position + offset)
+		SourcedVisuals.replace("SourcedTransportRail", rail, Enum.Material.Metal)
 	end
 end
 
@@ -122,15 +126,22 @@ function Automation.activate(self: Service, player: Player)
 	if Upgrades.hasMachine(player, "vacuum") and not station.vacuum then
 		local vacuumPosition = station.field + Vector3.new(Config.FieldSpacing, 0.9, 0)
 		station.vacuum = part(station.model, "FieldVacuum", Vector3.new(1.7, 1.8, 1.7), vacuumPosition, turquoise, false)
+		if SourcedVisuals.attach("SourcedFieldVacuum", station.vacuum, Vector3.new(1.7, 1, 1.7),
+			CFrame.new(0, -0.4, 0), turquoise, Enum.Material.SmoothPlastic) then
+			station.vacuum.Transparency = 1
+		end
 		station.hopper = part(station.model, "Hopper", Vector3.new(2.6, 1.6, 2.6),
 			station.plot + Config.HopperOffset, Color3.fromRGB(70, 151, 178), false)
 		station.hopper:SetAttribute("StoredResources", station.stock)
-		part(station.model, "WorkshopPad", Config.PlotSize,
+		SourcedVisuals.replace("SourcedParcel", station.hopper, Enum.Material.Metal)
+		local pad = part(station.model, "WorkshopPad", Config.PlotSize,
 			station.plot - Vector3.new(0, Config.PlotSize.Y / 2, 0), Color3.fromRGB(48, 65, 78), true)
+		Presentation.floor(pad)
 	end
 	if Upgrades.hasMachine(player, "transport") and not station.dispatch then
 		local position = station.plot + Config.HopperOffset + Vector3.new(1.4, 0, 0)
 		station.dispatch = part(station.model, "Dispatch", Vector3.new(1, 0.45, 1.15), position, turquoise, false)
+		SourcedVisuals.replace("SourcedTransportRail", station.dispatch, Enum.Material.Metal)
 	end
 	if station.dispatch and Upgrades.hasMachine(player, "processor") and #station.lanes == 0 then
 		addLane(station, player)
@@ -194,6 +205,8 @@ local function fireTurret(self: Service, player: Player, station: Station, now: 
 	if closest then
 		local finish = closest.Position
 		self.creatures:damage(closest, Upgrades.stat(player, "TurretDamage"), origin, player)
+		local sound = Presentation.sound(station.turret, "Turret", 0.2)
+		if sound then sound:Play() end
 		if closestDistance > 0.05 then
 			station.flash.CFrame = CFrame.lookAt((origin + finish) / 2, finish)
 			station.flash.Size = Vector3.new(0.12, 0.12, closestDistance)
@@ -232,6 +245,7 @@ local function updateVacuum(self: Service, player: Player, station: Station, dt:
 		if distance <= travel then
 			station.stock += 1
 			Stats.record(player, "CollectionRate", 1)
+			Presentation.burst(vacuum, "CollectionSprite", turquoise)
 			local hopper = assert(station.hopper)
 			hopper:SetAttribute("StoredResources", station.stock)
 			flight.part:Destroy()
@@ -262,6 +276,10 @@ local function dispatchParcel(player: Player, station: Station, now: number)
 			local start = dispatch.Position
 			local crate = part(station.model, "ResourceParcel", Vector3.new(0.76, 0.6, 0.76), start, turquoise, false)
 			crate.Material = Enum.Material.Neon
+			if SourcedVisuals.attach("SourcedParcel", crate, crate.Size, CFrame.identity,
+				Color3.fromRGB(70, 151, 178), Enum.Material.SmoothPlastic) then
+				crate.Transparency = 1
+			end
 			crate:SetAttribute("Units", units)
 			table.insert(station.parcels, { part = crate, lane = lane, position = start, units = units })
 			station.nextLane = index % count + 1

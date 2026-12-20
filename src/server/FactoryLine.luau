@@ -1,5 +1,8 @@
 --!strict
 
+local SourcedVisuals = require(script.Parent.SourcedVisuals)
+local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
+
 local Workspace = game:GetService("Workspace")
 local Arena = require(script.Parent.Config.Arena)
 local Plot = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
@@ -198,9 +201,12 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player, autom
 		floor + Vector3.new(Config.MachineSize.X / 2 + saleDistance, Config.SellZoneSize.Y / 2, 0),
 		Color3.fromRGB(76, 188, 111), false)
 	label(sellZone, "Sell zone")
+	SourcedVisuals.replace("SourcedFloorTile", sellZone, Enum.Material.Metal)
 
 	local self = setmetatable({
 		model = model,
+		sellZone = sellZone,
+		processor = machine,
 		owner = owner, automatic = automatic,
 		deposit = nil :: BasePart?, center = floor, nextDeposit = 0,
 		inlet = inlet,
@@ -341,6 +347,9 @@ function Line.update(self: Service, dt: number)
 		if can.distance >= self.saleDistance then
 			local reward = Upgrades.stat(can.owner, "CanValue") * (1 + Upgrades.stat(can.owner, "SaleBonus") / 100)
 			Economy.sell(can.owner, math.floor(reward + 0.5))
+			local sound = Presentation.sound(self.sellZone, "Sale", 0.18)
+			if sound then sound:Play() end
+			Presentation.burst(self.sellZone, "SaleSprite", self.sellZone.Color)
 			can.part:Destroy()
 			table.remove(self.cans, i)
 		else
@@ -378,9 +387,16 @@ function Line.update(self: Service, dt: number)
 	can.CanQuery = false
 	can.CanTouch = false
 	can.CastShadow = false
+	if SourcedVisuals.attach("SourcedCan", can, Config.CanSize, upright:Inverse(),
+		Config.CanColor, Enum.Material.Metal) then
+		can.Transparency = 1
+	end
 	can.Parent = self.model
 	table.insert(self.cans, { owner = batch.owner, part = can, distance = 0 })
 	Stats.record(batch.owner, "CanRate", 1)
+	local sound = Presentation.sound(self.processor, "Process", 0.15)
+	if sound then sound:Play() end
+	Presentation.burst(self.processor, "ProcessSprite", Config.CanColor)
 	self.spacingRemaining = Config.CanSpacing
 	self.progress = math.max(0, self.progress - 1)
 

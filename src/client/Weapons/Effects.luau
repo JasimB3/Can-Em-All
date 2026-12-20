@@ -2,6 +2,7 @@
 
 local Debris = game:GetService("Debris")
 local Workspace = game:GetService("Workspace")
+local Presentation = require(game:GetService("ReplicatedStorage"):WaitForChild("FactoryShared"):WaitForChild("PresentationAssets") :: ModuleScript)
 local Config = require(script.Parent.PresentationConfig)
 local Effects = {}
 
@@ -33,7 +34,7 @@ function Effects.impact(position: Vector3, color: Color3, radius: number?)
 
 	local particles = Instance.new("ParticleEmitter")
 	particles.Enabled = false
-	particles.Texture = Config.ParticleTexture
+	particles.Texture = Presentation.id(if radius then "BlastSprite" else "ImpactSprite") or Config.ParticleTexture
 	particles.Color = ColorSequence.new(color)
 	particles.Lifetime = NumberRange.new(0.16, 0.36)
 	particles.Speed = if radius then NumberRange.new(11, 20) else NumberRange.new(3, 8)

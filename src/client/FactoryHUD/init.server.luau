@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local Presentation = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForChild("PresentationAssets") :: ModuleScript)
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 local previous = playerGui:FindFirstChild("FactoryHUD")
@@ -28,6 +29,18 @@ card.Size = UDim2.fromOffset(205, 108)
 card.BackgroundColor3 = Color3.fromRGB(23, 30, 41)
 card.BorderSizePixel = 0
 card.Parent = gui
+
+local panelId = Presentation.id("HUDPanel")
+if panelId then
+	local panel = Instance.new("ImageLabel")
+	panel.Name = "PanelArt"
+	panel.Size = UDim2.fromScale(1, 1)
+	panel.BackgroundTransparency = 1
+	panel.Image = panelId
+	panel.ImageTransparency = 0.42
+	panel.Parent = card
+end
+local clickSound = Presentation.sound(gui, "UIClick", 0.22)
 
 local radius = Instance.new("UICorner")
 radius.CornerRadius = UDim.new(0, 8)
@@ -219,6 +232,9 @@ local function toggleTree()
 end
 
 open.Activated:Connect(toggleTree)
+open.Activated:Connect(function()
+	if clickSound then clickSound:Play() end
+end)
 ContextActionService:BindActionAtPriority("FactoryToggleSkillTree", function(_, state)
 	if state == Enum.UserInputState.Begin and not UserInputService:GetFocusedTextBox() then
 		toggleTree()

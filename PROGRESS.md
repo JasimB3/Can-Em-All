@@ -65,6 +65,17 @@
   processing lines use the same visual constructor. Studio visual verification remains
   pending.
 
+## Sourced asset pass
+
+- Prepared 15 third-party models for Roblox, including one creature mesh for all six
+  variants. The integration retains existing physics parts and uses the sourced art when
+  matching MeshParts are installed in the saved place.
+- Prepared optional UI, textures, audio and particles with configurable Roblox asset IDs.
+  Source licenses, credits and the combined Studio test list are in
+  [the asset manifest](assets/ASSET_MANIFEST.md).
+- Blender re-imported all 15 FBXs and reported the intended dimensions. Luau compilation
+  and Rojo 7.7.1 build passed. Studio uploads and live checks remain pending.
+
 ## CF-05 industrial processor replacement
 
 - Generated a Blender replacement with an open orange steel hopper, teal ground-to-frame

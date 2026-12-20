@@ -2,6 +2,7 @@
 
 local Workspace = game:GetService("Workspace")
 local Config = require(script.Parent.Config.Factory)
+local SourcedVisuals = require(script.Parent.SourcedVisuals)
 
 type Pile = { part: Part, units: number }
 local Drops = {}
@@ -35,6 +36,10 @@ local function createPart(position: Vector3): Part
 	part.CanTouch = false
 	part.CanQuery = false
 	part.CastShadow = false
+	if SourcedVisuals.attach("SourcedResource", part, Config.ResourceSize, CFrame.identity,
+		Config.ResourceColor, Enum.Material.SmoothPlastic) then
+		part.Transparency = 1
+	end
 	return part
 end
 

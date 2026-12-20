@@ -3,6 +3,7 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
+      "PresentationAssets": { "$className": "Folder", "$ignoreUnknownInstances": true },
       "FactoryShared": { "$path": "src/shared" },
       "FactoryCombat": { "$className": "RemoteEvent" },
       "FactoryVacuum": { "$className": "RemoteEvent" },

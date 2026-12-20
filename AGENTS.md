@@ -8,3 +8,4 @@ Read [GAME_DESIGN.md](GAME_DESIGN.md) and [PROGRESS.md](PROGRESS.md) before chan
 - Validate client requests on the server. Keep damage, range, cooldown, and target resolution under server control.
 - Coordinate shared file edits with other agents before changing module interfaces or Rojo mappings. Record merged behavior and verification gaps in `PROGRESS.md`.
 - Run `rojo build -o CreatureFactory.rbxlx` after changes. Use the relevant README smoke tests for behavior and record the checks actually run.
+- Use [the asset manifest](assets/ASSET_MANIFEST.md) before sourcing or modeling. Prefer verified, commercially usable free packs. Record the license, original listing, changes and Studio status. Reuse existing art and prepare sourced meshes in Blender when possible.

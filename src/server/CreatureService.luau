@@ -1,5 +1,7 @@
 --!strict
 
+local SourcedVisuals = require(script.Parent.SourcedVisuals)
+
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Arena = require(script.Parent.Config.Arena)
@@ -121,6 +123,10 @@ local function spawnCreature(self: Service)
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
+	if SourcedVisuals.attach("SourcedCreature", part, variant.size, CFrame.identity,
+		variant.color, Enum.Material.SmoothPlastic) then
+		part.Transparency = 1
+	end
 
 	local creature = {
 		part = part,

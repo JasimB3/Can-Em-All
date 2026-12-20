@@ -32,6 +32,7 @@ Plots.start()
 Access.start()
 Economy.start()
 SwordVisual.install()
+require(script.Parent.SourcedVisuals).installVacuum()
 WeaponInventory.start()
 for index = PlotConfig.MaxPlayers - 1, 0, -1 do
 	table.insert(available, index)

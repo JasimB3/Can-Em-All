@@ -5,6 +5,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Presentation = require(game:GetService("ReplicatedStorage"):WaitForChild("FactoryShared"):WaitForChild("PresentationAssets") :: ModuleScript)
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -35,6 +36,17 @@ dot.Size = UDim2.fromOffset(7, 7)
 dot.BackgroundColor3 = Color3.new(1, 1, 1)
 dot.BorderColor3 = Color3.new(0, 0, 0)
 dot.Parent = reticle
+local reticleImage = Presentation.id("Reticle")
+if reticleImage then
+	local image = Instance.new("ImageLabel")
+	image.Name = "ReticleArt"
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Position = UDim2.fromScale(0.5, 0.5)
+	image.Size = UDim2.fromOffset(18, 18)
+	image.BackgroundTransparency = 1
+	image.Image = reticleImage
+	image.Parent = reticle
+end
 
 local active: Tool? = nil
 local id: string? = nil
@@ -215,9 +227,11 @@ remote.OnClientEvent:Connect(function(event: string, userId: number, shotId: str
 	end
 	if impact then
 		Effects.impact(finish, weapon.color, if kind == "blast" then weapon.blastRadius else nil)
+		if kind == "blast" then Effects.sound(Presentation.id("Blast"), finish) end
 	end
 	if kind ~= "blast" and kind ~= "impact" then
-		Effects.sound(weapon.sound, origin)
+		local sound = Presentation.id("Weapon_" .. shotId) or weapon.sound
+		Effects.sound(sound, origin)
 		if userId == player.UserId and shotId == id then
 			local timing = weapon.interval
 			local modified = player:GetAttribute("Stat_MeleeCooldown")

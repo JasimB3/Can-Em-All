@@ -1,5 +1,7 @@
 --!strict
 
+local Presentation = require(game:GetService("ReplicatedStorage"):WaitForChild("FactoryShared"):WaitForChild("PresentationAssets") :: ModuleScript)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -349,6 +351,19 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		caption.Position = UDim2.fromOffset(8, 5)
 		caption.Size = UDim2.new(1, -16, 0, 25)
 		caption.TextTruncate = Enum.TextTruncate.AtEnd
+		local iconId = Presentation.id("Branch_" .. node.branch)
+		if iconId then
+			local icon = Instance.new("ImageLabel")
+			icon.Name = "BranchIcon"
+			icon.Position = UDim2.fromOffset(8, 8)
+			icon.Size = UDim2.fromOffset(18, 18)
+			icon.BackgroundTransparency = 1
+			icon.Image = iconId
+			icon.ZIndex = caption.ZIndex
+			icon.Parent = nodeButton
+			caption.Position = UDim2.fromOffset(32, 5)
+			caption.Size = UDim2.new(1, -40, 0, 25)
+		end
 		local summary = label(nodeButton, "", 13, palette.subtle)
 		summary.Position = UDim2.fromOffset(8, 30)
 		summary.Size = UDim2.new(1, -16, 0, 22)

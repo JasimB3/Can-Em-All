@@ -1,5 +1,8 @@
 --!strict
 
+local SourcedVisuals = require(script.Parent.SourcedVisuals)
+local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
+
 local Config = require(script.Parent.Config.Arena)
 
 local Arena = {}
@@ -26,11 +29,12 @@ function Arena.create(parent: Folder, center: Vector3, owner: Player): (Folder, 
 	local halfX, halfZ = Config.Size.X / 2, Config.Size.Y / 2
 	local stripe = Config.BorderWidth
 	local stripeY = 0.05
-	makePart(root, "Floor",
+	local floor = makePart(root, "Floor",
 		Vector3.new(Config.Size.X + 2 * Config.SideMargin, Config.FloorThickness,
 			Config.Size.Y + Config.SideMargin + Config.EntranceDepth),
 		center + Vector3.new(0, -Config.FloorThickness / 2,
 			(Config.EntranceDepth - Config.SideMargin) / 2), Config.FloorColor, true)
+	Presentation.floor(floor)
 
 	for _, sign in { -1, 1 } do
 		makePart(root, "Boundary", Vector3.new(Config.Size.X, stripeY, stripe),
@@ -39,9 +43,10 @@ function Arena.create(parent: Folder, center: Vector3, owner: Player): (Folder, 
 			center + Vector3.new(sign * halfX, stripeY / 2, 0), Config.BorderColor, false)
 	end
 
-	makePart(root, "Cover", Config.CoverSize,
+	local cover = makePart(root, "Cover", Config.CoverSize,
 		center + Vector3.new(Config.CoverOffset.X, Config.CoverSize.Y / 2,
 			halfZ + Config.CoverSize.Z / 2 + Config.CoverOffset.Y), Config.CoverColor, true)
+	SourcedVisuals.replace("SourcedCover", cover, Enum.Material.Concrete)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "PlayerSpawn"
@@ -52,6 +57,7 @@ function Arena.create(parent: Folder, center: Vector3, owner: Player): (Folder, 
 	spawn.Anchored = true
 	spawn.Color = Config.BorderColor
 	spawn.Parent = root
+	SourcedVisuals.replace("SourcedFloorTile", spawn, Enum.Material.Metal)
 
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "OwnerLabel"

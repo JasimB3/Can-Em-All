@@ -2,6 +2,7 @@
 
 local Workspace = game:GetService("Workspace")
 local PlotConfig = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
+local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
 local ArenaConfig = require(script.Parent.Config.Arena)
 local AutomationConfig = require(script.Parent.Config.Automation)
 local FactoryConfig = require(script.Parent.Config.Factory)
@@ -45,6 +46,7 @@ function Plots.start()
 	walkway.Color = Color3.fromRGB(66, 72, 78)
 	walkway.Anchored, walkway.CanTouch = true, false
 	walkway.Parent = folder
+	Presentation.floor(walkway)
 	folder.Parent = Workspace
 end
 
