@@ -6,6 +6,7 @@ local Automation = require(script.Parent.Config.Automation)
 local Factory = require(script.Parent.Config.Factory)
 local Paint = require(script.Parent.Config.FactoryEnvironment)
 local Kit = require(script.Parent.FactoryKit)
+local Props = require(script.Parent.FactoryProps)
 
 local Environment = {}
 local function group(parent: Instance, name: string): Folder
@@ -205,7 +206,7 @@ function Environment.build(root: Instance, center: Vector3)
 		Kit.part(decor, "Service warning", Vector3.new(1.0, 0.8, 1.0), panel * CFrame.new(0, -1.5, 0), Paint.Hazard, false)
 	end
 	-- A paired containment service bay is mounted entirely outside the creature field.
-	for _, x in { -31, 31 } do
+	for _, x in { -31, -16, 31 } do
 		local tank = p(x, back + 2.35)
 		Kit.part(decor, "Containment plinth", Vector3.new(5, 0.6, 4.1), CFrame.new(tank + Vector3.yAxis * 0.3), Paint.Structure, false)
 		local vessel = Kit.part(decor, "Containment vessel", Vector3.new(6.4, 3.2, 3.2), CFrame.new(tank + Vector3.yAxis * 3.8) * CFrame.Angles(0, 0, math.pi / 2), Paint.Window, false, nil, Enum.PartType.Cylinder)
@@ -242,6 +243,7 @@ function Environment.build(root: Instance, center: Vector3)
 	-- High wall bays keep ventilation and direction markers clear of the glazing.
 	Kit.vent(decor, CFrame.new(p(-11, back + 0.8) + Vector3.yAxis * 19))
 	Kit.plate(decor, CFrame.new(p(-11, back + 0.95) + Vector3.yAxis * 15.7), "CONTAINMENT 01", 10)
+	Props.build(group(hall, "Production and dispatch equipment"), center, side, back, front, halfZ)
 	ceiling(roof, center, side, back, front)
 	observation(group(hall, "Observation walk"), center, side, back, halfZ)
 
