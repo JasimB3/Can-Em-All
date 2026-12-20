@@ -92,8 +92,7 @@ local function pipeRun(parent: Instance, center: Vector3, side: number, back: nu
 	for _, fraction in { 0.10, 0.34, 0.58, 0.82 } do
 		local at = z + (front - 5 - z) * fraction
 		local p = center + Vector3.new(x, y, at)
-		Kit.bar(parent, "Cream pipe coupler", p - Vector3.zAxis * 0.32, p + Vector3.zAxis * 0.32,
-			diameter + 0.28, Paint.Trim, false, true)
+		Kit.fitting(parent, CFrame.new(p) * CFrame.Angles(0, math.pi / 2, 0), diameter + 0.28, 0.64)
 		Kit.part(parent, "Pipe mounting plate", Vector3.new(1.4, 0.3, 1.4), CFrame.new(p + Vector3.yAxis * (Paint.WallHeight - y)), Paint.Trim, false)
 		Kit.bar(parent, "Ceiling pipe hanger", p + Vector3.yAxis * 0.85,
 			p + Vector3.yAxis * (Paint.WallHeight - y), 0.22, Paint.Structure, false)
@@ -220,6 +219,8 @@ function Environment.build(root: Instance, center: Vector3)
 		Kit.bar(decor, "Tank feed riser", tank + Vector3.yAxis * 7, elbow, 0.8, Paint.Structure, false, true)
 		Kit.part(decor, "Tank feed elbow", Vector3.one * 0.8, CFrame.new(elbow), Paint.Structure, false, nil, Enum.PartType.Ball)
 		Kit.bar(decor, "Tank feed connection", elbow, p(x, serviceZ) + Vector3.yAxis * 11, 0.8, Paint.Structure, false, true)
+		Kit.valve(decor, CFrame.new(tank + Vector3.new(0, 8.4, 0.7)) * CFrame.Angles(0, math.pi, 0), 1.1)
+		Kit.fitting(decor, CFrame.new(tank + Vector3.new(0, 7.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), 1.2, 0.35)
 		Kit.part(decor, "Tank pressure gauge", Vector3.new(0.35, 1.2, 1.2), CFrame.new(tank + Vector3.new(1.5, 5.1, 1.3)) * CFrame.Angles(0, math.pi / 2, 0), Paint.Trim, false, nil, Enum.PartType.Cylinder)
 	end
 	-- Ceiling service racks terminate at the front and rear walls.
@@ -243,6 +244,10 @@ function Environment.build(root: Instance, center: Vector3)
 	-- High wall bays keep ventilation and direction markers clear of the glazing.
 	Kit.vent(decor, CFrame.new(p(-11, back + 0.8) + Vector3.yAxis * 19))
 	Kit.plate(decor, CFrame.new(p(-11, back + 0.95) + Vector3.yAxis * 15.7), "CONTAINMENT 01", 10)
+	-- Upper-wall service vents add depth without occupying any machine footprint.
+	for _, x in { -16, 16 } do
+		Kit.vent(decor, CFrame.new(p(x, front - 0.75) + Vector3.yAxis * 18.5))
+	end
 	Props.build(group(hall, "Production and dispatch equipment"), center, side, back, front, halfZ)
 	ceiling(roof, center, side, back, front)
 	observation(group(hall, "Observation walk"), center, side, back, halfZ)

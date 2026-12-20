@@ -36,6 +36,7 @@ end
 local function control(parent: Instance, frame: CFrame, name: string)
 	box(parent, name .. " pedestal", frame * CFrame.new(0, 1.1, 0), Vector3.new(2.8, 2.2, 1.5), Paint.Structure)
 	box(parent, name .. " console", frame * CFrame.new(0, 2.3, 0), Vector3.new(3.2, 0.45, 1.9), steel)
+	Kit.controlPanel(parent, frame * CFrame.new(0, 1.15, -0.78), 0.8)
 	for _, x in { -0.9, 0, 0.9 } do
 		box(parent, name .. " screen housing", frame * CFrame.new(x, 3.05, -0.55), Vector3.new(0.85, 1.1, 0.25), dark)
 		box(parent, name .. " screen", frame * CFrame.new(x, 3.05, -0.7), Vector3.new(0.7, 0.9, 0.08), Paint.Signal)
@@ -56,6 +57,8 @@ local function compressor(parent: Instance, frame: CFrame)
 	end
 	box(parent, "Gauge stem", frame * CFrame.new(1.8, 3.15, 0), Vector3.new(0.2, 1, 0.2), steel)
 	cylinder(parent, "Pressure gauge", frame * CFrame.new(1.8, 3.7, -0.15) * CFrame.Angles(0, math.pi / 2, 0), 0.2, 0.8, Paint.Trim)
+	Kit.valve(parent, frame * CFrame.new(1.6, 1.65, -1.3), 0.85)
+	Kit.fitting(parent, frame * CFrame.new(-1.9, 1.65, 0), 2.4, 0.22)
 end
 
 local function cabinet(parent: Instance, frame: CFrame)
@@ -67,6 +70,10 @@ local function cabinet(parent: Instance, frame: CFrame)
 		box(parent, "Transformer indicator", frame * CFrame.new(x, 3.3, -1.22), Vector3.new(0.25, 0.25, 0.12), if x == 0 then red else Paint.Signal)
 	end
 	box(parent, "Electrical warning", frame * CFrame.new(0, 2.25, -1.22), Vector3.new(0.7, 0.65, 0.12), Paint.Hazard)
+	Kit.handle(parent, frame * CFrame.new(1.1, 3.0, -1.3), 0.65)
+	for _, x in { -1.45, 1.45 } do
+		Kit.fastener(parent, frame * CFrame.new(x, 5.5, -1.22), 0.22)
+	end
 end
 
 local function workbench(parent: Instance, frame: CFrame)
@@ -76,7 +83,11 @@ local function workbench(parent: Instance, frame: CFrame)
 		end
 	end
 	box(parent, "Workbench top", frame * CFrame.new(0, 2.25, 0), Vector3.new(5.1, 0.35, 2), cardboard)
+	for _, x in { -1.7, 1.2 } do
+		Kit.bracket(parent, frame * CFrame.new(x, 1.8, 0.6), 0.65)
+	end
 	box(parent, "Workbench toolboard", frame * CFrame.new(0, 3.5, 0.8), Vector3.new(5, 2.3, 0.18), Paint.Structure)
+	Kit.handle(parent, frame * CFrame.new(0, 1.55, -0.78), 1.0)
 	for _, x in { -1.5, -0.7, 0.1, 0.9, 1.7 } do
 		box(parent, "Hanging tool", frame * CFrame.new(x, 3.6, 0.68), Vector3.new(0.15, 1, 0.12), Paint.Trim)
 	end

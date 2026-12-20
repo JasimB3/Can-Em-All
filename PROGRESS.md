@@ -1,3 +1,7 @@
+## Reusable industrial detail pass
+
+Added reusable pipe flanges, valves, brackets, fasteners, handles and control panels. Applied them to the existing tanks, pipework, compressor, electrical cabinet, consoles and workbench, and added two upper service vents. Rojo build and Luau compilation passed. Geometry checks report 1,024 static parts and four lights per plot, with sampled arena, routes and production footprints clear. Studio visual and multiplayer performance checks remain pending.
+
 ## Factory overlap cleanup
 
 Moved the compressor away from the front column, relocated the rear fans and emergency button clear of the columns and containment tank, moved the extinguisher clear of its column, and shortened the dispatch surround to clear the conveyor. Removed repetitive conveyor and sell-zone billboards and limited owner-label range. Slightly lifted ambient lighting. A layout check tested selected prop intersections and the manual and two automatic machine footprints, including non-colliding decorations. Rojo build and Luau compilation passed. Final Roblox Studio visual and multiplayer checks remain pending.

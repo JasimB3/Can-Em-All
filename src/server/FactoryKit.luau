@@ -25,6 +25,58 @@ function Kit.bar(parent: Instance, name: string, a: Vector3, b: Vector3, thickne
 		solid, nil, if round then Enum.PartType.Cylinder else nil)
 end
 
+-- Shared industrial details use a local X axis for pipe fittings and local -Z
+-- as the visible face for wall-mounted components.
+function Kit.fitting(parent: Instance, frame: CFrame, diameter: number, width: number)
+	Kit.part(parent, "Pipe flange", Vector3.new(width, diameter, diameter), frame,
+		Paint.Trim, false, Enum.Material.Metal, Enum.PartType.Cylinder)
+end
+
+function Kit.valve(parent: Instance, frame: CFrame, size: number)
+	Kit.part(parent, "Valve neck", Vector3.new(0.35, 0.35, size * 0.55),
+		frame * CFrame.new(0, 0, size * 0.23), Paint.Structure, false, Enum.Material.Metal)
+	Kit.part(parent, "Valve wheel rim", Vector3.new(0.18, size, size),
+		frame * CFrame.Angles(0, math.pi / 2, 0), Paint.Hazard, false, Enum.Material.Metal, Enum.PartType.Cylinder)
+	Kit.part(parent, "Valve wheel center", Vector3.new(0.22, size * 0.65, size * 0.65),
+		frame * CFrame.new(0, 0, -0.11) * CFrame.Angles(0, math.pi / 2, 0), Paint.Structure,
+		false, Enum.Material.Metal, Enum.PartType.Cylinder)
+	Kit.part(parent, "Valve wheel handle", Vector3.new(size * 0.82, 0.13, 0.14),
+		frame * CFrame.new(0, 0, -0.24), Paint.Trim, false, Enum.Material.Metal)
+end
+
+function Kit.bracket(parent: Instance, frame: CFrame, size: number)
+	Kit.part(parent, "Bracket wall plate", Vector3.new(0.28, size, 0.55), frame,
+		Paint.Structure, false, Enum.Material.Metal)
+	Kit.part(parent, "Bracket shelf", Vector3.new(size, 0.28, 0.55),
+		frame * CFrame.new(size / 2 - 0.14, -size / 2 + 0.14, 0), Paint.Structure, false, Enum.Material.Metal)
+end
+
+function Kit.fastener(parent: Instance, frame: CFrame, size: number)
+	Kit.part(parent, "Mounting bolt", Vector3.new(0.12, size, size),
+		frame * CFrame.Angles(0, math.pi / 2, 0), Paint.Trim, false, Enum.Material.Metal, Enum.PartType.Cylinder)
+end
+
+function Kit.handle(parent: Instance, frame: CFrame, width: number)
+	Kit.part(parent, "Equipment handle", Vector3.new(width, 0.14, 0.16), frame,
+		Paint.Structure, false, Enum.Material.Metal)
+	for _, side in { -1, 1 } do
+		Kit.part(parent, "Handle mounting", Vector3.new(0.14, 0.14, 0.28),
+			frame * CFrame.new(side * (width - 0.14) / 2, 0, 0.08), Paint.Structure, false, Enum.Material.Metal)
+	end
+end
+
+function Kit.controlPanel(parent: Instance, frame: CFrame, scale: number)
+	Kit.part(parent, "Control bezel", Vector3.new(1.8 * scale, 1.4 * scale, 0.22), frame,
+		Paint.Structure, false, Enum.Material.Metal)
+	Kit.part(parent, "Control display", Vector3.new(1.35 * scale, 0.62 * scale, 0.1),
+		frame * CFrame.new(0, 0.23 * scale, -0.16), Paint.Signal, false)
+	for _, side in { -1, 1 } do
+		Kit.part(parent, "Control indicator", Vector3.new(0.28 * scale, 0.2 * scale, 0.1),
+			frame * CFrame.new(side * 0.4 * scale, -0.4 * scale, -0.16),
+			if side == -1 then Paint.Hazard else Paint.LowerWall, false)
+	end
+end
+
 function Kit.wall(parent: Instance, base: CFrame, width: number, hasWindow: boolean)
 	local function panel(name: string, w: number, a: number, b: number, color: Color3, x: number?)
 		return Kit.part(parent, name, Vector3.new(w, b - a, Paint.WallDepth),
