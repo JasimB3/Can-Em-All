@@ -140,6 +140,18 @@ local function remove(player: Player, reason: string?)
 end
 
 if RunService:IsStudio() then
+	local rareSlime = Instance.new("TextChatCommand")
+	rareSlime.Name, rareSlime.PrimaryAlias = "FactoryDevRareSlime", "/rareslime"
+	rareSlime.Triggered:Connect(function(source: TextSource)
+		local player = if source then Players:GetPlayerByUserId(source.UserId) else nil
+		if not player then return end
+		local plot = activePlot(player)
+		if plot and not plot.creatures:spawnRareEncounter() then
+			petRemote:FireClient(player, "A rare slime is already active on your plot.")
+		end
+	end)
+	rareSlime.Parent = game:GetService("TextChatService")
+
 	local wipe = Instance.new("RemoteEvent")
 	wipe.Name = "FactoryDevWipeProfile"
 	wipe.OnServerEvent:Connect(function(player: Player)

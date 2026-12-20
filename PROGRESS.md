@@ -1,3 +1,7 @@
+## Studio rare slime command
+
+Added `/rareslime` to spawn the normal crate encounter immediately on the caller’s plot in Studio. The Rojo build, Luau compilation and production fixture passed. Live Studio chat verification remains open.
+
 ## Conveyor and pet system
 
 - Anchored the discharge drum's visual rotation to its mesh center on local Z at the existing belt speed. The other rollers keep their authored pivots.

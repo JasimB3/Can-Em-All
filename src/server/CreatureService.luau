@@ -338,6 +338,17 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 	return true
 end
 
+function CreatureService.spawnRareEncounter(self: Service): boolean
+	if self.encounter then return false end
+	local weights = Upgrades.spawnWeights(self.owner)
+	local tier = 1
+	for index, id in PetCatalog.Tiers do
+		if weights[id] then tier = index end
+	end
+	spawnCreature(self, tier)
+	return true
+end
+
 function CreatureService.update(self: Service, dt: number)
 	local openSlots = Upgrades.stat(self.owner, "Population") - #self.live
 	if openSlots > 0 then
@@ -365,12 +376,7 @@ function CreatureService.update(self: Service, dt: number)
 	local target, now = self.survival:target(), os.clock()
 	self.attacks:update(target, now)
 	if target and not self.encounter and Pets.advance(self.owner, elapsed) then
-		local weights = Upgrades.spawnWeights(self.owner)
-		local tier = 1
-		for index, id in PetCatalog.Tiers do
-			if weights[id] then tier = index end
-		end
-		spawnCreature(self, tier)
+		self:spawnRareEncounter()
 	end
 	for _, creature in self.live do
 		if creature.fleeRemaining > 0 then
