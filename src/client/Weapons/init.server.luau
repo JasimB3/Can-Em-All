@@ -242,7 +242,7 @@ remote.OnClientEvent:Connect(function(event: string, userId: number, shotId: str
 	local ended = kind == "blast" or kind == "impact" or kind == "expire"
 	local muzzle: Vector3? = nil
 	if ended and typeof(details) == "number" then
-		Effects.endFlight(details)
+		Effects.endFlight(details, if impact then finish else nil)
 	elseif kind ~= "swing" then
 		local attachment = visualMuzzle(userId, shotId)
 		muzzle = if attachment then attachment.WorldPosition else worldMuzzle
@@ -264,7 +264,7 @@ remote.OnClientEvent:Connect(function(event: string, userId: number, shotId: str
 		end
 	end
 	if impact then
-		Effects.impact(finish, weapon.color, if kind == "blast" then weapon.blastRadius else nil)
+		Effects.impact(finish, weapon.color, if kind == "blast" then weapon.blastRadius else nil, kind == "beam")
 		if kind == "blast" then Effects.sound(Presentation.id("Blast"), finish) end
 	end
 	if not ended then

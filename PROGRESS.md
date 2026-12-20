@@ -96,6 +96,23 @@
   The harness uses simulated scene objects, so Roblox rendering and frame time
   still need a live Studio session.
 
+## Arcade projectile tuning
+
+- Increased pistol, shotgun and machine-gun tracer thickness to 0.14, 0.12 and
+  0.16 studs. Short-lived trails and a quick fade improve visibility while
+  leaving projectile speeds and raycasts unchanged.
+- Replaced the rocket visual with a client-only model. Its body is 0.40 studs
+  across and 1.20 studs long, with a red nose, yellow band, four fins, orange
+  exhaust and a fading smoke trail. Impacts add a bounded round flash and
+  bursts of sparks and smoke.
+- The laser pulses around a 0.175-stud white-cyan core and 0.40-stud cyan
+  outer beam. Hits add cyan sparks. The existing barrel attachments still
+  supply the visual origins.
+- The simulated harness checked muzzle starts, dimensions, pellet count,
+  rocket orientation and movement, explosion particles, the laser pulse and
+  cleanup. Luau compilation and the Rojo build passed. The saved Studio place
+  and live first-person verification were unavailable in this workspace.
+
 ## CF-05 industrial processor replacement
 
 - Generated a Blender replacement with an open orange steel hopper, teal ground-to-frame
