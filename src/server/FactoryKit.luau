@@ -34,10 +34,13 @@ function Kit.wall(parent: Instance, base: CFrame, width: number, hasWindow: bool
 	panel("Cream wall stripe", width, 8.8, 9.6, Paint.Trim)
 	Kit.part(parent, "Raised dividing trim", Vector3.new(width, 0.8, 1.3), base * CFrame.new(0, 9.2, 0), Paint.Trim, false)
 	for _, side in { -1, 1 } do
-		for i = 1, math.max(1, math.floor(width / 7)) do
-			local count = math.max(1, math.floor(width / 7))
+		for i = 1, math.max(1, math.floor(width / 11)) do
+			local count = math.max(1, math.floor(width / 11))
 			local x = -width / 2 + width * (i - 0.5) / count
-			Kit.part(parent, "Raised wall inset", Vector3.new(width / count - 0.7, 6.0, 0.25), base * CFrame.new(x, 4.3, side * 0.5), Color3.fromRGB(42, 158, 104), false)
+			local panelWidth = width / count - 0.8
+			local face = base * CFrame.new(x, 4.45, side * 0.56)
+			Kit.part(parent, "Panel surround", Vector3.new(panelWidth, 6.6, 0.38), face, Color3.fromRGB(25, 111, 78), false)
+			Kit.part(parent, "Raised wall inset", Vector3.new(panelWidth - 0.45, 6.1, 0.55), face, Color3.fromRGB(42, 158, 104), false)
 		end
 	end
 	if hasWindow then
@@ -62,6 +65,10 @@ function Kit.pillar(parent: Instance, point: Vector3)
 	for _, height in { 0.5, Paint.WallHeight - 0.5 } do
 		Kit.part(parent, "Column plate", Vector3.new(2.7, 1.0, 2.7),
 			CFrame.new(point + Vector3.new(0, height, 0)), Paint.Trim, true)
+	end
+	for _, height in { 2.0, Paint.WallHeight - 2.0 } do
+		Kit.part(parent, "Column reinforcement", Vector3.new(2.45, 1.35, 2.45),
+			CFrame.new(point + Vector3.new(0, height, 0)), Paint.Structure, false)
 	end
 end
 
@@ -98,8 +105,12 @@ function Kit.portal(parent: Instance, base: CFrame, width: number, caption: stri
 				0.9, Paint.Trim, false)
 			previous = p
 		end
-		Kit.part(parent, "Door status lamp", Vector3.new(0.26, 1.02, 1.63),
+		Kit.part(parent, "Door status lamp", Vector3.new(0.36, 2.0, 2.55),
 			base * CFrame.new(x, 3.3, 0), Paint.Signal, false, Enum.Material.Neon)
+	end
+	for _, side in { -1, 1 } do
+		Kit.part(parent, "Containment frame foot", Vector3.new(2.5, 1.6, 2.7),
+			base * CFrame.new(side * width / 2, 0.8, 0), Paint.Hazard, false)
 	end
 	Kit.part(parent, "Retracted shutter", Vector3.new(width - radius * 2 + 0.8, 1.18, 1.55),
 		base * CFrame.new(0, Paint.PortalHeight, 0), Paint.Structure, true)
@@ -110,9 +121,9 @@ end
 
 function Kit.hazard(parent: Instance, frame: CFrame, width: number)
 	Kit.part(parent, "Hazard strip", Vector3.new(width, 0.018, 0.86), frame, Paint.Structure, false)
-	for i = 1, math.floor(width / 1.55) do
-		Kit.part(parent, "Safety yellow", Vector3.new(0.52, 0.018, 0.78),
-			frame * CFrame.new(-width / 2 + 0.85 + (i - 1) * 1.55, 0.012, 0) * CFrame.Angles(0, math.rad(27), 0),
+	for i = 1, math.floor(width / 3.1) do
+		Kit.part(parent, "Safety yellow", Vector3.new(1.1, 0.018, 0.78),
+			frame * CFrame.new(-width / 2 + 0.85 + (i - 1) * 3.1, 0.012, 0) * CFrame.Angles(0, math.rad(27), 0),
 			Paint.Hazard, false)
 	end
 end

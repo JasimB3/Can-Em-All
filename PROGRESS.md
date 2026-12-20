@@ -1,3 +1,7 @@
+## Factory architecture revision
+
+Deepened wall panels, added a service spine and framed utility panels, reinforced columns and containment door frames, and reduced lighting intensity. Floor seams now form a tighter grid. A scripted geometry check verified the arena, entrances and machine lanes remain clear with 621 static parts and four lights per plot. Rojo build passed. Roblox Studio appearance and multiplayer performance still require testing.
+
 ## Factory environment detail pass
 
 Added raised wall panels and trim, heavier columns and doors, enclosed alternating skylights, overhead ductwork, perimeter equipment, arena safety markings, and warmer flooring. Rojo build passed. Studio visual and multiplayer testing remain pending.

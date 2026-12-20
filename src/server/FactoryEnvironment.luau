@@ -49,11 +49,11 @@ local function ceiling(parent: Instance, center: Vector3, side: number, back: nu
 				Kit.part(parent, "Pendant channel", Vector3.new(12, 0.55, 1.52),
 					CFrame.new(x, y - 1.25, cz + z), Paint.Structure, false)
 				local lens = Kit.part(parent, "Warm light diffuser", Vector3.new(11.3, 0.16, 1.08),
-					CFrame.new(x, y - 1.61, cz + z), Paint.Trim, false, Enum.Material.Neon)
+					CFrame.new(x, y - 1.61, cz + z), Paint.Trim, false, Enum.Material.SmoothPlastic)
 				-- Four shadow-free lights per hall, even when all eight plots are active.
 				if i % 2 == 1 then
 					local light = Instance.new("PointLight")
-					light.Color, light.Range, light.Brightness, light.Shadows = Paint.Trim, 31, 0.65, false
+					light.Color, light.Range, light.Brightness, light.Shadows = Paint.Trim, 31, 0.35, false
 					light.Parent = lens
 				end
 			end
@@ -169,6 +169,20 @@ function Environment.build(root: Instance, center: Vector3)
 		Kit.planter(decor, p(sign * 11.6, front - 2.6))
 		Kit.hazard(decor, CFrame.new(p(x, door) + Vector3.yAxis * 0.042) * CFrame.Angles(0, math.pi / 2, 0), opening - 2)
 	end
+	-- The back wall is a service spine, leaving the creature court open.
+	local serviceZ = back + 0.9
+	Kit.bar(decor, "Back wall service pipe", p(-side + 3, serviceZ) + Vector3.yAxis * 11,
+		p(side - 3, serviceZ) + Vector3.yAxis * 11, 1.35, Paint.Structure, false, true)
+	for _, x in { -side + 8, 0, side - 8 } do
+		Kit.part(decor, "Pipe flange", Vector3.new(0.5, 1.8, 1.8), CFrame.new(p(x, serviceZ) + Vector3.yAxis * 11), Paint.Trim, false, nil, Enum.PartType.Cylinder)
+	end
+	for _, x in { -side + 7, side - 7 } do
+		local panel = CFrame.new(p(x, serviceZ) + Vector3.yAxis * 5.1)
+		Kit.part(decor, "Service panel frame", Vector3.new(5, 5.8, 0.65), panel, Paint.Structure, false)
+		Kit.part(decor, "Service panel door", Vector3.new(4.4, 5.2, 0.85), panel, Paint.Trim, false)
+		Kit.vent(decor, panel * CFrame.new(0, 0.6, 0.65))
+		Kit.part(decor, "Service warning", Vector3.new(1.0, 0.8, 1.0), panel * CFrame.new(0, -1.5, 0), Paint.Hazard, false)
+	end
 	ceiling(roof, center, side, back, front)
 	observation(group(hall, "Observation walk"), center, side, back, halfZ)
 
@@ -176,13 +190,13 @@ function Environment.build(root: Instance, center: Vector3)
 	-- do not participate in casts, creature motion, or player collision.
 	Kit.part(decor, "Cream sorting court", Vector3.new(Arena.Size.X, 0.024, Arena.Size.Y),
 		CFrame.new(center + Vector3.yAxis * 0.013), Paint.ArenaFloor, false)
-	for i = 1, 5 do
+	for i = 1, 8 do
 		Kit.part(decor, "Floor panel joint", Vector3.new(0.042, 0.012, Arena.Size.Y - 0.6),
-			CFrame.new(p(-halfX + Arena.Size.X * i / 6, 0) + Vector3.yAxis * 0.028), Paint.Seam, false)
+			CFrame.new(p(-halfX + Arena.Size.X * i / 9, 0) + Vector3.yAxis * 0.028), Paint.Seam, false)
 	end
-	for i = 1, 3 do
+	for i = 1, 5 do
 		Kit.part(decor, "Floor panel joint", Vector3.new(Arena.Size.X - 0.6, 0.012, 0.041),
-			CFrame.new(p(0, -halfZ + Arena.Size.Y * i / 4) + Vector3.yAxis * 0.028), Paint.Seam, false)
+			CFrame.new(p(0, -halfZ + Arena.Size.Y * i / 6) + Vector3.yAxis * 0.028), Paint.Seam, false)
 	end
 	-- Boundary markings remain visual-only and leave the combat floor clear.
 	for _, sign in { -1, 1 } do
@@ -207,10 +221,10 @@ end
 
 function Environment.light()
 	Lighting.ClockTime = 13.4
-	Lighting.Brightness = 1.65
+	Lighting.Brightness = 1.35
 	Lighting.Ambient = Color3.fromRGB(105, 110, 118)
 	Lighting.OutdoorAmbient = Color3.fromRGB(140, 148, 155)
-	Lighting.ExposureCompensation = -0.08
+	Lighting.ExposureCompensation = -0.18
 	Lighting.GlobalShadows = true
 end
 
