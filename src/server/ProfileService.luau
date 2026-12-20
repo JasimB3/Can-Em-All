@@ -201,6 +201,22 @@ function Service.close(player: Player, reason: string?)
 	finish(state)
 end
 
+-- Fence a full reset with the same lease, retry ID and release transaction
+-- used for the final save. A disconnected player cannot snapshot old state.
+function Service.replaceAndClose(player: Player, data: Data, reason: string, completed: (boolean) -> ()): boolean
+	local state = sessions[player]
+	if closingServer or not state or state.busy or not Service.active(player) then return false end
+	local checked = Schema.read({ version = Schema.Version, data = data })
+	if not checked then return false end
+	state.closing = true
+	state.closeReason = reason
+	state.snapshot = nil
+	state.data = checked.data
+	state.onFinished = completed
+	finish(state)
+	return true
+end
+
 function Service.wipeStudio(player: Player, onFinished: (boolean) -> ())
 	local state = sessions[player]
 	if not RunService:IsStudio() or not state or not Service.active(player) then

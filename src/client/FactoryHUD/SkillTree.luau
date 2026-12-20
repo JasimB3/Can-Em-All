@@ -27,7 +27,7 @@ local palette = {
 }
 
 local nodeSize = Vector2.new(172, 62)
-local minimumZoom = 0.28
+local minimumZoom = 0.14
 local maximumZoom = 1.6
 local zoomStep = 1.2
 
@@ -153,6 +153,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	local graphMin = Vector2.new(math.huge, math.huge)
 	local graphMax = Vector2.new(-math.huge, -math.huge)
 	local branchTop: { [string]: number } = {}
+	local branchBottom: { [string]: number } = {}
 	local branchColors: { [string]: Color3 } = {}
 	local buttons: { [string]: TextButton } = {}
 	local outlines: { [string]: UIStroke } = {}
@@ -164,6 +165,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		graphMax = Vector2.new(math.max(graphMax.X, node.position.X + nodeSize.X / 2),
 			math.max(graphMax.Y, node.position.Y + nodeSize.Y / 2))
 		branchTop[node.branch] = math.min(branchTop[node.branch] or math.huge, node.position.Y - nodeSize.Y / 2)
+		branchBottom[node.branch] = math.max(branchBottom[node.branch] or -math.huge, node.position.Y + nodeSize.Y / 2)
 		for _, prerequisite in node.requires do
 			local other = Catalog.ById[prerequisite]
 			local delta = node.position - other.position
@@ -185,6 +187,10 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			local caption = label(canvas, branch.id, 23, branch.color)
 			caption.Position = UDim2.fromOffset(graphMin.X, top - 34)
 			caption.Size = UDim2.fromOffset(200, 28)
+			local rule = frame(canvas, "BranchRule", branch.color)
+			rule.Position = UDim2.fromOffset(graphMin.X, branchBottom[branch.id] + 8)
+			rule.Size = UDim2.fromOffset(graphMax.X - graphMin.X, 2)
+			rule.BackgroundTransparency = 0.6
 		end
 	end
 
@@ -198,8 +204,9 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 
 	local function state(node: Catalog.Node, balance: number): (string, Color3)
 		if owned:GetAttribute(node.id) then
-			return "Purchased", palette.purchased
+			return if node.rank and node.rank.level == node.rank.maximum then "Maxed" else "Purchased", palette.purchased
 		end
+		if (player:GetAttribute("PrestigeCount") :: number? or 0) < (node.prestige or 0) then return "Locked", palette.locked end
 		for _, prerequisite in node.requires do
 			if not owned:GetAttribute(prerequisite) then
 				return "Locked", palette.locked
@@ -242,6 +249,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		end
 		table.sort(changes)
 		local required = {}
+		if node.prestige then table.insert(required, "Prestige " .. node.prestige) end
 		for _, id in node.requires do
 			local check = if owned:GetAttribute(id) then " (purchased)" else ""
 			table.insert(required, Catalog.ById[id].name .. check)
@@ -250,6 +258,17 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		name.Text = node.name
 		name.TextColor3 = branchColors[node.branch]
 		description.Text = node.description
+		if node.rank then
+			local rank = node.rank
+			local nextRank = Catalog.ById[rank.family .. "_" .. (rank.level + 1)]
+			description.Text ..= string.format("\nRank %d / %d", rank.level, rank.maximum)
+			if nextRank then
+				for key, amount in nextRank.effects do
+					local meta = Catalog.Stats[key]
+					description.Text ..= string.format("\nNext rank  %+.2g%s · $%d", amount, meta.unit, nextRank.price)
+				end
+			end
+		end
 		effect.Text = "Effects\n" .. table.concat(changes, "\n")
 		prerequisites.Text = "Prerequisites\n" .. (if #required > 0 then table.concat(required, "\n") else "None")
 		price.Text = string.format("Price  $%d", node.price)
@@ -266,11 +285,11 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		local remaining: { [string]: boolean } = {}
 		for id, nodeButton in buttons do
 			local current, color = state(Catalog.ById[id], balance)
-			if current ~= "Purchased" then
+			if current ~= "Purchased" and current ~= "Maxed" then
 				remaining[Catalog.ById[id].branch] = true
 			end
 			nodeButton.BackgroundColor3 = color
-			captions[id].Text = if current == "Purchased" then current
+			captions[id].Text = if current == "Purchased" or current == "Maxed" then current
 				else string.format("%s  ·  $%d", current, Catalog.ById[id].price)
 			outlines[id].Enabled = selected ~= nil and selected.id == id
 		end

@@ -1,0 +1,101 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Catalog = require(ReplicatedStorage.FactoryShared.CollectionCatalog)
+
+local Menu = {}
+
+local function row(parent: Instance, caption: string, color: Color3): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Size, label.BackgroundTransparency = UDim2.new(1, -10, 0, 30), 1
+	label.Text, label.TextColor3, label.Font, label.TextSize = caption, color, Enum.Font.GothamBold, 15
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Parent = parent
+	return label
+end
+
+function Menu.mount(gui: ScreenGui, folder: Folder, setOpen: (boolean) -> ())
+	local light = Color3.fromRGB(237, 238, 216)
+	local muted = Color3.fromRGB(157, 173, 182)
+	local open = Instance.new("TextButton")
+	open.Name, open.Text, open.Size = "OpenCollection", "Collection", UDim2.fromOffset(103, 28)
+	open.Position, open.BackgroundColor3 = UDim2.new(0, 16, 1, -182), Color3.fromRGB(29, 54, 71)
+	open.TextColor3, open.Font, open.TextSize, open.Parent = light, Enum.Font.GothamBold, 14, gui
+	local card = Instance.new("Frame")
+	card.Name, card.Visible, card.Active = "Collection", false, true
+	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.fromScale(0.87, 0.83), Color3.fromRGB(23, 39, 53), 8
+	card.Parent = gui
+	local bounds = Instance.new("UISizeConstraint")
+	bounds.MaxSize, bounds.Parent = Vector2.new(580, 680), card
+	local title = row(card, "Collection", light)
+	title.Position, title.ZIndex = UDim2.fromOffset(14, 6), 9
+	local close = Instance.new("TextButton")
+	close.Size, close.Position = UDim2.fromOffset(64, 30), UDim2.new(1, -74, 0, 6)
+	close.Text, close.Modal, close.ZIndex, close.Parent = "Close", true, 10, card
+	local list = Instance.new("ScrollingFrame")
+	list.Position, list.Size = UDim2.fromOffset(14, 44), UDim2.new(1, -28, 1, -54)
+	list.BackgroundTransparency, list.BorderSizePixel = 1, 0
+	list.CanvasSize, list.AutomaticCanvasSize = UDim2.fromOffset(0, 0), Enum.AutomaticSize.Y
+	list.ZIndex, list.Parent = 9, card
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder, layout.Parent = Enum.SortOrder.LayoutOrder, list
+	local remote = ReplicatedStorage:WaitForChild("FactoryCollectionClaim") :: RemoteEvent
+	local updates: { (number) -> () } = {}
+	local order = 0
+	local total = 0
+	for _, category in Catalog.Categories do
+		local heading = row(list, category.name, light)
+		order += 1
+		heading.LayoutOrder, heading.ZIndex = order, 10
+		for _, entry in category.entries do
+			total += 1
+			local item = row(list, "", muted)
+			order += 1
+			item.LayoutOrder, item.ZIndex = order, 10
+			table.insert(updates, function()
+				local found = folder:GetAttribute(entry.id)
+				item.Text = if found then "●  " .. entry.name else if category.id:sub(1, 3) == "can" then "▮  Undiscovered can" else "●  Undiscovered slime"
+				item.TextColor3 = if found then entry.color:Lerp(light, 0.3) else muted
+			end)
+		end
+		table.insert(updates, function()
+			local found = 0
+			for _, entry in category.entries do if folder:GetAttribute(entry.id) then found += 1 end end
+			heading.Text = string.format("%s   %d / %d", category.name, found, #category.entries)
+		end)
+	end
+	for _, reward in Catalog.Rewards do
+		local claim = Instance.new("TextButton")
+		claim.Size = UDim2.new(1, -12, 0, 34)
+		order += 1
+		claim.LayoutOrder, claim.ZIndex, claim.Parent = order, 10, list
+		claim.Activated:Connect(function()
+			if claim.Active then remote:FireServer(reward.id) end
+		end)
+		table.insert(updates, function(found)
+			local claimed = folder:GetAttribute(reward.id)
+			claim.Active = not claimed and found >= reward.count
+			claim.AutoButtonColor = claim.Active
+			claim.Text = if claimed then string.format("%d discoveries · Claimed", reward.count)
+				elseif claim.Active then string.format("Claim $%d", reward.money)
+				else string.format("Discover %d entries for $%d", reward.count, reward.money)
+		end)
+	end
+	local function refresh()
+		local found = 0
+		for id in Catalog.Known do if folder:GetAttribute(id) then found += 1 end end
+		title.Text = string.format("Collection  ·  %d%%", math.floor(found / total * 100))
+		for _, update in updates do update(found) end
+	end
+	local function visibility(visible: boolean)
+		card.Visible = visible
+		setOpen(visible)
+		if visible then refresh() end
+	end
+	open.Activated:Connect(function() visibility(not card.Visible) end)
+	close.Activated:Connect(function() visibility(false) end)
+	folder.AttributeChanged:Connect(function() if card.Visible then refresh() end end)
+end
+
+return Menu

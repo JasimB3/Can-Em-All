@@ -4,6 +4,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
 local VacuumConfig = require(game:GetService("ReplicatedStorage").FactoryShared.VacuumConfig)
 local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
+local Product = require(game:GetService("ReplicatedStorage").FactoryShared.ProductVariants)
 local SourcedVisuals = {}
 local reported: { [string]: boolean } = {}
 local recoloredTools: { [string]: string } = {
@@ -125,11 +126,19 @@ local canTemplates: { [string]: string } = {
 }
 
 function SourcedVisuals.attachCan(root: BasePart, offset: CFrame, variant: string?): MeshPart?
-	local label = canTemplates[variant or "common"] or canTemplates.common
-	if findMesh(label) then
-		return SourcedVisuals.attach(label, root, root.Size, offset, root.Color, Enum.Material.Metal, true)
+	local id = variant or "common"
+	local label = canTemplates[Product.base(id)]
+	local mesh = if findMesh(label) then SourcedVisuals.attach(label, root, root.Size, offset, root.Color, Enum.Material.Metal, true)
+		else SourcedVisuals.attach("SourcedCan", root, root.Size, offset, root.Color, Enum.Material.Metal)
+	if Product.isShiny(id) then
+		local highlight = Instance.new("Highlight")
+		highlight.Name, highlight.Adornee = "ShinyFinish", root
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight.FillColor, highlight.FillTransparency = Color3.fromRGB(255, 214, 111), 0.8
+		highlight.OutlineColor, highlight.OutlineTransparency = Color3.fromRGB(255, 239, 170), 0.34
+		highlight.Parent = root
 	end
-	return SourcedVisuals.attach("SourcedCan", root, root.Size, offset, root.Color, Enum.Material.Metal)
+	return mesh
 end
 
 function SourcedVisuals.attachTool(name: string, handle: BasePart, size: Vector3, offset: CFrame,

@@ -30,6 +30,8 @@ return table.freeze({
 	CanColor = Color3.fromRGB(195, 223, 239),
 	SellZoneSize = Vector3.new(3, 0.2, 4),
 	MoneyPerCan = 5,
+	ShinyChance = 1,
+	ShinySaleMultiplier = 3,
 
 	UnitsPerCreature = 1,
 	ResourceSize = Vector3.new(0.9, 0.65, 0.9),

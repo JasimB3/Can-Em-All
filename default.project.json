@@ -5,6 +5,9 @@
     "ReplicatedStorage": {
       "PresentationAssets": { "$className": "Folder", "$ignoreUnknownInstances": true },
       "FactoryShared": { "$path": "src/shared" },
+      "FactoryPrestige": { "$className": "RemoteEvent" },
+      "FactoryCollectionClaim": { "$className": "RemoteEvent" },
+      "FactoryDash": { "$className": "RemoteEvent" },
       "FactoryCombat": { "$className": "RemoteEvent" },
       "FactoryVacuum": { "$className": "RemoteEvent" },
       "FactoryUpgrade": { "$className": "RemoteEvent" },
@@ -24,7 +27,8 @@
       "FactoryServer": { "$path": "src/server" }
     },
     "StarterPlayer": {
-      "$properties": { "CameraMode": "LockFirstPerson" }
+      "$properties": { "CameraMode": "LockFirstPerson" },
+      "StarterCharacterScripts": { "$path": "src/character" }
     },
     "StarterPack": {
       "Sword": { "$path": "src/client/Melee", "$attributes": { "WeaponId": "sword" } },

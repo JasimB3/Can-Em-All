@@ -7,6 +7,7 @@ local Plot = require(ReplicatedStorage.FactoryShared.PlotConfig)
 local Access = require(script.Parent.PlotAccess)
 local Economy = require(script.Parent.PlayerEconomy)
 local Drops = require(script.Parent.ResourceDrops)
+local Variants = require(script.Parent.ResourceVariants)
 local Upgrades = require(script.Parent.UpgradeService)
 
 type Flight = { part: Part, ground: Vector3, position: Vector3 }
@@ -80,6 +81,15 @@ function Vacuum.handle(self: Service, player: Player, held: unknown)
 	end
 	state.nextRefresh = now + Config.MinRefreshInterval
 	state.expires = now + Config.HoldTimeout
+end
+
+function Vacuum.snapshotFlights(self: Service, counts: Variants.Counts): number
+	local session = self.sessions[self.owner]
+	if not session then return 0 end
+	for _, flight in session.flights do
+		Variants.credit(counts, Variants.id(flight.part:GetAttribute("ResourceVariant")), 1)
+	end
+	return #session.flights
 end
 
 function Vacuum.update(self: Service, dt: number)

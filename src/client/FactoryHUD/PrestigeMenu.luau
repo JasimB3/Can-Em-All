@@ -1,0 +1,92 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.FactoryShared.PrestigeCatalog)
+local Menu = {}
+
+function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
+	local remote = ReplicatedStorage:WaitForChild("FactoryPrestige") :: RemoteEvent
+	local card = Instance.new("Frame")
+	card.Name, card.Visible, card.Active = "PrestigePanel", false, true
+	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.new(0.9, 0, 0, 298), Color3.fromRGB(23, 39, 53), 12
+	card.Parent = gui
+	local bounds = Instance.new("UISizeConstraint")
+	bounds.MaxSize, bounds.Parent = Vector2.new(480, 298), card
+
+	local function button(parent: Instance, caption: string): TextButton
+		local item = Instance.new("TextButton")
+		item.Text, item.Font, item.TextSize = caption, Enum.Font.GothamBold, 14
+		item.TextColor3, item.BackgroundColor3 = Color3.fromRGB(252, 237, 197), Color3.fromRGB(52, 82, 101)
+		item.ZIndex, item.Parent = 13, parent
+		return item
+	end
+
+	local open = button(gui, "Prestige")
+	open.Size, open.Position, open.ZIndex = UDim2.fromOffset(103, 28), UDim2.new(0, 16, 1, -214), 1
+	local info = Instance.new("TextLabel")
+	info.Size, info.Position = UDim2.new(1, -24, 0, 109), UDim2.fromOffset(12, 8)
+	info.TextWrapped, info.BackgroundTransparency = true, 1
+	info.Font, info.TextSize, info.TextColor3 = Enum.Font.GothamMedium, 15, open.TextColor3
+	info.ZIndex, info.Parent = 13, card
+	local reset = button(card, "Confirm prestige")
+	reset.Size, reset.Position = UDim2.new(1, -24, 0, 32), UDim2.new(0, 12, 1, -78)
+	local close = button(card, "Close")
+	close.Size, close.Position, close.Modal = UDim2.new(1, -24, 0, 29), UDim2.new(0, 12, 1, -37), true
+	local perkButtons: { [string]: TextButton } = {}
+	local y = 120
+	for id, perk in Config.Perks do
+		local item = button(card, perk.name)
+		item.Size, item.Position, item.TextWrapped = UDim2.new(1, -24, 0, 41), UDim2.fromOffset(12, y), true
+		item.Activated:Connect(function() if item.Active then remote:FireServer("perk", id) end end)
+		perkButtons[id] = item
+		y += 46
+	end
+	local confirmed, pending = false, false
+	local function refresh(message: string?)
+		local count = player:GetAttribute("PrestigeCount") :: number? or 0
+		local required = player:GetAttribute("PrestigeRequiredMoney") :: number? or Config.FirstRequirement
+		local credits = player:GetAttribute("PrestigeCredits") :: number? or 0
+		local limit = player:GetAttribute("PrestigeAtLimit") == true
+		info.Text = string.format("Prestige %d · %d credits\nRequires $%d to earn %d credit\nResets money, storage, upgrades, weapons and factory work. Keeps collections and prestige perks.%s",
+			count, credits, required, Config.Reward, if message then "\n" .. message else "")
+		reset.Active = not pending and not limit and (player:GetAttribute("Money") :: number? or 0) >= required
+		reset.AutoButtonColor = reset.Active
+		reset.Text = if pending then "Saving…" elseif limit then "Prestige limit reached"
+			elseif confirmed then "Reset and rejoin" else "Review and confirm prestige"
+		for id, item in perkButtons do
+			local perk, owned = Config.Perks[id], player:GetAttribute("Prestige_" .. id)
+			item.Active = not owned and not pending and credits >= perk.cost
+			item.AutoButtonColor = item.Active
+			item.Text = string.format("%s · %s\n%s", perk.name, if owned then "Owned" else tostring(perk.cost) .. " credits", perk.description)
+		end
+	end
+	local function show(opened: boolean)
+		card.Visible, confirmed = opened, false
+		playerGui:SetAttribute("FactoryPrestigeOpen", opened)
+		if opened then refresh() end
+	end
+	open.Activated:Connect(function() show(not card.Visible) end)
+	close.Activated:Connect(function() show(false) end)
+	reset.Activated:Connect(function()
+		if not reset.Active then return end
+		if confirmed then
+			pending = true
+			remote:FireServer("reset", player:GetAttribute("PrestigeCount"))
+		else
+			confirmed = true
+		end
+		refresh()
+	end)
+	remote.OnClientEvent:Connect(function(message)
+		if typeof(message) ~= "string" then return end
+		pending = message == "Saving your new prestige level…"
+		if not pending then confirmed = false end
+		refresh(message)
+	end)
+	player.AttributeChanged:Connect(function(name)
+		if card.Visible and (name == "Money" or name:sub(1, 8) == "Prestige") then refresh() end
+	end)
+end
+
+return Menu

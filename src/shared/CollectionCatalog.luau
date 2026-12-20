@@ -1,0 +1,40 @@
+--!strict
+
+local Creatures = require(script.Parent.CreatureVariants)
+local Products = require(script.Parent.ProductVariants)
+
+export type Entry = { id: string, name: string, color: Color3 }
+export type Category = { id: string, name: string, entries: { Entry } }
+
+local categories: { Category } = {}
+local known: { [string]: boolean } = {}
+for _, kind in { "slime", "can" } do
+	for _, shiny in { false, true } do
+		local entries: { Entry } = {}
+		for _, variant in Creatures.Order do
+			local definition = Creatures.ById[variant]
+			local id = kind .. "_" .. (if shiny then Products.shiny(variant) else variant)
+			known[id] = true
+			table.insert(entries, table.freeze({
+				id = id,
+				name = (if shiny then "Shiny " else "") .. definition.name .. (if kind == "slime" then " Slime" else " Can"),
+				color = definition.color or Color3.fromRGB(93, 202, 91),
+			}))
+		end
+		table.insert(categories, table.freeze({
+			id = kind .. (if shiny then "_shiny" else ""),
+			name = (if shiny then "Shiny " else "") .. (if kind == "slime" then "Slimes" else "Cans"),
+			entries = table.freeze(entries),
+		}))
+	end
+end
+
+return table.freeze({
+	Categories = table.freeze(categories),
+	Known = table.freeze(known),
+	Rewards = table.freeze({
+		{ id = "discover_6", count = 6, money = 75 },
+		{ id = "discover_12", count = 12, money = 180 },
+		{ id = "discover_24", count = 24, money = 450 },
+	}),
+})

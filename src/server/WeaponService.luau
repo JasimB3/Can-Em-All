@@ -70,11 +70,21 @@ local function reportHit(self: Runtime, owner: Player, target: BasePart?, health
 	end
 end
 
-local function feedback(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3)
-	local health, maxHealth = self.creatures:damage(target, amount, origin, owner)
-	if health ~= nil then
-		reportHit(self, owner, target, health, maxHealth)
+local function weaponDamage(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3): (number?, number?)
+	local previous = target:GetAttribute("Health")
+	local strength = amount * (1 + Upgrades.stat(owner, "WeaponPower") / 100)
+	local critical = self.random:NextNumber() < Upgrades.stat(owner, "CriticalChance") / 100
+	if critical then strength *= Upgrades.stat(owner, "CriticalPower") / 100 end
+	local health, maxHealth = self.creatures:damage(target, strength, origin, owner)
+	if health ~= nil and typeof(previous) == "number" and owner.Parent == Players then
+		self.remote:FireClient(owner, "damageNumber", target.Position, previous - health, critical)
 	end
+	return health, maxHealth
+end
+
+local function feedback(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3)
+	local health, maxHealth = weaponDamage(self, owner, target, amount, origin)
+	if health ~= nil then reportHit(self, owner, target, health, maxHealth) end
 end
 
 local function emit(self: Runtime, owner: Player, id: string, kind: string, origin: Vector3,
@@ -164,7 +174,7 @@ local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: 
 	local nearest = math.huge
 	local damaged = false
 	if direct then
-		local health, maxHealth = self.creatures:damage(direct, shot.weapon.damage, center, shot.owner)
+		local health, maxHealth = weaponDamage(self, shot.owner, direct, shot.weapon.damage, center)
 		damaged = health ~= nil
 		if health and health > 0 then
 			focus, focusHealth, focusMaxHealth = direct, health, maxHealth
@@ -181,7 +191,7 @@ local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: 
 		if distance <= radius then
 			local sight = if distance > 0 then Workspace:Raycast(center, offset, shot.params) else nil
 			if not sight or sight.Instance == target then
-				local health, maxHealth = self.creatures:damage(target, shot.weapon.damage, center, shot.owner)
+				local health, maxHealth = weaponDamage(self, shot.owner, target, shot.weapon.damage, center)
 				damaged = damaged or health ~= nil
 				if health and health > 0 and distance < nearest then
 					focus, focusHealth, focusMaxHealth = target, health, maxHealth
@@ -207,7 +217,7 @@ local function fire(self: Runtime, player: Player, tool: Tool, id: string, head:
 	if weapon.mode == "Melee" then
 		interval = math.max(Tuning.MinimumInterval, interval + Upgrades.stat(player, "MeleeCooldown") - Combat.Cooldown)
 	end
-	state.nextAttack = now + interval
+	state.nextAttack = now + math.max(Tuning.MinimumInterval, interval / (1 + Upgrades.stat(player, "AttackSpeed") / 100))
 
 	local origin = head.Position
 	local params = rayParams(character)

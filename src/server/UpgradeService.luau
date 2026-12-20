@@ -11,12 +11,17 @@ local Machines = require(Shared.AutomationCatalog)
 local Automation = require(script.Parent.Config.Automation)
 local Vacuum = require(Shared.VacuumConfig)
 local Creatures = require(script.Parent.Config.Creatures)
+local Survival = require(script.Parent.Config.Survival)
 local Factory = require(script.Parent.Config.Factory)
 local Rules = require(script.Parent.Config.UpgradeRules)
 local Economy = require(script.Parent.PlayerEconomy)
 local Profiles = require(script.Parent.ProfileService)
 
 local base: { [string]: number } = table.freeze({
+	ShinyChance = Factory.ShinyChance, ShinyProcess = 0,
+	WeaponPower = 0, AttackSpeed = 0, CriticalChance = 0, CriticalPower = 150,
+	MaxHealth = Survival.MaxHealth, HealthRegen = Survival.RegenPerSecond,
+	WalkSpeed = Survival.WalkSpeed, Resistance = 0, DashCooldown = Survival.DashCooldown,
 	MeleeDamage = Combat.Damage, MeleeRange = Combat.Range, MeleeCooldown = Combat.Cooldown,
 	VacuumRange = Vacuum.Range, SuctionSpeed = Vacuum.SuctionSpeed,
 	CollectionRate = Vacuum.CollectionsPerSecond, StorageCapacity = Vacuum.StorageCapacity,
@@ -36,6 +41,8 @@ local replicated = { "MeleeRange", "MeleeCooldown", "StorageCapacity", "DepositR
 type Progress = {
 	owned: { [string]: boolean },
 	bonuses: { [string]: number },
+	permanent: { [string]: number },
+	prestige: number,
 	weapons: { [string]: boolean },
 	machines: { [string]: boolean },
 	variants: { [string]: boolean },
@@ -74,7 +81,7 @@ end
 
 function Upgrades.stat(player: Player?, key: string): number
 	local state = if player then players[player] else nil
-	return combined(key, if state then state.bonuses[key] or 0 else 0)
+	return combined(key, if state then (state.bonuses[key] or 0) + (state.permanent[key] or 0) else 0)
 end
 
 function Upgrades.maximum(key: string): number
@@ -129,7 +136,7 @@ local function validateCatalog()
 		for key, amount in node.effects do
 			local spec = Catalog.Stats[key]
 			assert(base[key] and spec and math.abs(amount) < math.huge, "Invalid stat " .. key)
-			assert(if key == "MeleeCooldown" then amount < 0 else amount > 0, "Upgrade must improve " .. key)
+			assert(if key == "MeleeCooldown" or key == "DashCooldown" then amount < 0 else amount > 0, "Upgrade must improve " .. key)
 			if key == "Population" or key == "DropUnits" or key == "QueueCapacity"
 				or key == "StorageCapacity" or key == "CanValue" or key == "HopperCapacity"
 				or key == "AutoQueueCapacity" then
@@ -174,7 +181,7 @@ function Upgrades.load(player: Player, owned: { string })
 	local folder = Instance.new("Folder")
 	folder.Name = "PurchasedUpgrades"
 	local state: Progress = {
-		owned = {}, bonuses = {}, weapons = {}, machines = {}, variants = {}, weightBonuses = {},
+		owned = {}, bonuses = {}, permanent = {}, prestige = 0, weapons = {}, machines = {}, variants = {}, weightBonuses = {},
 		folder = folder, nextPurchase = 0, spawnWeights = defaultWeights,
 	}
 	players[player] = state
@@ -192,6 +199,12 @@ function Upgrades.load(player: Player, owned: { string })
 	rebuildWeights(state)
 	publishStats(player)
 	folder.Parent = player
+end
+
+function Upgrades.setPermanent(player: Player, count: number, effects: { [string]: number })
+	local state = assert(players[player])
+	state.permanent, state.prestige = table.clone(effects), count
+	publishStats(player)
 end
 
 function Upgrades.snapshot(player: Player): { string }
@@ -229,6 +242,7 @@ local function purchase(player: Player, id: unknown): (boolean?, string?)
 	if not node or state.owned[id] then
 		return false, "Upgrade unavailable."
 	end
+	if state.prestige < (node.prestige or 0) then return false, "A higher prestige level is required." end
 	for _, required in node.requires do
 		if not state.owned[required] then
 			return false, "Purchase the prerequisite upgrades first."
@@ -279,7 +293,7 @@ function Upgrades.start(remote: RemoteEvent, onUnlocked: ((Player, Catalog.Node)
 			end
 			local granted: { Catalog.Node } = {}
 			for _, node in nodes do
-				if not state.owned[node.id] then
+				if not state.owned[node.id] and state.prestige >= (node.prestige or 0) then
 					applyNode(state, node)
 					table.insert(granted, node)
 				end

@@ -1,5 +1,8 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
+local CollectionIndex = require(script.Parent.CollectionIndex)
+local Product = require(game:GetService("ReplicatedStorage").FactoryShared.ProductVariants)
 local SourcedVisuals = require(script.Parent.SourcedVisuals)
 local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
 
@@ -177,14 +180,30 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player, autom
 	local belt = makePart(model, "Conveyor", Config.ConveyorSize,
 		inlet + Vector3.new(length / 2, -Config.ConveyorSize.Y / 2, 0), Color3.fromRGB(35, 39, 47), true)
 	StudioConveyorPreview.attach(belt)
+	CollectionService:AddTag(belt, "FactoryBelt")
 
 	local saleDistance = length + Config.SellZoneSize.X / 2
 	local sellZone = makePart(model, "SellingZone", Config.SellZoneSize,
 		floor + Vector3.new(Config.MachineSize.X / 2 + saleDistance, Config.SellZoneSize.Y / 2, 0),
 		Color3.fromRGB(76, 188, 111), false)
 	SourcedVisuals.replace("SourcedFloorTile", sellZone, Enum.Material.Metal)
+	for _, side in { -1, 1 } do
+		local position = sellZone.Position + Vector3.new(0, 0.38, side * (sellZone.Size.Z / 2 - 0.28))
+		makePart(model, "SaleScannerGuide", Vector3.new(sellZone.Size.X, 0.72, 0.48),
+			position, Config.FrameColor, false)
+		local strip = makePart(model, "SaleScannerStrip", Vector3.new(sellZone.Size.X * 0.75, 0.08, 0.22),
+			position + Vector3.yAxis * 0.38, Color3.fromRGB(94, 215, 234), false)
+		strip.Material = Enum.Material.Neon
+	end
 
+	local press = makePart(model, "PressRam", Vector3.new(0.48, 0.65, 2.1),
+		inlet + Vector3.new(0.25, 2, 0), Config.FrameColor, false)
+	local lamp = makePart(model, "StatusLamp", Vector3.new(0.45, 0.45, 0.18),
+		floor + Vector3.new(1.6, 2.7, 2.85), Config.MotorColor, false)
+	lamp.Material = Enum.Material.Neon
+	CollectionService:AddTag(press, "FactoryPressRam")
 	local self = setmetatable({
+		belt = belt, press = press, lamp = lamp,
 		model = model,
 		sellZone = sellZone,
 		processor = machine,
@@ -324,9 +343,26 @@ local function canFrame(self: Service, distance: number): CFrame
 	return CFrame.new(self.inlet + Vector3.new(distance, height, 0)) * upright
 end
 
+local statusColors = {
+	Active = Color3.fromRGB(69, 209, 133),
+	Idle = Color3.fromRGB(126, 141, 156),
+	Full = Color3.fromRGB(255, 152, 66),
+	Waiting = Color3.fromRGB(95, 174, 231),
+}
+
 function Line.update(self: Service, dt: number)
 	local owner = self.owner
 	local speed = Upgrades.stat(owner, if self.automatic then "AutoBeltSpeed" else "BeltSpeed")
+	local running = self.pending > 0 or #self.cans > 0
+	local status = if self:space() <= 0 then "Full" elseif running then "Active" elseif self.automatic then "Waiting" else "Idle"
+	if self.lamp and self.model:GetAttribute("MachineStatus") ~= status then
+		self.model:SetAttribute("MachineStatus", status)
+		self.lamp.Color = statusColors[status]
+	end
+	if self.belt then
+		local visualSpeed = if running then speed else 0
+		if self.belt:GetAttribute("BeltSpeed") ~= visualSpeed then self.belt:SetAttribute("BeltSpeed", visualSpeed) end
+	end
 	local travel = speed * dt
 	table.clear(self.moveParts)
 	table.clear(self.moveFrames)
@@ -335,7 +371,8 @@ function Line.update(self: Service, dt: number)
 		can.distance += travel
 		if can.distance >= self.saleDistance then
 			local reward = Upgrades.stat(can.owner, "CanValue") * (1 + Upgrades.stat(can.owner, "SaleBonus") / 100)
-			Economy.sell(can.owner, math.floor(reward + 0.5))
+			local multiplier = if Product.isShiny(can.variant) then Config.ShinySaleMultiplier else 1
+			Economy.sell(can.owner, math.floor(reward * multiplier + 0.5))
 			local sound = Presentation.sound(self.sellZone, "Sale", 0.18)
 			if sound then sound:Play() end
 			Presentation.burst(self.sellZone, "SaleSprite", self.sellZone.Color)
@@ -358,7 +395,9 @@ function Line.update(self: Service, dt: number)
 	end
 
 	local rate = Upgrades.stat(batch.owner, if self.automatic then "AutoProcessRate" else "ProcessRate")
-	local work = rate * dt
+	local isShiny = Product.isShiny(Variants.nextId(batch.variants))
+	local bonus = if isShiny then Upgrades.stat(batch.owner, "ShinyProcess") / 100 else 0
+	local work = rate * (1 + bonus) * dt
 	self.progress = math.min(1 + work, self.progress + work)
 	if self.progress < 1 or self.spacingRemaining > 0 then
 		return
@@ -368,6 +407,7 @@ function Line.update(self: Service, dt: number)
 	local variant = Variants.takeOne(batch.variants)
 	can.Name = "Can"
 	can:SetAttribute("ResourceVariant", variant)
+	can:SetAttribute("Shiny", isShiny)
 	can.Shape = Enum.PartType.Cylinder
 	can.Size = Config.CanSize
 	can.Color = Variants.color(variant)
@@ -383,6 +423,8 @@ function Line.update(self: Service, dt: number)
 	end
 	can.Parent = self.model
 	table.insert(self.cans, { owner = batch.owner, part = can, distance = 0, variant = variant })
+	if self.press then self.press:SetAttribute("CycleAt", Workspace:GetServerTimeNow()) end
+	CollectionIndex.discover(batch.owner, "can_" .. variant)
 	Stats.record(batch.owner, "CanRate", 1)
 	local sound = Presentation.sound(self.processor, "Process", 0.15)
 	if sound then sound:Play() end

@@ -1,3 +1,26 @@
+## Extended development session
+
+### Phase 1 · Factory completion
+
+- Enabled the existing CF04 and CF05 model loaders in published servers. Missing or invalid assets use the existing geometry. ManualAssets imports, texture permissions and alignment require a Studio and published-server check.
+- Snapshots include manual and field vacuum claims in transit without changing the live inventory. Existing save shapes and variant IDs remain compatible.
+- Added local belt, roller, press and turret motion, processor status lamps, a hopper fill gauge and procedural dispatch and sale scanner details. The turret uses a separated procedural head and base.
+- Rojo build and Luau compilation passed. The production fixture checks repeat snapshots during suction, parcel reservations, variants and sales on two lanes. A model-loader fixture verified simulated non-Studio loading, the conveyor deck fit, processor origin, texture preservation and missing-template fallbacks. Live visual alignment and published asset access remain open.
+
+### Phases 2–5 · Survival, combat and progression
+
+- Added server-owned health, delayed regeneration, safe arena boundaries, protection windows and damage knockback. The existing respawn flow keeps the wallet and plot active. Five hostile attack patterns and the golden slime's evasion run through the existing creature simulation. Concurrent telegraphs are capped per plot.
+- Added dodge, attack anticipation, damage numbers, and player health and damage feedback. Retained the existing slime movement and death animation, hit health bar, and weapon FX. The ranged slime shot travels toward the warned location and resolves damage at that location.
+- Added 47 ranked upgrades and three other upgrades across the current branches. Rank IDs use the existing purchased-upgrade save format. The interface displays rank and next-rank information, costs, requirements and maxed ranks. Pets and Bosses branches await gameplay consumers.
+
+### Phases 6–8 · Shiny production, collections and prestige
+
+- Added shiny resource IDs through the complete production chain. The shiny press increases processing speed for shiny inputs. It does not reroll ordinary inputs or saved cans.
+- Added persistent slime and can discovery categories, completion, and one-time milestone rewards. Saves accept version 1 records and write version 2. Version 2 server rollbacks require a compatible reader.
+- Added confirmed prestige resets and two permanent perks. The existing leased final-save transaction writes the reset and credit together. Rejoin after the save result to start a clean plot. Collections and claimed rewards survive prestige.
+- Offline fixtures passed for both production lanes, vacuum claims during snapshots, shiny payout, one-time collection rewards, ranked purchases, and a committed prestige write with a lost acknowledgement. Survival checks covered warning and avoidance, safe zones, protection, dodge limits, regeneration and rank-derived stats. Studio GUI interaction, crowd performance, actual asset import and live DataStore behavior remain unverified.
+- Next, verify the manual and both automatic lines with CF04 and CF05 imported, cash out regular and shiny cans, test a two-player arena and mobile controls, and confirm a prestige reset in the separate Studio DataStore scope. Pets, shared bosses and mastery remain the next phases after those checks.
+
 ## Factory asset-detail batch
 
 Added tank housings, supports, static bubbles, pressure displays and controls; added screen artwork to consoles, fan blades, vent fasteners, rack bracing, a workbench drawer, window sills, door motors, column plinths and beam flanges. Added a containment safety sign. The existing layout test reports 1,156 static parts and four local lights per plot with sampled arena and production routes clear. Rojo build, Luau compilation, variant-flow and visual-polish fixtures passed. Live Studio appearance, sign readability, visitor navigation, and multiplayer profiling remain pending.

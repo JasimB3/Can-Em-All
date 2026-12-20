@@ -3,7 +3,11 @@
 local Config = require(script.Parent.Config.Persistence)
 local Variants = require(script.Parent.ResourceVariants)
 
+export type CollectionData = { found: { [string]: boolean }, claimed: { [string]: boolean } }
+export type PrestigeData = { count: number, credits: number, perks: { [string]: boolean } }
 export type Data = {
+	prestige: PrestigeData?,
+	collection: CollectionData?,
 	money: number,
 	storage: number,
 	upgrades: { string },
@@ -19,7 +23,7 @@ export type Lease = { token: string, expires: number }
 export type Record = { version: number, data: Data, lease: Lease?, lastWrite: string? }
 
 local Schema = {}
-Schema.Version = 1
+Schema.Version = 2
 
 function Schema.new(): Data
 	return { money = 0, storage = 0, upgrades = {}, manualWork = 0, hopper = 0, autoWork = {} }
@@ -42,6 +46,20 @@ local function variantCounts(value: any, total: number): Variants.Counts?
 		Variants.credit(counts, key, amount)
 	end
 	return if remaining == 0 then counts else nil
+end
+
+local function collectionFlags(value: any): { [string]: boolean }?
+	if typeof(value) ~= "table" then return nil end
+	local flags: { [string]: boolean } = {}
+	local count = 0
+	for id, flag in value do
+		count += 1
+		if count > 2048 or typeof(id) ~= "string" or #id > 60 or not id:match("^[%w_]+$") or flag ~= true then
+			return nil
+		end
+		flags[id] = true
+	end
+	return flags
 end
 
 local function decodeData(value: any): Data?
@@ -93,7 +111,24 @@ local function decodeData(value: any): Data?
 		if not counts then return nil end
 		autoVariants[i] = counts
 	end
+	local collection: CollectionData? = nil
+	if value.collection ~= nil then
+		if typeof(value.collection) ~= "table" then return nil end
+		local found, claimed = collectionFlags(value.collection.found), collectionFlags(value.collection.claimed)
+		if not found or not claimed then return nil end
+		collection = { found = found, claimed = claimed }
+	end
+	local prestige: PrestigeData? = nil
+	if value.prestige ~= nil then
+		local record = value.prestige
+		if typeof(record) ~= "table" or not isCount(record.count) or not isCount(record.credits) then return nil end
+		local perks = collectionFlags(record.perks)
+		if not perks then return nil end
+		prestige = { count = record.count, credits = record.credits, perks = perks }
+	end
 	return {
+		prestige = prestige,
+		collection = collection,
 		money = value.money, storage = value.storage, upgrades = ids,
 		manualWork = value.manualWork, hopper = value.hopper, autoWork = work,
 		storageVariants = storageVariants, manualVariants = manualVariants,
@@ -105,7 +140,7 @@ function Schema.read(raw: any): (Record?, string?)
 	if raw == nil then
 		return { version = Schema.Version, data = Schema.new() }, nil
 	end
-	if typeof(raw) ~= "table" or raw.version ~= Schema.Version then
+	if typeof(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= Schema.Version) then
 		return nil, "unsupported save version"
 	end
 	local data = decodeData(raw.data)

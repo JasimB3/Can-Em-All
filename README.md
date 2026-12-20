@@ -66,7 +66,7 @@ The field vacuum takes nearby ground drops into the workshop hopper. The transpo
 
 Each player spawns in their own factory. Walk across the connecting pavement to visit other factories. Their creatures, drops, intake, and production remain owner-only. Set `AllowVisitors` to false to return visitors to their own plot. Set `MaxPlayers` in `src/shared/PlotConfig.luau` and match it in the published experience's server settings. Creature population is configured separately per plot.
 
-Published servers save automatically using Roblox DataStoreService. Saves contain money, handheld storage, earned upgrade IDs, and accepted factory work. The upgrade IDs restore weapons, creature unlocks, and machinery. Queued inputs, hopper stock, transport reservations, and unsold cans resume as work after rejoining. Live creatures, ground drops, and pickups still in suction flight reset. Studio dev money toggles and HUD rate samples are session-only.
+Published servers save automatically using Roblox DataStoreService. Saves contain money, handheld storage, earned upgrade IDs, and accepted factory work. The upgrade IDs restore weapons, creature unlocks, and machinery. Queued inputs, hopper stock, transport reservations, and unsold cans resume as work after rejoining. Live creatures and unclaimed ground drops reset. Manual and automatic crystals already claimed by suction are included in the respective storage snapshots. Studio dev money toggles and HUD rate samples are session-only.
 
 Studio Play in a published experience uses the separate `studio-test` DataStore scope by default. Open the published place in Studio and enable **Game Settings → Security → Enable Studio Access to API Services**. Unpublished local files use memory and reset when Play stops. You can also select memory explicitly with `StudioUsesDataStore = false` in `src/server/Config/Persistence.luau`.
 
@@ -82,7 +82,17 @@ During Studio **Play**, press **Left Alt** to free the cursor, then click **Infi
 
 In the skill tree, scroll the right-hand details panel to **Studio testing** and click **Max Automation** or another branch. Each button grants every upgrade in that branch to your test player without spending money. You can max branches independently and immediately test their unlocks. To start over, click **Wipe my test save** in the same section, then **Confirm wipe and exit** within six seconds. This clears your Studio money, storage, unlocks, and factory work. After confirmation of the save, stop and restart Play.
 
+## Survival, collections and prestige
+
+Use **Q**, gamepad **B**, or the mobile **Dodge** button in your creature arena. Stay outside a slime's marked attack area to avoid damage. Health regenerates after a delay and slimes cannot damage you in the production aisles. Death respawns your character and keeps factory progress.
+
+The **Collection** button opens the index. Defeat regular and shiny slimes and produce their cans to fill it. Claim each discovery milestone once. Shiny crystals retain their type in both vacuums, storage, transport and processing. The Shiny Press speeds up shiny production and shiny cans use the configured sale multiplier.
+
+The **Prestige** panel shows the cash requirement and permanent perks. Confirming a reset saves the new prestige level and asks you to rejoin. Money, storage, regular upgrades, weapons and unfinished factory work reset. Collections, claimed rewards and prestige perks carry over. Studio uses its separate test data scope. The infinite-money toggle does not count toward prestige eligibility.
+
 ## Studio smoke test
+
+Run `lune run tests/production.luau` `lune run tests/survival.luau`, and `lune run tests/machine_assets.luau` from the repository root for the offline regression fixtures.
 
 - Verify the camera starts in first person and stays there when zooming out. Verify the sword appears in the character’s hand and the reticle appears while Sword is equipped. Swing at empty space and check that the sword strikes and returns to its resting pose. Unequip mid-swing, then re-equip and check the resting pose.
 - Watch green blocks appear inside the blue rectangle. They should remain inside it, pause between destinations, and settle at 40 by default. Expand **Workspace → Factories → Factory_<UserId> → Creatures** in the server view to inspect them.
@@ -107,7 +117,7 @@ In the skill tree, scroll the right-hand details panel to **Studio testing** and
 
 ## Conveyor visual integration
 
-The [CF-04 asset guide](assets/README.md) covers the editable Blender source, Roblox FBX, PBR maps, and a temporary Studio preview over the existing factory conveyors.
+The [CF-04 asset guide](assets/README.md) covers the editable Blender source, Roblox FBX, PBR maps, and installation of the conveyor visual for both Studio and published servers.
 
 ## Configuration
 

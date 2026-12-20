@@ -1,6 +1,5 @@
 --!strict
 
-local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Preview = {}
@@ -54,7 +53,7 @@ end
 
 
 function Preview.attach(placeholder: BasePart): boolean
-	if not RunService:IsStudio() or placeholder:FindFirstChild(overlayName) then
+	if placeholder:FindFirstChild(overlayName) then
 		return false
 	end
 
@@ -64,7 +63,7 @@ function Preview.attach(placeholder: BasePart): boolean
 	if not template or not template:IsA("Model") then
 		if not warnedMissing then
 			warnedMissing = true
-			warn("[CF04] Add the CF04_Conveyor model to ServerStorage.ManualAssets to enable the Studio preview.")
+			warn("[CF04] Add the CF04_Conveyor model to ServerStorage.ManualAssets to show the imported conveyor.")
 		end
 		return false
 	end
@@ -83,7 +82,7 @@ function Preview.attach(placeholder: BasePart): boolean
 
 	visual.Parent = placeholder
 	placeholder.Transparency = 1
-	print("[CF04] Studio preview attached to " .. placeholder:GetFullName())
+	print("[CF04] Conveyor visual attached to " .. placeholder:GetFullName())
 	return true
 end
 

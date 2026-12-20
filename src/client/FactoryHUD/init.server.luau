@@ -1,5 +1,6 @@
 --!strict
 
+require(script.MachineMotion)
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +21,8 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = 25
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
+require(script.SurvivalHUD).start(gui)
+require(script.PrestigeMenu).mount(gui, playerGui, player)
 
 local card = Instance.new("Frame")
 card.Name = "Balances"
@@ -80,6 +83,14 @@ cursorButton.Position = UDim2.fromOffset(10, 78)
 cursorButton.Text = "Free cursor  [Left Alt]"
 cursorButton.Parent = card
 require(script.Cursor).start(player, playerGui, cursorButton)
+task.spawn(function()
+	local index = player:WaitForChild("FactoryCollection", 25)
+	if index and index:IsA("Folder") then
+		require(script.CollectionMenu).mount(gui, index, function(opened)
+			playerGui:SetAttribute("FactoryCollectionOpen", opened)
+		end)
+	end
+end)
 require(script.ProductionPanel).mount(gui, player)
 
 local function update()

@@ -3,6 +3,7 @@
 local Workspace = game:GetService("Workspace")
 local Config = require(script.Parent.Config.Factory)
 local SourcedVisuals = require(script.Parent.SourcedVisuals)
+local Products = require(game:GetService("ReplicatedStorage").FactoryShared.ProductVariants)
 local Variants = require(script.Parent.ResourceVariants)
 
 type Pile = { part: Part, units: number }
@@ -33,14 +34,15 @@ local function createPart(position: Vector3, variant: string): Part
 	part.Position = position
 	part.Color = Variants.color(variant)
 	part:SetAttribute("ResourceVariant", variant)
-	part.Material = Enum.Material.Neon
+	local shiny = Products.isShiny(variant)
+	part.Material = if shiny then Enum.Material.Metal else Enum.Material.Neon
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanTouch = false
 	part.CanQuery = false
 	part.CastShadow = false
 	if SourcedVisuals.attach("SourcedResource", part, Config.ResourceSize, CFrame.identity,
-		part.Color, Enum.Material.SmoothPlastic) then
+		part.Color, if shiny then Enum.Material.Metal else Enum.Material.SmoothPlastic) then
 		part.Transparency = 1
 	end
 	return part

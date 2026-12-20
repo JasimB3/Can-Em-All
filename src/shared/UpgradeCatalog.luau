@@ -1,5 +1,9 @@
 --!strict
 
+local RankSeries = require(script.Parent.UpgradeRanks)
+
+export type Rank = { family: string, level: number, maximum: number }
+
 export type Unlock = { weapon: string?, variant: string?, machine: string?, weights: { [string]: number }? }
 
 export type Node = {
@@ -12,9 +16,12 @@ export type Node = {
 	position: Vector2,
 	branch: string,
 	unlock: Unlock?,
+	rank: Rank?,
+	prestige: number?,
 }
 
 local branches = {
+	{ id = "Survival", color = Color3.fromRGB(156, 217, 139) },
 	{ id = "Combat", color = Color3.fromRGB(226, 117, 109) },
 	{ id = "Vacuum", color = Color3.fromRGB(94, 195, 225) },
 	{ id = "Creatures", color = Color3.fromRGB(126, 208, 141) },
@@ -24,6 +31,17 @@ local branches = {
 }
 type Stat = { label: string, unit: string }
 local stats: { [string]: Stat } = table.freeze({
+	WeaponPower = { label = "All weapon damage", unit = "%" },
+	AttackSpeed = { label = "Weapon attack frequency", unit = "%" },
+	CriticalChance = { label = "Critical hit chance", unit = "%" },
+	CriticalPower = { label = "Critical hit damage", unit = "%" },
+	MaxHealth = { label = "Maximum health", unit = " HP" },
+	HealthRegen = { label = "Health regeneration", unit = " HP/s" },
+	WalkSpeed = { label = "Walk speed", unit = " studs/s" },
+	Resistance = { label = "Slime damage resistance", unit = "%" },
+	DashCooldown = { label = "Dodge cooldown", unit = " s" },
+	ShinyChance = { label = "Shiny spawn chance", unit = "%" },
+	ShinyProcess = { label = "Shiny can processing speed", unit = "%" },
 	MeleeDamage = { label = "Melee damage", unit = " damage" },
 	MeleeRange = { label = "Melee reach", unit = " studs" },
 	MeleeCooldown = { label = "Swing cooldown", unit = " s" },
@@ -57,9 +75,9 @@ local stats: { [string]: Stat } = table.freeze({
 local list: { Node } = {}
 local byId: { [string]: Node } = {}
 local function add(branch: string, id: string, name: string, description: string, price: number,
-	x: number, y: number, requires: { string }, effects: { [string]: number }, unlock: Unlock?)
+	x: number, y: number, requires: { string }, effects: { [string]: number }, unlock: Unlock?, rank: Rank?, prestige: number?)
 	local node = table.freeze({
-		branch = branch, id = id, name = name, description = description, price = price,
+		branch = branch, id = id, name = name, description = description, price = price, rank = rank, prestige = prestige,
 		position = Vector2.new(x, y), requires = table.freeze(requires), effects = table.freeze(effects), unlock = if unlock then table.freeze(unlock) else nil,
 	})
 	assert(not byId[id], "Duplicate upgrade " .. id)
@@ -123,6 +141,23 @@ add("Automation", "auto_processor", "Automatic Processor", "Open the first proce
 add("Automation", "fast_dispatch", "Fast Dispatch", "Move more parcels through the transport lanes.", 160, 774, 1275, { "auto_transport", "larger_hopper" }, { TransportSpeed = 8, TransportRate = 1.2 })
 add("Automation", "parallel_processor", "Parallel Processors", "Install a second processor with its own conveyor.", 195, 992, 1185, { "auto_processor" }, {}, { machine = "parallel" })
 add("Automation", "auto_press_tuning", "Press Tuning", "Increase each automatic line's production, queue, and belt speed.", 230, 1210, 1230, { "parallel_processor", "fast_dispatch" }, { AutoProcessRate = 1.6, AutoQueueCapacity = 12, AutoBeltSpeed = 4 })
+
+add("Creatures", "shiny_lure", "Shiny Lure", "Increase the chance of shiny slimes in your plot.", 240, 1880, 570, { "prismatic_lures" }, { ShinyChance = 2 })
+add("Factory", "shiny_press", "Shiny Press", "Process shiny crystals faster while keeping their variant.", 265, 990, 790, { "production_line", "shiny_lure" }, { ShinyProcess = 35 })
+
+add("Economy", "prestige_trade", "Veteran Trade", "Increase the base sale value of every can.", 550, 990, 1010, { "market_leader" }, { CanValue = 2 }, nil, nil, 1)
+
+for _, series in RankSeries do
+	for level = 1, series.ranks do
+		local id = series.id .. "_" .. level
+		local requirements = if level == 1 then table.clone(series.requires) else { series.id .. "_" .. (level - 1) }
+		add(series.branch, id, series.name .. " " .. level, series.description,
+			math.floor(series.price * series.growth ^ (level - 1) + 0.5),
+			series.x + (level - 1) * 218, series.y, requirements,
+			{ [series.stat] = series.increment }, nil,
+			table.freeze({ family = series.id, level = level, maximum = series.ranks }))
+	end
+end
 
 return table.freeze({
 	Branches = table.freeze(branches),

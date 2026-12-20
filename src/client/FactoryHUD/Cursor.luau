@@ -13,6 +13,8 @@ function Cursor.start(player: Player, playerGui: PlayerGui, button: TextButton)
 
 	local function update()
 		local free = unlocked or playerGui:GetAttribute("FactorySkillTreeOpen") == true
+			or playerGui:GetAttribute("FactoryCollectionOpen") == true
+			or playerGui:GetAttribute("FactoryPrestigeOpen") == true
 			or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() ~= nil
 		if free ~= previous then
 			previous = free

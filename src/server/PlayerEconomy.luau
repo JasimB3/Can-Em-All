@@ -103,14 +103,19 @@ function Economy.trySpend(player: Player, amount: number): boolean
 	return true
 end
 
-function Economy.sell(player: Player, reward: number)
+function Economy.creditMoney(player: Player, reward: number): number
 	local balance = balances[player]
 	if balance then
 		local credited = math.min(reward, Persistence.MaxInteger - balance.money)
 		balance.money += credited
-		Stats.record(player, "MoneyRate", credited)
 		player:SetAttribute("Money", balance.money)
+		return credited
 	end
+	return 0
+end
+
+function Economy.sell(player: Player, reward: number)
+	Stats.record(player, "MoneyRate", Economy.creditMoney(player, reward))
 end
 
 return Economy

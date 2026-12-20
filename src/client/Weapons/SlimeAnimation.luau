@@ -113,8 +113,10 @@ local function pose(entry: Entry, visual: Visual, now: number)
 	local breathing = math.sin((now * 0.72 + entry.phase) * math.pi * 2) * profile.breathe
 	local hit = 1 - math.clamp((now - entry.hitAt) / HIT_TIME, 0, 1)
 	local death = if entry.deathAt then math.clamp((now - entry.deathAt) / DEATH_TIME, 0, 1) else 0
+	local attackUntil = root:GetAttribute("AttackUntil")
+	local windingUp = typeof(attackUntil) == "number" and attackUntil > workspace:GetServerTimeNow()
 	local vertical = math.max(0.04, (1 + breathing * (1 - moving * 0.6)
-		+ moving * (takeoff * 0.12 - landing * profile.compress) - hit * 0.20) * (1 - death)^2)
+		+ moving * (takeoff * 0.12 - landing * profile.compress) - hit * 0.20 - (if windingUp then 0.19 else 0)) * (1 - death)^2)
 	local lateral = (1 + (1 - math.min(vertical, 1.2)) * 0.30) * (1 - death * 0.95)
 	local scale = Vector3.new(lateral, vertical, lateral)
 	local size = visual.body.size * scale
@@ -166,7 +168,7 @@ function SlimeAnimation.start()
 		local variant = item:GetAttribute("Variant")
 		local id = if typeof(variant) == "string" then variant else "common"
 		local health = item:GetAttribute("Health")
-		entries[item] = { root = item, profile = profiles[id] or profiles.common, golden = id == "golden",
+		entries[item] = { root = item, profile = profiles[id] or profiles.common, golden = id == "golden" or item:GetAttribute("Shiny") == true,
 			phase = random:NextNumber(), last = os.clock(), position = item.Position, velocity = Vector3.zero,
 			facing = CFrame.identity, health = if typeof(health) == "number" then health else math.huge, hitAt = -math.huge }
 	end

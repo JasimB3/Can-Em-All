@@ -1,6 +1,5 @@
 --!strict
 
-local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Preview = {}
@@ -21,16 +20,17 @@ local function style(part: BasePart)
 end
 
 function Preview.attach(parent: Model, floor: Vector3): boolean
-	if not RunService:IsStudio() or parent:FindFirstChild("CF05_Industrial_Processor_Hopper") then
+	if parent:FindFirstChild("CF05_Industrial_Processor_Hopper") then
 		return false
 	end
 	local folder = ServerStorage:FindFirstChild("ManualAssets")
 	local template = (folder and folder:FindFirstChild("CF05_Industrial_Processor_Hopper"))
 		or ServerStorage:FindFirstChild("CF05_Industrial_Processor_Hopper")
-	if not template or not template:IsA("Model") then
+	if not template or not template:IsA("Model") or not template.Archivable
+		or not template:FindFirstChildWhichIsA("BasePart", true) then
 		if not warned then
 			warned = true
-			warn("[CF05] Add CF05_Industrial_Processor_Hopper to ServerStorage.ManualAssets to enable the Studio processor visual.")
+			warn("[CF05] Add CF05_Industrial_Processor_Hopper to ServerStorage.ManualAssets to enable the imported processor visual.")
 		end
 		return false
 	end
@@ -42,7 +42,9 @@ function Preview.attach(parent: Model, floor: Vector3): boolean
 			item.CanCollide = false
 			item.CanTouch = false
 			item.CanQuery = false
-			style(item)
+			if not item:IsA("MeshPart") or (item.TextureID == "" and not item:FindFirstChildOfClass("SurfaceAppearance")) then
+				style(item)
+			end
 		end
 	end
 	-- Blender exports this asset with Z-up coordinates. Roblox gameplay uses

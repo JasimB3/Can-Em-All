@@ -8,6 +8,7 @@ local ArenaConfig = require(script.Parent.Config.Arena)
 local AutomationConfig = require(script.Parent.Config.Automation)
 local FactoryConfig = require(script.Parent.Config.Factory)
 local Arena = require(script.Parent.Arena)
+local Survival = require(script.Parent.SurvivalService)
 local CreatureService = require(script.Parent.CreatureService)
 local WeaponService = require(script.Parent.WeaponService)
 local ResourceDrops = require(script.Parent.ResourceDrops)
@@ -15,12 +16,14 @@ local VacuumService = require(script.Parent.VacuumService)
 local FactoryLine = require(script.Parent.FactoryLine)
 local Automation = require(script.Parent.AutomationService)
 local Access = require(script.Parent.PlotAccess)
+local CollectionIndex = require(script.Parent.CollectionIndex)
 local Economy = require(script.Parent.PlayerEconomy)
 local Upgrades = require(script.Parent.UpgradeService)
+local Prestige = require(script.Parent.PrestigeService)
 local Schema = require(script.Parent.ProfileSchema)
 
 export type Plot = {
-	root: Folder, center: Vector3, spawn: SpawnLocation,
+	survival: Survival.Service, root: Folder, center: Vector3, spawn: SpawnLocation,
 	creatures: CreatureService.Service, weapons: WeaponService.Runtime, vacuum: VacuumService.Service,
 	line: FactoryLine.Service, automation: Automation.Service,
 }
@@ -59,7 +62,9 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 	local ok, plot = pcall(function(): Plot
 		Environment.build(root, center)
 		local drops = ResourceDrops.new(root, center.Y)
-		local creatures = CreatureService.new(creatureFolder, center, player, function(position, killer, creatureYield, variant)
+		local survival = Survival.new(player, center)
+		local creatures = CreatureService.new(creatureFolder, center, player, survival, function(position, killer, creatureYield, variant)
+			if killer then CollectionIndex.discover(killer, "slime_" .. variant) end
 			local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature
 			drops:add(position, creatureYield + bonus, nil, variant)
 		end)
@@ -69,7 +74,7 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 		automation:activate(player)
 		automation:restore(data.hopper, data.autoWork, data.hopperVariants, data.autoVariants)
 		return {
-			root = root, center = center, spawn = spawn, creatures = creatures,
+			survival = survival, root = root, center = center, spawn = spawn, creatures = creatures,
 			weapons = WeaponService.new(combat, creatures, root, player, center),
 			vacuum = VacuumService.new(player, center, drops), line = line, automation = automation,
 		}
@@ -84,8 +89,10 @@ end
 
 function Plots.snapshot(player: Player, plot: Plot): Schema.Data
 	local money, storage, storageVariants = Economy.snapshot(player)
+	storage += plot.vacuum:snapshotFlights(storageVariants)
 	local hopper, autoWork, hopperVariants, autoVariants = plot.automation:snapshot()
 	return {
+		collection = CollectionIndex.snapshot(player), prestige = Prestige.snapshot(player),
 		money = money, storage = storage, upgrades = Upgrades.snapshot(player),
 		manualWork = plot.line:work(), hopper = hopper, autoWork = autoWork,
 		storageVariants = storageVariants, manualVariants = plot.line:workVariants(),

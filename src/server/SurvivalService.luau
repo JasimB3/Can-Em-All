@@ -1,0 +1,97 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Plot = require(ReplicatedStorage.FactoryShared.PlotConfig)
+local Arena = require(script.Parent.Config.Arena)
+local Upgrades = require(script.Parent.UpgradeService)
+local Config = require(script.Parent.Config.Survival)
+
+local Survival = {}
+Survival.__index = Survival
+
+function Survival.new(owner: Player, center: Vector3)
+	local sight = RaycastParams.new()
+	sight.RespectCanCollide = true
+	sight.CollisionGroup = Plot.QueryGroup
+	return setmetatable({
+		owner = owner, center = center, sight = sight,
+		character = nil :: Model?, humanoid = nil :: Humanoid?,
+		lastHit = -math.huge, protectedUntil = 0, nextDash = 0,
+	}, Survival)
+end
+
+export type Service = typeof(Survival.new(nil :: any, Vector3.zero))
+
+function Survival.spawn(self: Service, character: Model, humanoid: Humanoid)
+	self.character, self.humanoid = character, humanoid
+	self.lastHit, self.nextDash = -math.huge, 0
+	self.protectedUntil = os.clock() + Config.RespawnProtection
+	local maximum = Upgrades.stat(self.owner, "MaxHealth")
+	humanoid.MaxHealth, humanoid.Health = maximum, maximum
+	humanoid.WalkSpeed = Upgrades.stat(self.owner, "WalkSpeed")
+end
+
+function Survival.inArena(self: Service, position: Vector3): boolean
+	local offset = position - self.center
+	return math.abs(offset.X) <= Arena.Size.X / 2 - Config.ArenaInset
+		and math.abs(offset.Z) <= Arena.Size.Y / 2 - Config.ArenaInset
+		and offset.Y >= 0 and offset.Y <= Config.ArenaHeight
+end
+
+function Survival.target(self: Service): BasePart?
+	local character, humanoid = self.character, self.humanoid
+	if not character or character ~= self.owner.Character or not humanoid or humanoid.Health <= 0 then return nil end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") and self:inArena(root.Position) then root else nil
+end
+
+function Survival.clear(self: Service, from: Vector3, toward: Vector3): boolean
+	return Workspace:Raycast(from, toward - from, self.sight) == nil
+end
+
+function Survival.damage(self: Service, root: BasePart, amount: number, origin: Vector3, knockback: number): boolean
+	local now = os.clock()
+	if now < self.protectedUntil or self:target() ~= root or not self:clear(origin, root.Position) then return false end
+	local humanoid = assert(self.humanoid)
+	local before = humanoid.Health
+	humanoid:TakeDamage(amount * (1 - math.clamp(Upgrades.stat(self.owner, "Resistance"), 0, 75) / 100))
+	if humanoid.Health >= before then return false end
+	self.lastHit = now
+	self.protectedUntil = now + Config.HitProtection
+	local away = (root.Position - origin) * Vector3.new(1, 0, 1)
+	if knockback > 0 and away.Magnitude > 0.05 and humanoid.Health > 0 then
+		root:ApplyImpulse((away.Unit * knockback + Vector3.yAxis * 3) * root.AssemblyMass)
+	end
+	return true
+end
+
+function Survival.update(self: Service, dt: number)
+	local humanoid = self.humanoid
+	if not humanoid or self.character ~= self.owner.Character or humanoid.Health <= 0 then return end
+	local maximum = Upgrades.stat(self.owner, "MaxHealth")
+	if humanoid.MaxHealth ~= maximum then
+		local health = humanoid.Health + math.max(0, maximum - humanoid.MaxHealth)
+		humanoid.MaxHealth = maximum
+		humanoid.Health = math.min(maximum, health)
+	end
+	local speed = Upgrades.stat(self.owner, "WalkSpeed")
+	if humanoid.WalkSpeed ~= speed then humanoid.WalkSpeed = speed end
+	if humanoid.Health < maximum and os.clock() - self.lastHit >= Config.RegenDelay then
+		humanoid.Health = math.min(maximum, humanoid.Health + Upgrades.stat(self.owner, "HealthRegen") * dt)
+	end
+end
+
+function Survival.dash(self: Service)
+	local now = os.clock()
+	local root = self:target()
+	if not root or now < self.nextDash then return end
+	local direction = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if direction.Magnitude < 0.01 then return end
+	self.nextDash = now + math.max(Config.MinimumDashCooldown, Upgrades.stat(self.owner, "DashCooldown"))
+	self.protectedUntil = math.max(self.protectedUntil, now + Config.DashProtection)
+	local speed = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = direction.Unit * Config.DashSpeed + Vector3.yAxis * speed.Y
+end
+
+return Survival

@@ -7,6 +7,8 @@ Players.CharacterAutoLoads = false
 
 local PlotConfig = require(ReplicatedStorage.FactoryShared.PlotConfig)
 local FactoryConfig = require(script.Parent.Config.Factory)
+local Prestige = require(script.Parent.PrestigeService)
+local CollectionIndex = require(script.Parent.CollectionIndex)
 local Economy = require(script.Parent.PlayerEconomy)
 local Upgrades = require(script.Parent.UpgradeService)
 local WeaponInventory = require(script.Parent.WeaponInventory)
@@ -56,6 +58,35 @@ Upgrades.start(upgrade, function(player, node)
 	end
 end)
 
+local collection = ReplicatedStorage:WaitForChild("FactoryCollectionClaim") :: RemoteEvent
+collection.OnServerEvent:Connect(function(player, id)
+	if activePlot(player) then CollectionIndex.claim(player, id) end
+end)
+
+local prestige = ReplicatedStorage:WaitForChild("FactoryPrestige") :: RemoteEvent
+prestige.OnServerEvent:Connect(function(player, action, value)
+	local plot = activePlot(player)
+	if not plot then return end
+	if action == "perk" then
+		prestige:FireClient(player, Prestige.buy(player, value))
+	elseif action == "reset" then
+		prestige:FireClient(player, Prestige.reset(player, value, function()
+			return Plots.snapshot(player, plot)
+		end, function(saved)
+			if player.Parent == Players then
+				player:Kick(if saved then "Prestige saved. Rejoin to start your new factory."
+					else "Prestige save could not be confirmed. Rejoin to check your progress.")
+			end
+		end))
+	end
+end)
+
+local dash = ReplicatedStorage:WaitForChild("FactoryDash") :: RemoteEvent
+dash.OnServerEvent:Connect(function(player)
+	local plot = activePlot(player)
+	if plot then plot.survival:dash() end
+end)
+
 combat.OnServerEvent:Connect(function(player: Player, action: unknown, direction: unknown)
 	local plot = activePlot(player)
 	if plot then plot.weapons:handle(player, action, direction) end
@@ -91,6 +122,8 @@ local function remove(player: Player, reason: string?)
 		plot.root:Destroy()
 	end
 	Upgrades.remove(player)
+	CollectionIndex.remove(player)
+	Prestige.remove(player)
 	Economy.remove(player)
 	table.insert(available, entry.slot)
 end
@@ -135,7 +168,9 @@ local function join(player: Player)
 
 	local ok, failure = pcall(function()
 		Economy.load(player, data.money, data.storage, data.storageVariants)
+		CollectionIndex.load(player, data.collection)
 		Upgrades.load(player, data.upgrades)
+		Prestige.load(player, data.prestige)
 		local plot = Plots.create(player, slot, data, combat, deposit)
 		entry.plot = plot
 		Profiles.attach(player, function()
@@ -169,6 +204,8 @@ local function join(player: Player)
 		task.spawn(function()
 			local humanoid = character:WaitForChild("Humanoid", 10)
 			if humanoid and humanoid:IsA("Humanoid") and entries[player] == entry and player.Character == character then
+				local plot = entry.plot
+				if plot then plot.survival:spawn(character, humanoid) end
 				table.insert(entry.characterConnections, humanoid.Died:Once(function()
 					task.delay(Players.RespawnTime, function()
 						if player.Character == character or player.Character == nil then
@@ -206,6 +243,7 @@ RunService.Heartbeat:Connect(function(dt)
 	for player in entries do
 		local plot = activePlot(player)
 		if not plot then continue end
+		plot.survival:update(dt)
 		plot.creatures:update(dt)
 		plot.weapons:update(dt)
 		if factoryStep then

@@ -1,6 +1,7 @@
 --!strict
 
 local Plot = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 local Arena = require(script.Parent.Config.Arena)
 local Config = require(script.Parent.Config.Automation)
@@ -90,7 +91,15 @@ local function createStation(self: Service, player: Player): Station
 
 	local turret = part(model, "Turret", Vector3.new(1.8, 1.6, 1.8), field + Vector3.new(0, 0.8, 0),
 		Color3.fromRGB(227, 159, 91), false)
-	SourcedVisuals.replace("SourcedTurret", turret, Enum.Material.Metal)
+	turret.Transparency = 1
+	local base = part(model, "TurretBase", Vector3.new(1.9, 0.55, 1.9), turret.Position - Vector3.yAxis * 0.53,
+		FactoryPaint.Structure, false)
+	base.Shape = Enum.PartType.Cylinder
+	base.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+	local head = part(turret, "TurretHead", Vector3.new(1.15, 0.75, 1.0), turret.Position + Vector3.yAxis * 0.16,
+		FactoryPaint.UpperWall, false)
+	part(head, "Barrel", Vector3.new(0.42, 0.4, 1.45), head.Position - Vector3.zAxis * 0.65, FactoryPaint.Structure, false)
+	CollectionService:AddTag(head, "FactoryTurretHead")
 	local flash = part(model, "TurretTracer", Vector3.one * 0.1, field, Color3.fromRGB(255, 205, 123), false)
 	flash.Material, flash.Transparency = Enum.Material.Neon, 1
 
@@ -137,7 +146,12 @@ function Automation.activate(self: Service, player: Player)
 		station.hopper = part(station.model, "Hopper", Vector3.new(2.6, 1.6, 2.6),
 			station.plot + Config.HopperOffset, Color3.fromRGB(70, 151, 178), false)
 		station.hopper:SetAttribute("StoredResources", station.stock)
-		SourcedVisuals.replace("SourcedParcel", station.hopper, Enum.Material.Metal)
+		station.hopper.Color = FactoryPaint.Structure
+		for _, side in { -1, 1 } do
+			part(station.hopper, "HopperBrace", Vector3.new(0.2, 1.65, 2.55),
+				station.hopper.Position + Vector3.xAxis * side * 1.25, FactoryPaint.UpperWall, false)
+		end
+		CollectionService:AddTag(station.hopper, "FactoryStorageHopper")
 		part(station.model, "WorkshopPad", Config.PlotSize,
 			station.plot - Vector3.new(0, Config.PlotSize.Y / 2, 0), FactoryPaint.FactoryFloor, true)
 	end
@@ -145,6 +159,12 @@ function Automation.activate(self: Service, player: Player)
 		local position = station.plot + Config.HopperOffset + Vector3.new(1.4, 0, 0)
 		station.dispatch = part(station.model, "Dispatch", Vector3.new(1, 0.45, 1.15), position, turquoise, false)
 		SourcedVisuals.replace("SourcedTransportRail", station.dispatch, Enum.Material.Metal)
+		part(station.dispatch, "DispatchScanner", Vector3.new(1.0, 0.3, 0.25),
+			position + Vector3.new(0, 0.85, -0.5), FactoryPaint.Structure, false)
+		for _, side in { -1, 1 } do
+			part(station.dispatch, "ScannerStand", Vector3.new(0.15, 0.8, 0.25),
+				position + Vector3.new(side * 0.42, 0.48, -0.5), FactoryPaint.Structure, false)
+		end
 	end
 	if station.dispatch and Upgrades.hasMachine(player, "processor") and #station.lanes == 0 then
 		addLane(station, player)
@@ -174,7 +194,11 @@ function Automation.snapshot(self: Service): (number, { number }, Variants.Count
 		if transit then Variants.merge(counts, transit) end
 		types[i] = counts
 	end
-	return station.stock, work, table.clone(station.stockVariants), types
+	local stockVariants = table.clone(station.stockVariants)
+	for _, flight in station.flights do
+		Variants.credit(stockVariants, Variants.id(flight.part:GetAttribute("ResourceVariant")), 1)
+	end
+	return station.stock + #station.flights, work, stockVariants, types
 end
 
 function Automation.restore(self: Service, hopper: number, work: { number },
@@ -220,6 +244,8 @@ local function fireTurret(self: Service, player: Player, station: Station, now: 
 	end
 	if closest then
 		local finish = closest.Position
+		local head = station.turret:FindFirstChild("TurretHead")
+		if head then head:SetAttribute("TargetPosition", finish) end
 		self.creatures:damage(closest, Upgrades.stat(player, "TurretDamage"), origin, player)
 		local sound = Presentation.sound(station.turret, "Turret", 0.2)
 		if sound then sound:Play() end
@@ -337,6 +363,10 @@ function Automation.update(self: Service, dt: number)
 	for player, station in self.stations do
 		fireTurret(self, player, station, now)
 		updateVacuum(self, player, station, dt, now)
+		if station.hopper then
+			local capacity = Upgrades.stat(player, "HopperCapacity")
+			if station.hopper:GetAttribute("Capacity") ~= capacity then station.hopper:SetAttribute("Capacity", capacity) end
+		end
 		for _, lane in station.lanes do
 			lane.line:update(dt)
 		end

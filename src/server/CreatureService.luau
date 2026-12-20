@@ -11,6 +11,10 @@ local Config = require(script.Parent.Config.Creatures)
 local Upgrades = require(script.Parent.UpgradeService)
 local Definitions = require(ReplicatedStorage.FactoryShared.CreatureVariants)
 local FactoryConfig = require(script.Parent.Config.Factory)
+local Survival = require(script.Parent.SurvivalService)
+local Attacks = require(script.Parent.SlimeAttacks)
+local Combat = require(script.Parent.Config.Survival)
+local Product = require(ReplicatedStorage.FactoryShared.ProductVariants)
 local Variants = {}
 
 type Variant = {
@@ -39,6 +43,7 @@ end
 type Creature = {
 	part: Part,
 	variant: Variant,
+	productId: string,
 	health: number,
 	index: number,
 	position: Vector3,
@@ -46,12 +51,15 @@ type Creature = {
 	idleRemaining: number,
 	fleeRemaining: number,
 	fleeDirection: Vector3,
+	nextAttack: number,
+	windupUntil: number,
+	lungeTarget: Vector3?,
 }
 
 local CreatureService = {}
 CreatureService.__index = CreatureService
 
-function CreatureService.new(folder: Folder, center: Vector3, owner: Player, onDeath: ((Vector3, Player?, number, string) -> ())?)
+function CreatureService.new(folder: Folder, center: Vector3, owner: Player, survival: Survival.Service, onDeath: ((Vector3, Player?, number, string) -> ())?)
 	assert(Config.SpawnInterval > 0 and Config.SimulationStep > 0, "Intervals must be positive")
 	assert(Config.MaxSimulationDelta >= Config.SimulationStep, "Simulation delta must cover a step")
 	assert(Config.MaxPopulation >= 0 and Config.MaxPopulation % 1 == 0, "Population must be a nonnegative integer")
@@ -61,7 +69,7 @@ function CreatureService.new(folder: Folder, center: Vector3, owner: Player, onD
 
 	return setmetatable({
 		folder = folder, center = center, owner = owner,
-		onDeath = onDeath,
+		onDeath = onDeath, survival = survival, attacks = Attacks.new(survival, folder.Parent or folder),
 		weights = nil :: { [string]: number }?,
 		spawnTable = {} :: { { variant: Variant, threshold: number } },
 		totalWeight = 0,
@@ -75,7 +83,7 @@ function CreatureService.new(folder: Folder, center: Vector3, owner: Player, onD
 	}, CreatureService)
 end
 
-export type Service = typeof(CreatureService.new(nil :: any, Vector3.zero, nil :: any, nil))
+export type Service = typeof(CreatureService.new(nil :: any, Vector3.zero, nil :: any, nil :: any, nil))
 
 local function randomPosition(self: Service, variant: Variant): Vector3
 	return self.center + Vector3.new(self.random:NextNumber(-variant.halfX, variant.halfX),
@@ -113,11 +121,14 @@ end
 local function spawnCreature(self: Service)
 	local variant = selectVariant(self)
 	local position = randomPosition(self, variant)
+	local shiny = self.random:NextNumber() < Upgrades.stat(self.owner, "ShinyChance") / 100
+	local productId = if shiny then Product.shiny(variant.id) else variant.id
+	local color = if shiny then variant.color:Lerp(Color3.fromRGB(255, 240, 181), 0.28) else variant.color
 	local part = Instance.new("Part")
 	part.Name = if variant.id == "common" then "Creature" else variant.name .. " Creature"
 	part.Size = variant.size
 	part.Position = position
-	part.Color = variant.color
+	part.Color = color
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanTouch = false
@@ -125,23 +136,24 @@ local function spawnCreature(self: Service)
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
+	part:SetAttribute("Shiny", shiny)
 	CollectionService:AddTag(part, "FactorySlime")
 	-- The source slime looks along +X. Turn its face toward Roblox forward.
 	if SourcedVisuals.attach("SourcedCreature", part, variant.size, CFrame.Angles(0, math.pi / 2, 0),
-		variant.color, Enum.Material.SmoothPlastic) then
+		color, if shiny then Enum.Material.Metal else Enum.Material.SmoothPlastic) then
 		part.Transparency = 1
 	end
 
 	local creature = {
 		part = part,
-		variant = variant,
+		variant = variant, productId = productId,
 		health = variant.health,
 		index = #self.live + 1,
 		position = position,
 		destination = randomPosition(self, variant),
 		idleRemaining = 0,
 		fleeRemaining = 0,
-		fleeDirection = Vector3.zero,
+		fleeDirection = Vector3.zero, nextAttack = 0, windupUntil = 0, lungeTarget = nil,
 	}
 	self.live[creature.index] = creature
 	self.byPart[part] = creature
@@ -164,7 +176,7 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	creature.health -= amount
 	if creature.health > 0 then
 		part:SetAttribute("Health", creature.health)
-		if creature.variant.fleeDuration > 0 then
+		if creature.variant.id == "golden" and creature.variant.fleeDuration > 0 then
 			local away = creature.position - origin
 			local heading = Vector3.new(away.X, 0, away.Z)
 			if heading.Magnitude == 0 then
@@ -190,7 +202,7 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	part:SetAttribute("Health", 0)
 	Debris:AddItem(part, 0.30)
 	if self.onDeath then
-		self.onDeath(creature.position, killer, creature.variant.yield, creature.variant.id)
+		self.onDeath(creature.position, killer, creature.variant.yield, creature.productId)
 	end
 	return 0, creature.variant.health
 end
@@ -243,6 +255,54 @@ local function moveWandering(self: Service, creature: Creature, dt: number): boo
 	return true
 end
 
+local function moveCombat(self: Service, creature: Creature, target: BasePart, dt: number, now: number): boolean
+	local variant = creature.variant
+	local offset = (target.Position - creature.position) * Vector3.new(1, 0, 1)
+	local distance = offset.Magnitude
+	if distance > Combat.AggroRange then return false end
+	if distance < 0.05 then offset, distance = Vector3.xAxis * 0.05, 0.05 end
+	if variant.id == "golden" then
+		if distance > Combat.EvadeRange then return false end
+		creature.fleeDirection = -offset.Unit
+		creature.fleeRemaining = 0.25
+		moveFleeing(self, creature, dt)
+		return true
+	end
+	if now < creature.windupUntil then
+		local landing = creature.lungeTarget
+		if landing and creature.windupUntil - now <= Combat.LungeDuration then
+			local delta = (landing - creature.position) * Vector3.new(1, 0, 1)
+			local step = math.min(delta.Magnitude, Combat.LungeSpeed * dt)
+			if step > 0.01 then
+				local nextPosition = creature.position + delta.Unit * step - self.center
+				creature.position = self.center + Vector3.new(math.clamp(nextPosition.X, -variant.halfX, variant.halfX),
+					nextPosition.Y, math.clamp(nextPosition.Z, -variant.halfZ, variant.halfZ))
+			end
+		end
+		return true
+	end
+	creature.lungeTarget = nil
+	local attack = Combat.Attacks[variant.id]
+	if not attack then return false end
+	if now >= creature.nextAttack then
+		local nextAttack = self.attacks:begin(creature.part, variant.id, target, now)
+		if nextAttack then
+			creature.nextAttack, creature.windupUntil = nextAttack, now + attack.windup
+			if attack.kind == "lunge" then creature.lungeTarget = target.Position end
+			return true
+		end
+	end
+	if distance <= attack.reach * 0.72 then return true end
+
+	-- The creature field has no interior obstacles. Clamp every chase step to
+	-- its arena bounds and resume wandering when the owner leaves the field.
+	local travel = math.min(distance, variant.speed * dt)
+	local nextPosition = creature.position + offset.Unit * travel - self.center
+	creature.position = self.center + Vector3.new(math.clamp(nextPosition.X, -variant.halfX, variant.halfX),
+		nextPosition.Y, math.clamp(nextPosition.Z, -variant.halfZ, variant.halfZ))
+	return true
+end
+
 function CreatureService.update(self: Service, dt: number)
 	local openSlots = Upgrades.stat(self.owner, "Population") - #self.live
 	if openSlots > 0 then
@@ -259,7 +319,7 @@ function CreatureService.update(self: Service, dt: number)
 	end
 
 	self.movementElapsed += dt
-	if self.movementElapsed < Config.SimulationStep or #self.live == 0 then
+	if self.movementElapsed < Config.SimulationStep then
 		return
 	end
 
@@ -267,10 +327,12 @@ function CreatureService.update(self: Service, dt: number)
 	self.movementElapsed = 0
 	table.clear(self.moveParts)
 	table.clear(self.moveFrames)
+	local target, now = self.survival:target(), os.clock()
+	self.attacks:update(target, now)
 	for _, creature in self.live do
 		if creature.fleeRemaining > 0 then
 			moveFleeing(self, creature, elapsed)
-		elseif not moveWandering(self, creature, elapsed) then
+		elseif not (target and moveCombat(self, creature, target, elapsed, now)) and not moveWandering(self, creature, elapsed) then
 			continue
 		end
 
