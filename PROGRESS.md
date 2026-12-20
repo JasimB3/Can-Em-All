@@ -1,3 +1,7 @@
+## Factory environment detail pass
+
+Added raised wall panels and trim, heavier columns and doors, enclosed alternating skylights, overhead ductwork, perimeter equipment, arena safety markings, and warmer flooring. Rojo build passed. Studio visual and multiplayer testing remain pending.
+
 # Progress
 
 ## Milestone 1

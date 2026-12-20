@@ -34,7 +34,7 @@ local function ceiling(parent: Instance, center: Vector3, side: number, back: nu
 	for _, sign in { -1, 1 } do
 		local width = side - halfSkylight
 		Kit.part(parent, "Roof panel", Vector3.new(width, 0.46, span),
-			CFrame.new(cx + sign * (side + halfSkylight) / 2, y + 0.50, cz + middle), Paint.Roof, false)
+			CFrame.new(cx + sign * (side + halfSkylight) / 2, y + 0.50, cz + middle), Paint.Trim, false)
 		Kit.part(parent, "Skylight purlin", Vector3.new(0.82, 0.75, span),
 			CFrame.new(cx + sign * halfSkylight, y + 0.18, cz + middle), Paint.Structure, false)
 	end
@@ -61,7 +61,8 @@ local function ceiling(parent: Instance, center: Vector3, side: number, back: nu
 		if i < bays then
 			local pane = Kit.part(parent, "Skylight", Vector3.new(halfSkylight * 2, 0.22, span / bays - 0.8),
 				CFrame.new(cx, y + 0.6, cz + z + span / bays / 2), Paint.Window, false)
-			pane.Transparency = 0.61
+			pane.Transparency = 0.22
+			if i % 2 == 0 then pane.Color = Paint.Trim; pane.Transparency = 0 end
 		end
 	end
 end
@@ -87,6 +88,7 @@ local function pipeRun(parent: Instance, center: Vector3, side: number, back: nu
 		local p = center + Vector3.new(x, y, at)
 		Kit.bar(parent, "Cream pipe coupler", p - Vector3.zAxis * 0.32, p + Vector3.zAxis * 0.32,
 			diameter + 0.28, Paint.Trim, false, true)
+		Kit.part(parent, "Pipe mounting plate", Vector3.new(1.4, 0.3, 1.4), CFrame.new(p + Vector3.yAxis * (Paint.WallHeight - y)), Paint.Trim, false)
 		Kit.bar(parent, "Ceiling pipe hanger", p + Vector3.yAxis * 0.85,
 			p + Vector3.yAxis * (Paint.WallHeight - y), 0.22, Paint.Structure, false)
 	end
@@ -163,6 +165,7 @@ function Environment.build(root: Instance, center: Vector3)
 		pipeRun(roof, center, side, back, front, sign)
 		Kit.vent(decor, CFrame.new(p(x - sign * 0.53, front - 8) + Vector3.yAxis * 11.2) * CFrame.Angles(0, math.pi / 2, 0))
 		Kit.planter(decor, p(x - sign * 2.8, front - 3.4))
+		Kit.part(decor, "Wall service tank", Vector3.new(3.0, 2.2, 2.2), CFrame.new(p(x - sign * 1.5, front - 5.7) + Vector3.yAxis * 1.5) * CFrame.Angles(0, 0, math.pi / 2), Paint.Structure, false, nil, Enum.PartType.Cylinder)
 		Kit.planter(decor, p(sign * 11.6, front - 2.6))
 		Kit.hazard(decor, CFrame.new(p(x, door) + Vector3.yAxis * 0.042) * CFrame.Angles(0, math.pi / 2, 0), opening - 2)
 	end
@@ -181,6 +184,20 @@ function Environment.build(root: Instance, center: Vector3)
 		Kit.part(decor, "Floor panel joint", Vector3.new(Arena.Size.X - 0.6, 0.012, 0.041),
 			CFrame.new(p(0, -halfZ + Arena.Size.Y * i / 4) + Vector3.yAxis * 0.028), Paint.Seam, false)
 	end
+	-- Boundary markings remain visual-only and leave the combat floor clear.
+	for _, sign in { -1, 1 } do
+		Kit.hazard(decor, CFrame.new(p(0, sign * (halfZ - 0.5)) + Vector3.yAxis * 0.042), Arena.Size.X - 2)
+		Kit.hazard(decor, CFrame.new(p(sign * (halfX - 0.5), 0) + Vector3.yAxis * 0.042) * CFrame.Angles(0, math.pi / 2, 0), Arena.Size.Y - 2)
+		local x = sign * (side - 1.1)
+		for _, z in { back + 9, front - 12 } do
+			local base = CFrame.new(p(x, z) + Vector3.yAxis * 4.3) * CFrame.Angles(0, math.pi / 2, 0)
+			Kit.part(decor, "Electrical cabinet", Vector3.new(2.3, 3.3, 0.65), base, Paint.Structure, false)
+			Kit.part(decor, "Cabinet door", Vector3.new(1.95, 2.9, 0.75), base, Paint.Trim, false)
+			Kit.part(decor, "Warning marker", Vector3.new(0.8, 0.8, 0.82), base, Paint.Hazard, false)
+		end
+		-- Suspended ductwork is kept above all player and machinery traffic.
+		Kit.part(roof, "Ventilation duct", Vector3.new(2.5, 1.4, front - back - 14), CFrame.new(p(sign * (side - 6), (front + back) / 2) + Vector3.yAxis * 20), Paint.Trim, false)
+	end
 	Kit.hazard(decor, CFrame.new(p(0, front - 0.8) + Vector3.yAxis * 0.035), opening - 2)
 	Kit.hazard(decor, CFrame.new(p(Factory.MachineOffset.X, halfZ + Factory.MachineOffset.Y - 3.5)
 		+ Vector3.yAxis * 0.038), 7.6)
@@ -190,10 +207,11 @@ end
 
 function Environment.light()
 	Lighting.ClockTime = 13.4
-	Lighting.Brightness = 2.15
-	Lighting.Ambient = Color3.fromRGB(133, 138, 147)
-	Lighting.OutdoorAmbient = Color3.fromRGB(161, 170, 179)
-	Lighting.ExposureCompensation = 0.08
+	Lighting.Brightness = 1.65
+	Lighting.Ambient = Color3.fromRGB(105, 110, 118)
+	Lighting.OutdoorAmbient = Color3.fromRGB(140, 148, 155)
+	Lighting.ExposureCompensation = -0.08
+	Lighting.GlobalShadows = true
 end
 
 return Environment

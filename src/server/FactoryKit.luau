@@ -11,7 +11,7 @@ function Kit.part(parent: Instance, name: string, size: Vector3, frame: CFrame,
 	item.Shape = shape or Enum.PartType.Block
 	item.TopSurface, item.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, solid, false, solid
-	item.CastShadow = false
+	item.CastShadow = solid and (name == "Column" or name == "Door guide")
 	item.Parent = parent
 	return item
 end
@@ -32,6 +32,14 @@ function Kit.wall(parent: Instance, base: CFrame, width: number, hasWindow: bool
 	end
 	panel("Green wall panel", width, 0, 8.8, Paint.LowerWall)
 	panel("Cream wall stripe", width, 8.8, 9.6, Paint.Trim)
+	Kit.part(parent, "Raised dividing trim", Vector3.new(width, 0.8, 1.3), base * CFrame.new(0, 9.2, 0), Paint.Trim, false)
+	for _, side in { -1, 1 } do
+		for i = 1, math.max(1, math.floor(width / 7)) do
+			local count = math.max(1, math.floor(width / 7))
+			local x = -width / 2 + width * (i - 0.5) / count
+			Kit.part(parent, "Raised wall inset", Vector3.new(width / count - 0.7, 6.0, 0.25), base * CFrame.new(x, 4.3, side * 0.5), Color3.fromRGB(42, 158, 104), false)
+		end
+	end
 	if hasWindow then
 		panel("Upper window sill", width, 9.6, 12.1, Paint.UpperWall)
 		panel("Window lintel", width, 17.2, Paint.WallHeight, Paint.UpperWall)
@@ -44,15 +52,15 @@ function Kit.wall(parent: Instance, base: CFrame, width: number, hasWindow: bool
 	else
 		panel("Orange wall panel", width, 9.6, Paint.WallHeight, Paint.UpperWall)
 	end
-	Kit.part(parent, "Wall kickplate", Vector3.new(width, 0.64, 1.07),
+	Kit.part(parent, "Wall kickplate", Vector3.new(width, 1.0, 1.35),
 		base * CFrame.new(0, 0.32, 0), Paint.Structure, false)
 end
 
 function Kit.pillar(parent: Instance, point: Vector3)
-	Kit.part(parent, "Column", Vector3.new(1.3, Paint.WallHeight, 1.55),
+	Kit.part(parent, "Column", Vector3.new(2.0, Paint.WallHeight, 2.0),
 		CFrame.new(point + Vector3.new(0, Paint.WallHeight / 2, 0)), Paint.Structure, true)
 	for _, height in { 0.5, Paint.WallHeight - 0.5 } do
-		Kit.part(parent, "Column plate", Vector3.new(2.0, 1.0, 2.15),
+		Kit.part(parent, "Column plate", Vector3.new(2.7, 1.0, 2.7),
 			CFrame.new(point + Vector3.new(0, height, 0)), Paint.Trim, true)
 	end
 end
@@ -77,9 +85,9 @@ function Kit.portal(parent: Instance, base: CFrame, width: number, caption: stri
 	local spring = Paint.PortalHeight - radius
 	for _, side in { -1, 1 } do
 		local x = side * width / 2
-		Kit.part(parent, "Door guide", Vector3.new(1.05, spring, 1.42),
+		Kit.part(parent, "Door guide", Vector3.new(1.65, spring, 2.2),
 			base * CFrame.new(x, spring / 2, 0), Paint.Structure, true)
-		Kit.part(parent, "Door casing", Vector3.new(0.56, spring - 0.6, 1.56),
+		Kit.part(parent, "Door casing", Vector3.new(0.75, spring - 0.6, 2.3),
 			base * CFrame.new(x, (spring - 0.6) / 2, 0), Paint.Trim, false)
 		local previous = Vector3.new(x, spring, 0)
 		for i = 1, 4 do

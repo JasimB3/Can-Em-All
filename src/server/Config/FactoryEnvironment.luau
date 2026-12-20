@@ -5,7 +5,7 @@ return table.freeze({
 	UpperWall = Color3.fromRGB(233, 149, 54),
 	Trim = Color3.fromRGB(242, 232, 211),
 	FactoryFloor = Color3.fromRGB(69, 76, 86),
-	ArenaFloor = Color3.fromRGB(222, 213, 191),
+	ArenaFloor = Color3.fromRGB(211, 198, 173),
 	Structure = Color3.fromRGB(52, 91, 115),
 	Hazard = Color3.fromRGB(244, 203, 67),
 	Signal = Color3.fromRGB(53, 217, 243),
