@@ -101,14 +101,14 @@ function Props.build(parent: Instance, center: Vector3, side: number, back: numb
 	rack(parent, at(32, 0, front - 2.1))
 	workbench(parent, at(22, 0, front - 2))
 	cabinet(parent, at(-34, 0, front - 1.6))
-	compressor(parent, at(-23, 0, front - 2))
+	compressor(parent, at(-20, 0, front - 2))
 	control(parent, at(14, 0, front - 1.7), "Factory monitor")
 	-- A compact observation station faces the containment field from the rear perimeter.
 	control(parent, at(21, 0, back + 2.2) * CFrame.Angles(0, math.pi, 0), "Containment monitor")
-	for _, x in { -21, 21 } do
+	for _, x in { -33, 33 } do
 		wallFan(parent, at(x, 18.7, back + 0.9) * CFrame.Angles(0, math.pi, 0))
 	end
-	for _, x in { -17, 17 } do
+	for _, x in { -8, 17 } do
 		box(parent, "Emergency station mounting", at(x, 4.5, back + 0.65), Vector3.new(1.3, 2, 0.4), Paint.Trim)
 		cylinder(parent, "Emergency stop", at(x, 4.6, back + 0.95) * CFrame.Angles(0, math.pi / 2, 0), 0.35, 0.75, red)
 	end
@@ -139,7 +139,7 @@ function Props.build(parent: Instance, center: Vector3, side: number, back: numb
 	Kit.bar(parent, "Filtration supply connector", at(side - 0.9, 18.3, back + 15).Position,
 		at(side - 2.4, 18.3, back + 15).Position, 0.85, Paint.Structure, false, true)
 	Kit.part(parent, "Filtration supply elbow", Vector3.one * 0.9, at(side - 0.9, 18.3, back + 15), Paint.Structure, false, nil, Enum.PartType.Ball)
-	local extinguisher = at(28, 2.3, front - 0.8)
+	local extinguisher = at(35.5, 2.3, front - 0.8)
 	cylinder(parent, "Fire extinguisher body", extinguisher * CFrame.Angles(0, 0, math.pi / 2), 2.0, 0.85, red)
 	box(parent, "Fire extinguisher handle", extinguisher * CFrame.new(0, 1.15, 0), Vector3.new(0.65, 0.25, 0.3), dark)
 	box(parent, "Fire extinguisher label", extinguisher * CFrame.new(0, 0, -0.45), Vector3.new(0.5, 0.65, 0.08), Paint.Trim)
@@ -156,7 +156,7 @@ function Props.build(parent: Instance, center: Vector3, side: number, back: numb
 		box(parent, "Dispatch gantry post", at(x, 4, sellZ + 2.7), Vector3.new(0.55, 8, 0.55), Paint.Structure)
 		box(parent, "Dispatch foot", at(x, 0.2, sellZ + 2.7), Vector3.new(1, 0.4, 1), Paint.Hazard)
 	end
-	box(parent, "Dispatch platform surround", at(sellX, 0.025, sellZ), Vector3.new(5.4, 0.05, 5.2), steel)
+	box(parent, "Dispatch platform surround", at(sellX + 0.2, 0.025, sellZ), Vector3.new(3.2, 0.05, 5.2), steel)
 	box(parent, "Dispatch gantry beam", at(sellX, 8, sellZ + 2.7), Vector3.new(6.6, 0.6, 0.7), Paint.Structure)
 	Kit.plate(parent, at(sellX, 9.1, sellZ + 2.7), "DISPATCH", 7)
 	-- Dispatch staging: pallet and manual jack are tucked against the front wall.

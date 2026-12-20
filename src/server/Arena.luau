@@ -62,7 +62,7 @@ function Arena.create(parent: Folder, center: Vector3, owner: Player): (Folder, 
 	sign.Name = "OwnerLabel"
 	sign.Size = UDim2.fromOffset(180, 28)
 	sign.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
-	sign.MaxDistance = 65
+	sign.MaxDistance = 20
 	sign.Parent = spawn
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromScale(1, 1)

@@ -1,3 +1,7 @@
+## Factory overlap cleanup
+
+Moved the compressor away from the front column, relocated the rear fans and emergency button clear of the columns and containment tank, moved the extinguisher clear of its column, and shortened the dispatch surround to clear the conveyor. Removed repetitive conveyor and sell-zone billboards and limited owner-label range. Slightly lifted ambient lighting. A layout check tested selected prop intersections and the manual and two automatic machine footprints, including non-colliding decorations. Rojo build and Luau compilation passed. Final Roblox Studio visual and multiplayer checks remain pending.
+
 ## Factory machinery and dispatch dressing
 
 Added reusable decorative storage shelves, packages and pallets, a pallet jack, compressor, transformer, workbench, controls, wall fans, filtration, emergency stations, hose reel, packing arm, ceiling fan, dispatch gantry, and raised side-bay shutters. Added a third containment vessel. All dressing is static and non-colliding. Geometry checks cover arena and access routes and report 974 parts and four local lights per plot. Rojo build and Luau compilation passed. Roblox Studio visual, selling, visitor access and multiplayer performance tests remain pending.

@@ -282,10 +282,10 @@ end
 
 function Environment.light()
 	Lighting.ClockTime = 13.4
-	Lighting.Brightness = 1.35
-	Lighting.Ambient = Color3.fromRGB(105, 110, 118)
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 148, 155)
-	Lighting.ExposureCompensation = -0.18
+	Lighting.Brightness = 1.5
+	Lighting.Ambient = Color3.fromRGB(120, 124, 130)
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 155, 158)
+	Lighting.ExposureCompensation = -0.12
 	Lighting.GlobalShadows = true
 end
 

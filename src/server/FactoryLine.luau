@@ -39,25 +39,6 @@ local function makePart(parent: Instance, name: string, size: Vector3, position:
 	return part
 end
 
-local function label(part: Part, text: string)
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Label"
-	billboard.Size = UDim2.fromOffset(130, 30)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, part.Size.Y / 2 + 1, 0)
-	billboard.MaxDistance = 45
-	billboard.Parent = part
-
-	local caption = Instance.new("TextLabel")
-	caption.Size = UDim2.fromScale(1, 1)
-	caption.BackgroundTransparency = 1
-	caption.Font = Enum.Font.GothamBold
-	caption.TextScaled = true
-	caption.TextStrokeTransparency = 0.3
-	caption.TextColor3 = Color3.new(1, 1, 1)
-	caption.Text = text
-	caption.Parent = billboard
-end
-
 local function createPackager(model: Model, floor: Vector3)
 	-- A lightweight placeholder packager built from anchored primitives.  It is
 	-- deliberately separate from the processor collider so the visual can later
@@ -195,14 +176,12 @@ local function createLine(parent: Instance, floor: Vector3, owner: Player, autom
 	local length = Config.ConveyorSize.X
 	local belt = makePart(model, "Conveyor", Config.ConveyorSize,
 		inlet + Vector3.new(length / 2, -Config.ConveyorSize.Y / 2, 0), Color3.fromRGB(35, 39, 47), true)
-	label(belt, "Conveyor")
 	StudioConveyorPreview.attach(belt)
 
 	local saleDistance = length + Config.SellZoneSize.X / 2
 	local sellZone = makePart(model, "SellingZone", Config.SellZoneSize,
 		floor + Vector3.new(Config.MachineSize.X / 2 + saleDistance, Config.SellZoneSize.Y / 2, 0),
 		Color3.fromRGB(76, 188, 111), false)
-	label(sellZone, "Sell zone")
 	SourcedVisuals.replace("SourcedFloorTile", sellZone, Enum.Material.Metal)
 
 	local self = setmetatable({
