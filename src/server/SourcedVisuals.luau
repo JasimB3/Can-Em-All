@@ -160,6 +160,18 @@ function SourcedVisuals.replace(name: string, root: BasePart, material: Enum.Mat
 	end
 end
 
+function SourcedVisuals.installPetTemplate()
+	local storage = game:GetService("ReplicatedStorage")
+	if storage:FindFirstChild("FactoryPetBody") then return end
+	local source = findMesh("SourcedCreature")
+	if not source then return end
+	local template = source:Clone()
+	template:ClearAllChildren()
+	template.Name, template.TextureID = "FactoryPetBody", ""
+	template.LocalTransparencyModifier = 0
+	template.Parent = storage
+end
+
 function SourcedVisuals.installVacuum()
 	local tool = game:GetService("StarterPack"):FindFirstChild("Vacuum")
 	local handle = tool and tool:FindFirstChild("Handle")

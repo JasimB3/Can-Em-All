@@ -1,12 +1,14 @@
 --!strict
 
 local Config = require(script.Parent.Config.Persistence)
+local PetData = require(script.Parent.PetData)
 local Variants = require(script.Parent.ResourceVariants)
 
 export type CollectionData = { found: { [string]: boolean }, claimed: { [string]: boolean } }
 export type PrestigeData = { count: number, credits: number, perks: { [string]: boolean } }
 export type Data = {
 	prestige: PrestigeData?,
+	pets: PetData.Data?,
 	collection: CollectionData?,
 	money: number,
 	storage: number,
@@ -23,7 +25,7 @@ export type Lease = { token: string, expires: number }
 export type Record = { version: number, data: Data, lease: Lease?, lastWrite: string? }
 
 local Schema = {}
-Schema.Version = 2
+Schema.Version = 3
 
 function Schema.new(): Data
 	return { money = 0, storage = 0, upgrades = {}, manualWork = 0, hopper = 0, autoWork = {} }
@@ -126,8 +128,10 @@ local function decodeData(value: any): Data?
 		if not perks then return nil end
 		prestige = { count = record.count, credits = record.credits, perks = perks }
 	end
+	local pets = if value.pets ~= nil then PetData.read(value.pets) else nil
+	if value.pets ~= nil and not pets then return nil end
 	return {
-		prestige = prestige,
+		pets = pets, prestige = prestige,
 		collection = collection,
 		money = value.money, storage = value.storage, upgrades = ids,
 		manualWork = value.manualWork, hopper = value.hopper, autoWork = work,
@@ -140,7 +144,7 @@ function Schema.read(raw: any): (Record?, string?)
 	if raw == nil then
 		return { version = Schema.Version, data = Schema.new() }, nil
 	end
-	if typeof(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= Schema.Version) then
+	if typeof(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= 2 and raw.version ~= Schema.Version) then
 		return nil, "unsupported save version"
 	end
 	local data = decodeData(raw.data)

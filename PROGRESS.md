@@ -1,3 +1,11 @@
+## Conveyor and pet system
+
+- Anchored the discharge drum's visual rotation to its mesh center on local Z at the existing belt speed. The other rollers keep their authored pivots.
+- Added arena-active encounter time, tier-matched rare slimes, owner-only crate rewards, six rarity pools, persistent loadouts and buffs, and three protected evolution stages. Evolution combines unlocked, unequipped pets of the same tier, rarity and level. Locks and favorites apply to the whole duplicate stack.
+- Added the pet inventory, local followers, procedural accessories, and a crate reveal with server-selected rewards, odds, a center marker and a skip button. Collection entries persist after evolution and prestige. Optional named audio slots are `PetCrateTick` and `PetReveal<Rarity>`. The reveal uses the existing sale cue when available.
+- Profile version 3 preserves pets and continues reading versions 1 and 2. A prestige reset retains the pet record. The production fixture covers earned crates, repeated redemption, buff calculations, evolution constraints and save validation.
+- Rojo, Luau compilation, production, survival and machine asset fixtures passed. Studio verification remains open for roller clipping, visual reveals on mobile, followers, the full encounter flow and live saves. Studio can shorten `EncounterSeconds` in the pet catalog for isolated tests. Boss bonuses, a separate production-efficiency stat, and a pet-based chance to convert ordinary crystals to shiny cans remain deferred.
+
 ## Small UI follow-up
 
 Collection, Prestige and Skill Tree now close each other when switching panels. The HUD and mobile dodge button show cooldown feedback from the server. Rojo build, Luau compilation and the survival and production fixtures passed. Escape and gamepad B close the active panel. Rojo and Luau checks passed for this follow-up. Studio input and UI appearance remain unverified.

@@ -19,6 +19,7 @@ local Access = require(script.Parent.PlotAccess)
 local CollectionIndex = require(script.Parent.CollectionIndex)
 local Economy = require(script.Parent.PlayerEconomy)
 local Upgrades = require(script.Parent.UpgradeService)
+local Pets = require(script.Parent.PetService)
 local Prestige = require(script.Parent.PrestigeService)
 local Schema = require(script.Parent.ProfileSchema)
 
@@ -92,7 +93,7 @@ function Plots.snapshot(player: Player, plot: Plot): Schema.Data
 	storage += plot.vacuum:snapshotFlights(storageVariants)
 	local hopper, autoWork, hopperVariants, autoVariants = plot.automation:snapshot()
 	return {
-		collection = CollectionIndex.snapshot(player), prestige = Prestige.snapshot(player),
+		collection = CollectionIndex.snapshot(player), prestige = Prestige.snapshot(player), pets = Pets.snapshot(player),
 		money = money, storage = storage, upgrades = Upgrades.snapshot(player),
 		manualWork = plot.line:work(), hopper = hopper, autoWork = autoWork,
 		storageVariants = storageVariants, manualVariants = plot.line:workVariants(),

@@ -14,6 +14,9 @@ local FactoryConfig = require(script.Parent.Config.Factory)
 local Survival = require(script.Parent.SurvivalService)
 local Attacks = require(script.Parent.SlimeAttacks)
 local Combat = require(script.Parent.Config.Survival)
+local Pets = require(script.Parent.PetService)
+local PetCatalog = require(ReplicatedStorage.FactoryShared.PetCatalog)
+local PetRemote = ReplicatedStorage:WaitForChild("FactoryPets") :: RemoteEvent
 local Product = require(ReplicatedStorage.FactoryShared.ProductVariants)
 local Variants = {}
 
@@ -44,6 +47,7 @@ type Creature = {
 	part: Part,
 	variant: Variant,
 	productId: string,
+	encounterTier: number?,
 	health: number,
 	index: number,
 	position: Vector3,
@@ -78,7 +82,7 @@ function CreatureService.new(folder: Folder, center: Vector3, owner: Player, sur
 		byPart = {} :: { [BasePart]: Creature },
 		moveParts = {} :: { BasePart },
 		moveFrames = {} :: { CFrame },
-		movementElapsed = 0,
+		encounter = nil :: Part?, movementElapsed = 0,
 		spawnElapsed = 0,
 	}, CreatureService)
 end
@@ -118,8 +122,16 @@ function CreatureService.queryFolder(self: Service): Folder
 	return self.folder
 end
 
-local function spawnCreature(self: Service)
-	local variant = selectVariant(self)
+local function spawnCreature(self: Service, encounterTier: number)
+	local variant = if encounterTier > 0 then Variants[PetCatalog.Tiers[encounterTier]] else selectVariant(self)
+	if encounterTier > 0 then
+		local enlarged = table.clone(variant)
+		enlarged.size *= PetCatalog.EncounterSize
+		enlarged.halfX = (Arena.Size.X - enlarged.size.X) / 2
+		enlarged.halfZ = (Arena.Size.Y - enlarged.size.Z) / 2
+		enlarged.health *= PetCatalog.EncounterHealth
+		variant = enlarged
+	end
 	local position = randomPosition(self, variant)
 	local shiny = self.random:NextNumber() < Upgrades.stat(self.owner, "ShinyChance") / 100
 	local productId = if shiny then Product.shiny(variant.id) else variant.id
@@ -136,7 +148,7 @@ local function spawnCreature(self: Service)
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
-	part:SetAttribute("Shiny", shiny)
+	part:SetAttribute("Shiny", shiny or encounterTier > 0)
 	CollectionService:AddTag(part, "FactorySlime")
 	-- The source slime looks along +X. Turn its face toward Roblox forward.
 	if SourcedVisuals.attach("SourcedCreature", part, variant.size, CFrame.Angles(0, math.pi / 2, 0),
@@ -146,7 +158,7 @@ local function spawnCreature(self: Service)
 
 	local creature = {
 		part = part,
-		variant = variant, productId = productId,
+		variant = variant, productId = productId, encounterTier = if encounterTier > 0 then encounterTier else nil,
 		health = variant.health,
 		index = #self.live + 1,
 		position = position,
@@ -157,7 +169,25 @@ local function spawnCreature(self: Service)
 	}
 	self.live[creature.index] = creature
 	self.byPart[part] = creature
-	part.Parent = self.folder
+		part.Parent = self.folder
+	if encounterTier > 0 then
+		self.encounter = part
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size, billboard.StudsOffsetWorldSpace = UDim2.fromOffset(155, 37), Vector3.yAxis * (variant.size.Y / 2 + 1)
+		billboard.MaxDistance, billboard.Parent = 95, part
+		local label = Instance.new("TextLabel")
+		label.Size, label.BackgroundColor3 = UDim2.fromScale(1, 0.72), Color3.fromRGB(28, 41, 61)
+		label.Text, label.TextColor3 = "RARE " .. string.upper(variant.name), Color3.fromRGB(255, 221, 126)
+		label.Font, label.TextScaled, label.Parent = Enum.Font.GothamBold, true, billboard
+		local bar = Instance.new("Frame")
+		bar.Size, bar.Position = UDim2.fromScale(1, 0.19), UDim2.fromScale(0, 0.78)
+		bar.BackgroundColor3, bar.BorderSizePixel, bar.Parent = Color3.fromRGB(242, 166, 74), 0, billboard
+		part:GetAttributeChangedSignal("Health"):Connect(function()
+			bar.Size = UDim2.fromScale(math.clamp((part:GetAttribute("Health") :: number) / variant.health, 0, 1), 0.19)
+		end)
+		part.CanQuery = true
+		PetRemote:FireClient(self.owner, "Rare " .. variant.name .. " slime appeared. Defeat it for a pet crate!")
+	end
 end
 
 function CreatureService.contains(self: Service, part: BasePart): boolean
@@ -201,6 +231,11 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	part.CanQuery = false
 	part:SetAttribute("Health", 0)
 	Debris:AddItem(part, 0.30)
+	if creature.encounterTier then
+		self.encounter = nil
+		Pets.award(self.owner, creature.encounterTier)
+		PetRemote:FireClient(self.owner, "Pet crate earned.")
+	end
 	if self.onDeath then
 		self.onDeath(creature.position, killer, creature.variant.yield, creature.productId)
 	end
@@ -311,7 +346,7 @@ function CreatureService.update(self: Service, dt: number)
 		local spawnCount = math.min(openSlots, math.floor(self.spawnElapsed / interval))
 		self.spawnElapsed -= spawnCount * interval
 		for _ = 1, spawnCount do
-			spawnCreature(self)
+			spawnCreature(self, 0)
 		end
 		if spawnCount == openSlots then
 			self.spawnElapsed = 0
@@ -329,6 +364,14 @@ function CreatureService.update(self: Service, dt: number)
 	table.clear(self.moveFrames)
 	local target, now = self.survival:target(), os.clock()
 	self.attacks:update(target, now)
+	if target and not self.encounter and Pets.advance(self.owner, elapsed) then
+		local weights = Upgrades.spawnWeights(self.owner)
+		local tier = 1
+		for index, id in PetCatalog.Tiers do
+			if weights[id] then tier = index end
+		end
+		spawnCreature(self, tier)
+	end
 	for _, creature in self.live do
 		if creature.fleeRemaining > 0 then
 			moveFleeing(self, creature, elapsed)

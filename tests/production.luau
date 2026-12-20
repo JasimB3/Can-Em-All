@@ -39,6 +39,8 @@ menu.FactoryShared.ProductVariants = loadScript("src/shared/ProductVariants.luau
 menu.FactoryShared.PresentationAssets = { sound = function() end, burst = function() end }
 local V = server("ResourceVariants")
 libs.ResourceVariants = V
+menu.FactoryShared.PetCatalog = loadScript("src/shared/PetCatalog.luau", { script = { Parent = menu.FactoryShared } })
+libs.PetData = server("PetData")
 local Schema = server("ProfileSchema")
 local legacy = Schema.new()
 legacy.storage, legacy.manualWork, legacy.hopper, legacy.autoWork = 3, 4, 2, { 5 }
@@ -221,6 +223,7 @@ failAcknowledgement = true
 assert(prestige.reset(player, 0, function()
 	local current = Schema.new()
 	current.collection = saved.collection
+	current.pets = { stacks = { ["1_3_0"] = { count = 1, equipped = 1, locked = true, favorite = false } }, crates = { ["2"] = 2 }, seconds = 94 }
 	return current
 end, function(ok) done = ok end) == "Saving your new prestige level…")
 assert(done and not profiles.active(player))
@@ -228,6 +231,7 @@ assert(prestige.reset(player, 0, function() error("repeated reset ran") end, fun
 local afterPrestige = assert(profiles.open(player))
 assert(afterPrestige.prestige.count == 1 and afterPrestige.prestige.credits == 1 and afterPrestige.money == 0)
 assert(afterPrestige.storage == 0 and afterPrestige.collection.claimed.discover_6)
+assert(afterPrestige.pets.crates["2"] == 2 and afterPrestige.pets.stacks["1_3_0"].equipped == 1)
 prestige.load(player, afterPrestige.prestige)
 assert(prestige.buy(player, "starting_funds") == "Purchased Starting Funds.")
 assert(prestige.buy(player, "starting_funds") == "Perk unavailable.")
@@ -271,4 +275,52 @@ local purchased = upgrades.snapshot(player)
 upgrades.remove(player)
 upgrades.load(player, purchased)
 assert(upgrades.stat(player, "WeaponPower") == 20 and upgrades.stat(player, "CanValue") == 9)
+upgrades.setPetBonuses(player, { WeaponPower = 3 })
+assert(upgrades.stat(player, "WeaponPower") == 23)
 print("Upgrade catalog and purchases passed: ranks, prerequisites, prestige gate, effects and stable save IDs")
+
+local petClock = 0
+local petEffects
+libs.UpgradeService = { setPetBonuses = function(_, effects) petEffects = effects end }
+local Pets = server("PetService", {
+	os = { clock = function() return petClock end },
+	Random = { new = function() return { NextNumber = function() return 0.01 end } end },
+	game = { GetService = function(_, name)
+		return if name == "ReplicatedStorage" then menu else { JSONEncode = function() return "inventory" end }
+	end },
+})
+local function petRequest(action, key)
+	petClock += 1
+	return Pets.request(player, action, key)
+end
+Pets.load(player)
+assert(not Pets.advance(player, 1799) and Pets.advance(player, 1))
+for _ = 1, 3 do Pets.award(player, 2) end
+for _ = 1, 3 do
+	local _, key = petRequest("Open", "2")
+	assert(key == "2_1_0")
+end
+assert(petRequest("Open", "2") == "No crate available.")
+assert(Pets.snapshot(player).seconds == 0)
+petRequest("Equip", "2_1_0")
+assert(petEffects.SuctionSpeed > 0 and Pets.snapshot(player).stacks["2_1_0"].equipped == 1)
+assert(petRequest("Evolve", "2_1_0") ~= "Updated.")
+petRequest("Unequip", "2_1_0")
+petRequest("Lock", "2_1_0")
+assert(petRequest("Evolve", "2_1_0") ~= "Updated.")
+petRequest("Lock", "2_1_0")
+assert(petRequest("Evolve", "2_1_0") == "Updated.")
+assert(Pets.snapshot(player).stacks["2_1_0"] == nil)
+petRequest("Best", "")
+Pets.award(player, 4)
+local petSave = Schema.new()
+petSave.pets = Pets.snapshot(player)
+petSave = assert(Schema.read({ version = Schema.Version, data = petSave })).data
+assert(petSave.pets.stacks["2_1_1"].equipped == 1 and petSave.pets.crates["4"] == 1)
+Pets.remove(player)
+Pets.load(player, petSave.pets)
+assert(petEffects.SuctionSpeed > 1.5)
+petSave.pets.stacks["2_1_1"].equipped = 4
+assert(not Schema.read({ version = Schema.Version, data = petSave }))
+assert(libs.CollectionIndex.snapshot(player).found.pet_2_1_0 and libs.CollectionIndex.snapshot(player).found.pet_2_1_1)
+print("Pets passed: encounter timer, earned crate redemption, equipment buffs, protected evolution and save round trip")

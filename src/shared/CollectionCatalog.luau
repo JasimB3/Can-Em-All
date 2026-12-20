@@ -1,6 +1,7 @@
 --!strict
 
 local Creatures = require(script.Parent.CreatureVariants)
+local Pets = require(script.Parent.PetCatalog)
 local Products = require(script.Parent.ProductVariants)
 
 export type Entry = { id: string, name: string, color: Color3 }
@@ -29,6 +30,18 @@ for _, kind in { "slime", "can" } do
 	end
 end
 
+for tier in Pets.Tiers do
+	local entries: { Entry } = {}
+	for rarity, definition in Pets.Rarities do
+		for level = 0, #Pets.EvolutionCosts do
+			local id = "pet_" .. Pets.key(tier, rarity, level)
+			known[id] = true
+			table.insert(entries, table.freeze({ id = id, name = Pets.name(tier, rarity) .. " · E" .. level, color = definition.color }))
+		end
+	end
+	table.insert(categories, table.freeze({ id = "pets_" .. tier, name = Pets.crateName(tier), entries = table.freeze(entries) }))
+end
+
 return table.freeze({
 	Categories = table.freeze(categories),
 	Known = table.freeze(known),
@@ -36,5 +49,7 @@ return table.freeze({
 		{ id = "discover_6", count = 6, money = 75 },
 		{ id = "discover_12", count = 12, money = 180 },
 		{ id = "discover_24", count = 24, money = 450 },
+		{ id = "discover_48", count = 48, money = 800 },
+		{ id = "discover_96", count = 96, money = 1600 },
 	}),
 })

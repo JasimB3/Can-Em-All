@@ -1,0 +1,129 @@
+--!strict
+
+local HttpService = game:GetService("HttpService")
+local Catalog = require(game:GetService("ReplicatedStorage").FactoryShared.PetCatalog)
+local Data = require(script.Parent.PetData)
+local Upgrades = require(script.Parent.UpgradeService)
+local Index = require(script.Parent.CollectionIndex)
+
+type State = { data: Data.Data, nextRequest: number }
+local states: { [Player]: State } = {}
+local random = Random.new()
+local Pets = {}
+
+local function publish(player: Player, state: State)
+	local effects: { [string]: number } = {}
+	local equipped: { string } = {}
+	for key, slot in state.data.stacks do
+		local tier, rarity, level = Catalog.decode(key)
+		if tier and rarity and level and slot.equipped > 0 then
+			for stat, bonus in Catalog.buffs(tier, rarity, level) do effects[stat] = (effects[stat] or 0) + bonus * slot.equipped end
+			for _ = 1, slot.equipped do table.insert(equipped, key) end
+		end
+	end
+	table.sort(equipped)
+	Upgrades.setPetBonuses(player, effects)
+	player:SetAttribute("EquippedPets", table.concat(equipped, ","))
+	player:SetAttribute("PetInventory", HttpService:JSONEncode(state.data))
+end
+
+function Pets.load(player: Player, data: Data.Data?)
+	local state = { data = data or Data.new(), nextRequest = 0 }
+	states[player] = state
+	for key, stack in state.data.stacks do if stack.count > 0 then Index.discover(player, "pet_" .. key) end end
+	publish(player, state)
+end
+
+function Pets.snapshot(player: Player): Data.Data?
+	local state = states[player]
+	return if state then Data.read(state.data) else nil
+end
+
+function Pets.remove(player: Player)
+	states[player] = nil
+end
+
+function Pets.advance(player: Player, dt: number): boolean
+	local state = states[player]
+	if not state then return false end
+	state.data.seconds = math.min(Catalog.EncounterSeconds, state.data.seconds + dt)
+	return state.data.seconds >= Catalog.EncounterSeconds
+end
+
+function Pets.award(player: Player, tier: number)
+	local state = states[player]
+	if not state or not Catalog.Tiers[tier] then return end
+	state.data.seconds = 0
+	local key = tostring(tier)
+	state.data.crates[key] = math.min(1000000, (state.data.crates[key] or 0) + 1)
+	publish(player, state)
+end
+
+local function grant(state: State, player: Player, key: string): boolean
+	local stack = state.data.stacks[key]
+	if stack then
+		if stack.count >= 1000000 then return false end
+		stack.count += 1
+	else
+		state.data.stacks[key] = { count = 1, equipped = 0, locked = false, favorite = false }
+	end
+	Index.discover(player, "pet_" .. key)
+	return true
+end
+
+function Pets.request(player: Player, action: unknown, key: unknown): (string?, string?)
+	local state = states[player]
+	local now = os.clock()
+	if not state or now < state.nextRequest or typeof(action) ~= "string" or typeof(key) ~= "string" or #key > 12 then return nil end
+	state.nextRequest = now + 0.25
+	local data = state.data
+	local reward: string? = nil
+	if action == "Open" then
+		local amount = data.crates[key]
+		local tier = tonumber(key)
+		if not amount or amount < 1 or not tier or not Catalog.Tiers[tier] then return "No crate available." end
+		reward = Catalog.key(tier, Catalog.roll(random), 0)
+		if not grant(state, player, reward) then return "That pet stack is full." end
+		data.crates[key] = amount - 1
+	elseif action == "Best" then
+		local ranked = {}
+		for id, stack in data.stacks do
+			local tier, rarity, level = Catalog.decode(id)
+			if tier and rarity and level then
+				stack.equipped = 0
+				table.insert(ranked, { stack = stack, score = rarity * 12 + level * 8 + tier, id = id })
+			end
+		end
+		table.sort(ranked, function(a, b) return if a.score == b.score then a.id < b.id else a.score > b.score end)
+		local available = Catalog.Slots
+		for _, item in ranked do
+			item.stack.equipped = math.min(item.stack.count, available)
+			available -= item.stack.equipped
+		end
+	else
+		local stack = data.stacks[key]
+		local tier, rarity, level = Catalog.decode(key)
+		if not stack or not tier or not rarity or not level then return "Pet unavailable." end
+		if action == "Equip" then
+			local equipped = 0
+			for _, item in data.stacks do equipped += item.equipped end
+			if equipped >= Catalog.Slots or stack.equipped >= stack.count then return "No free slot or spare pet." end
+			stack.equipped += 1
+		elseif action == "Unequip" then
+			stack.equipped = math.max(0, stack.equipped - 1)
+		elseif action == "Lock" then stack.locked = not stack.locked
+		elseif action == "Favorite" then stack.favorite = not stack.favorite
+		elseif action == "Evolve" then
+			local cost = Catalog.EvolutionCosts[level + 1]
+			if not cost or stack.locked or stack.count - stack.equipped < cost then return "Evolution requires unlocked, unequipped duplicates." end
+			local nextKey = Catalog.key(tier, rarity, level + 1)
+			if not grant(state, player, nextKey) then return "That pet stack is full." end
+			stack.count -= cost
+			if stack.count == 0 then data.stacks[key] = nil end
+		else return nil end
+	end
+	publish(player, state)
+	return if reward then "Crate opened." else "Updated.", reward
+end
+
+return Pets

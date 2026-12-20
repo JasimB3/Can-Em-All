@@ -90,6 +90,10 @@ The **Collection** button opens the index. Defeat regular and shiny slimes and p
 
 The **Prestige** panel shows the cash requirement and permanent perks. Confirming a reset saves the new prestige level and asks you to rejoin. Money, storage, regular upgrades, weapons and unfinished factory work reset. Collections, claimed rewards and prestige perks carry over. Studio uses its separate test data scope. The infinite-money toggle does not count toward prestige eligibility.
 
+## Pets
+
+While alive and active in your arena, you accrue time toward a rare slime encounter. Its tier follows your highest slime unlock. Defeat it to earn a crate, then open it from **Pets** when ready. Three pets can be equipped. Browse duplicates and evolution in the detail panel. A locked pet stack or an equipped copy is protected from evolution. Pet crates, equipped pets, and discoveries carry through prestige. Preview bodies use the existing imported slime mesh when available.
+
 ## Studio smoke test
 
 Run `lune run tests/production.luau` `lune run tests/survival.luau`, and `lune run tests/machine_assets.luau` from the repository root for the offline regression fixtures.

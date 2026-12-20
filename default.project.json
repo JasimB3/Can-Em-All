@@ -7,6 +7,7 @@
       "FactoryShared": { "$path": "src/shared" },
       "FactoryPrestige": { "$className": "RemoteEvent" },
       "FactoryCollectionClaim": { "$className": "RemoteEvent" },
+      "FactoryPets": { "$className": "RemoteEvent" },
       "FactoryDash": { "$className": "RemoteEvent" },
       "FactoryCombat": { "$className": "RemoteEvent" },
       "FactoryVacuum": { "$className": "RemoteEvent" },

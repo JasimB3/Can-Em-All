@@ -42,6 +42,7 @@ type Progress = {
 	owned: { [string]: boolean },
 	bonuses: { [string]: number },
 	permanent: { [string]: number },
+	petBonuses: { [string]: number },
 	prestige: number,
 	weapons: { [string]: boolean },
 	machines: { [string]: boolean },
@@ -81,7 +82,7 @@ end
 
 function Upgrades.stat(player: Player?, key: string): number
 	local state = if player then players[player] else nil
-	return combined(key, if state then (state.bonuses[key] or 0) + (state.permanent[key] or 0) else 0)
+	return combined(key, if state then (state.bonuses[key] or 0) + (state.permanent[key] or 0) + (state.petBonuses[key] or 0) else 0)
 end
 
 function Upgrades.maximum(key: string): number
@@ -181,7 +182,7 @@ function Upgrades.load(player: Player, owned: { string })
 	local folder = Instance.new("Folder")
 	folder.Name = "PurchasedUpgrades"
 	local state: Progress = {
-		owned = {}, bonuses = {}, permanent = {}, prestige = 0, weapons = {}, machines = {}, variants = {}, weightBonuses = {},
+		owned = {}, bonuses = {}, permanent = {}, petBonuses = {}, prestige = 0, weapons = {}, machines = {}, variants = {}, weightBonuses = {},
 		folder = folder, nextPurchase = 0, spawnWeights = defaultWeights,
 	}
 	players[player] = state
@@ -204,6 +205,12 @@ end
 function Upgrades.setPermanent(player: Player, count: number, effects: { [string]: number })
 	local state = assert(players[player])
 	state.permanent, state.prestige = table.clone(effects), count
+	publishStats(player)
+end
+
+function Upgrades.setPetBonuses(player: Player, effects: { [string]: number })
+	local state = assert(players[player])
+	state.petBonuses = table.clone(effects)
 	publishStats(player)
 end
 

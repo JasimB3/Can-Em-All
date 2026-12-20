@@ -41,7 +41,9 @@ bind("FactoryBelt", function(belt)
 	local pivots: { [MeshPart]: CFrame } = {}
 	local function registerRoller(item: Instance)
 		if item:IsA("MeshPart") and (item.Name:match("^Moving_Roller") or item.Name:match("^Moving_Drum")) then
-			pivots[item] = item:GetPivot()
+			-- The discharge import can carry an off-axis PivotOffset. Its
+			-- centered mesh frame is the stable axle basis.
+			pivots[item] = if item.Name:match("^Moving_Drum_Discharge") then item.CFrame else item:GetPivot()
 		end
 	end
 	for _, item in belt:GetDescendants() do registerRoller(item) end
@@ -59,7 +61,12 @@ bind("FactoryBelt", function(belt)
 				bar.CFrame = belt.CFrame * CFrame.new(x, belt.Size.Y / 2 + 0.012, 0)
 			end
 			for roller, pivot in pivots do
-				roller:PivotTo(pivot * CFrame.Angles(0, 0, -distance / (roller.Size.Y / 2)))
+				local rotated = pivot * CFrame.Angles(0, 0, -distance / (roller.Size.Y / 2))
+				if roller.Name:match("^Moving_Drum_Discharge") then
+					roller.CFrame = rotated
+				else
+					roller:PivotTo(rotated)
+				end
 			end
 		end,
 		dispose = function()

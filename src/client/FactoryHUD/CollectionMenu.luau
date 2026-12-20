@@ -3,6 +3,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Catalog = require(ReplicatedStorage.FactoryShared.CollectionCatalog)
 
+local Pets = require(ReplicatedStorage.FactoryShared.PetCatalog)
+local Models = require(script.Parent.PetModels)
 local MenuFocus = require(script.Parent.MenuFocus)
 local Menu = {}
 
@@ -42,6 +44,26 @@ function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder, layout.Parent = Enum.SortOrder.LayoutOrder, list
 	local remote = ReplicatedStorage:WaitForChild("FactoryCollectionClaim") :: RemoteEvent
+	local inspection: Frame? = nil
+	local function inspectPet(key: string, found: boolean)
+		local tier, rarity, level = Pets.decode(key)
+		if not tier or not rarity or not level then return end
+		if inspection then inspection:Destroy() end
+		local view = Instance.new("Frame")
+		view.Size, view.ZIndex = UDim2.fromScale(1, 1), 13
+		view.BackgroundColor3, view.Parent = Color3.fromRGB(30, 51, 69), card
+		inspection = view
+		local detail = row(view, if found then Pets.name(tier, rarity) .. " · " .. Pets.Rarities[rarity].name .. " · E" .. level
+			else "Undiscovered pet", if found then Pets.Rarities[rarity].color else muted)
+		detail.Position, detail.ZIndex = UDim2.fromOffset(12, 5), 14
+		local crate = row(view, Pets.crateName(tier), light)
+		crate.Position, crate.ZIndex = UDim2.fromOffset(12, 34), 14
+		local render = Models.preview(view, Models.pet(tier, rarity, level, not found))
+		render.Size, render.Position, render.ZIndex = UDim2.fromScale(0.8, 0.65), UDim2.fromScale(0.1, 0.19), 14
+		local back = Instance.new("TextButton")
+		back.Size, back.Position, back.Text, back.ZIndex, back.Parent = UDim2.fromOffset(100, 32), UDim2.new(0.5, -50, 1, -44), "Back", 15, view
+		back.Activated:Connect(function() view:Destroy(); inspection = nil end)
+	end
 	local updates: { (number) -> () } = {}
 	local order = 0
 	local total = 0
@@ -54,9 +76,16 @@ function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 			local item = row(list, "", muted)
 			order += 1
 			item.LayoutOrder, item.ZIndex = order, 10
+			local petId = entry.id:match("^pet_(.+)")
+			if petId then
+				local preview = Instance.new("TextButton")
+				preview.Size, preview.Text, preview.BackgroundTransparency, preview.ZIndex = UDim2.fromScale(1, 1), "", 1, 11
+				preview.Parent = item
+				preview.Activated:Connect(function() inspectPet(petId, folder:GetAttribute(entry.id) == true) end)
+			end
 			table.insert(updates, function()
 				local found = folder:GetAttribute(entry.id)
-				item.Text = if found then "●  " .. entry.name else if category.id:sub(1, 3) == "can" then "▮  Undiscovered can" else "●  Undiscovered slime"
+				item.Text = if found then "●  " .. entry.name elseif petId then "◈  Undiscovered pet" elseif category.id:sub(1, 3) == "can" then "▮  Undiscovered can" else "●  Undiscovered slime"
 				item.TextColor3 = if found then entry.color:Lerp(light, 0.3) else muted
 			end)
 		end
@@ -99,7 +128,10 @@ function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 		end
 	end
 	playerGui:GetAttributeChangedSignal("FactoryCollectionOpen"):Connect(function()
-		if not playerGui:GetAttribute("FactoryCollectionOpen") then card.Visible = false end
+		if not playerGui:GetAttribute("FactoryCollectionOpen") then
+			card.Visible = false
+			if inspection then inspection:Destroy(); inspection = nil end
+		end
 	end)
 	open.Activated:Connect(function() visibility(not card.Visible) end)
 	close.Activated:Connect(function() visibility(false) end)

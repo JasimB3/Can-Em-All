@@ -84,6 +84,8 @@ cursorButton.Text = "Free cursor  [Left Alt]"
 cursorButton.Parent = card
 require(script.Cursor).start(player, playerGui, cursorButton)
 require(script.MenuFocus).bindClose(playerGui)
+require(script.PetMenu).mount(gui, playerGui, player)
+require(script.PetFollowers).start(playerGui)
 task.spawn(function()
 	local index = player:WaitForChild("FactoryCollection", 25)
 	if index and index:IsA("Folder") then

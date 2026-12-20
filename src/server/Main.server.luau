@@ -7,6 +7,7 @@ Players.CharacterAutoLoads = false
 
 local PlotConfig = require(ReplicatedStorage.FactoryShared.PlotConfig)
 local FactoryConfig = require(script.Parent.Config.Factory)
+local Pets = require(script.Parent.PetService)
 local Prestige = require(script.Parent.PrestigeService)
 local CollectionIndex = require(script.Parent.CollectionIndex)
 local Economy = require(script.Parent.PlayerEconomy)
@@ -34,7 +35,9 @@ Plots.start()
 Access.start()
 Economy.start()
 SwordVisual.install()
-require(script.Parent.SourcedVisuals).installVacuum()
+local visuals = require(script.Parent.SourcedVisuals)
+visuals.installVacuum()
+visuals.installPetTemplate()
 WeaponInventory.start()
 for index = PlotConfig.MaxPlayers - 1, 0, -1 do
 	table.insert(available, index)
@@ -81,6 +84,13 @@ prestige.OnServerEvent:Connect(function(player, action, value)
 	end
 end)
 
+local petRemote = ReplicatedStorage:WaitForChild("FactoryPets") :: RemoteEvent
+petRemote.OnServerEvent:Connect(function(player, action, key)
+	if not activePlot(player) then return end
+	local message, award = Pets.request(player, action, key)
+	if message then petRemote:FireClient(player, message, award) end
+end)
+
 local dash = ReplicatedStorage:WaitForChild("FactoryDash") :: RemoteEvent
 dash.OnServerEvent:Connect(function(player)
 	local plot = activePlot(player)
@@ -123,6 +133,7 @@ local function remove(player: Player, reason: string?)
 	end
 	Upgrades.remove(player)
 	CollectionIndex.remove(player)
+	Pets.remove(player)
 	Prestige.remove(player)
 	Economy.remove(player)
 	table.insert(available, entry.slot)
@@ -171,6 +182,7 @@ local function join(player: Player)
 		CollectionIndex.load(player, data.collection)
 		Upgrades.load(player, data.upgrades)
 		Prestige.load(player, data.prestige)
+		Pets.load(player, data.pets)
 		local plot = Plots.create(player, slot, data, combat, deposit)
 		entry.plot = plot
 		Profiles.attach(player, function()
