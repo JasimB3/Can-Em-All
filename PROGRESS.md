@@ -130,6 +130,20 @@
   pickup return, labeled manual can sales and automatic parcel/in-transit
   accounting. Studio import and gameplay checks remain pending.
 
+## Main factory environment
+
+- The plot exterior now builds as a modular production hall with green and orange
+  walls, cream trim, rounded entrances, loading aisles, windows and vents. Overhead
+  supply mains, skylights and industrial fixtures give the factory its silhouette.
+  A raised observation walk, stairs, handrails and planters sit outside the sorting
+  court. Native materials replace the optional realistic floor maps in this hall.
+- The arena, spawn, machine and revenue positions use their existing offsets.
+  A static layout harness checked the central and side entrances, the full floor
+  footprint of the arena and clearances at the manual and both automated lines.
+  The default hall uses 381 static parts and four shadow-free lights. Run the
+  normal Studio gameplay smoke test after syncing to check camera comfort and
+  performance with several plots active.
+
 ## CF-05 industrial processor replacement
 
 - Generated a Blender replacement with an open orange steel hopper, teal ground-to-frame

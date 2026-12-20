@@ -2,7 +2,8 @@
 
 local Workspace = game:GetService("Workspace")
 local PlotConfig = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
-local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
+local Environment = require(script.Parent.FactoryEnvironment)
+local FactoryPaint = require(script.Parent.Config.FactoryEnvironment)
 local ArenaConfig = require(script.Parent.Config.Arena)
 local AutomationConfig = require(script.Parent.Config.Automation)
 local FactoryConfig = require(script.Parent.Config.Factory)
@@ -43,10 +44,11 @@ function Plots.start()
 	walkway.Size = Vector3.new(columns * PlotConfig.Spacing.X, 1, rows * PlotConfig.Spacing.Y)
 	walkway.Position = ArenaConfig.Center + Vector3.new(
 		(columns - 1) * PlotConfig.Spacing.X / 2, -0.6, (rows - 1) * PlotConfig.Spacing.Y / 2)
-	walkway.Color = Color3.fromRGB(66, 72, 78)
+	walkway.Color = FactoryPaint.FactoryFloor
+	walkway.TopSurface, walkway.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	walkway.Anchored, walkway.CanTouch = true, false
 	walkway.Parent = folder
-	Presentation.floor(walkway)
+	Environment.light()
 	folder.Parent = Workspace
 end
 
@@ -55,6 +57,7 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 		0, math.floor(slot / PlotConfig.Columns) * PlotConfig.Spacing.Y)
 	local root, creatureFolder, spawn = Arena.create(folder, center, player)
 	local ok, plot = pcall(function(): Plot
+		Environment.build(root, center)
 		local drops = ResourceDrops.new(root, center.Y)
 		local creatures = CreatureService.new(creatureFolder, center, player, function(position, killer, creatureYield, variant)
 			local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature

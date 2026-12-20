@@ -53,6 +53,11 @@ Variants have distinct colors, sizes, health, movement, flee behavior, and resou
 
 ## Factory automation
 
+Each plot is housed in the main factory hall. Use the wide end entrance and either
+side service aisle to reach other plots. The yellow-railed stairs beside the
+sorting court lead to an observation walk above the arena edge. Factory construction
+uses built-in Roblox parts and needs no additional Studio imports.
+
 Open the **Automation** branch. Earn $45 through regular can sales to buy **Automatic Turret**, then unlock **Field Vacuum**, **Resource Transport**, and **Automatic Processor**. The turret and vacuum appear in the arena. The turquoise hopper, transport rails, and automatic processing lines appear on a workshop pad beyond the spawn-side edge of the arena. A second processor runs on its own conveyor after buying **Parallel Processors**.
 
 The field vacuum takes nearby ground drops into the workshop hopper. The transporter sends visible parcels to a processor with space. Your workshop and handheld vacuum draw from the same drops on your plot. The workshop has its own hopper and leaves your handheld storage separate. You can keep fighting, vacuuming, and using the manual processor while it runs. The bottom-right HUD reports your combined manual and automated resources collected, cans produced, and dollars earned per second.
@@ -109,6 +114,7 @@ The [CF-04 asset guide](assets/README.md) covers the editable Blender source, Ro
 | File | Controls |
 | --- | --- |
 | `src/server/Config/Arena.luau` | Rectangle center and X/Z dimensions, floor, player spawn, visual border and cover |
+| `src/server/Config/FactoryEnvironment.luau` | Hall palette, wall bays and entrance dimensions |
 | `src/server/Config/Creatures.luau` | Creature size and color, health, wander and flee speeds in studs per second, flee duration, spawn interval in seconds, population cap, idle times and movement update interval |
 | `src/shared/CombatConfig.luau` | Starter sword baseline and melee upgrade reference values |
 | `src/shared/WeaponCatalog.luau` | Weapon damage, range, intervals, projectile speed, spread, blast radius, placeholder size, and optional sound asset IDs |

@@ -1,0 +1,137 @@
+--!strict
+
+local Paint = require(script.Parent.Config.FactoryEnvironment)
+local Kit = {}
+
+function Kit.part(parent: Instance, name: string, size: Vector3, frame: CFrame,
+	color: Color3, solid: boolean, material: Enum.Material?, shape: Enum.PartType?): Part
+	local item = Instance.new("Part")
+	item.Name, item.Size, item.CFrame, item.Color = name, size, frame, color
+	item.Material = material or Enum.Material.SmoothPlastic
+	item.Shape = shape or Enum.PartType.Block
+	item.TopSurface, item.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, solid, false, solid
+	item.CastShadow = false
+	item.Parent = parent
+	return item
+end
+
+function Kit.bar(parent: Instance, name: string, a: Vector3, b: Vector3, thickness: number,
+	color: Color3, solid: boolean, round: boolean?): Part
+	local delta = b - a
+	local up = if math.abs(delta.Unit.Y) > 0.98 then Vector3.xAxis else Vector3.yAxis
+	local frame = CFrame.lookAt((a + b) / 2, b, up) * CFrame.Angles(0, math.pi / 2, 0)
+	return Kit.part(parent, name, Vector3.new(delta.Magnitude, thickness, thickness), frame, color,
+		solid, nil, if round then Enum.PartType.Cylinder else nil)
+end
+
+function Kit.wall(parent: Instance, base: CFrame, width: number, hasWindow: boolean)
+	local function panel(name: string, w: number, a: number, b: number, color: Color3, x: number?)
+		return Kit.part(parent, name, Vector3.new(w, b - a, Paint.WallDepth),
+			base * CFrame.new(x or 0, (a + b) / 2, 0), color, true)
+	end
+	panel("Green wall panel", width, 0, 8.8, Paint.LowerWall)
+	panel("Cream wall stripe", width, 8.8, 9.6, Paint.Trim)
+	if hasWindow then
+		panel("Upper window sill", width, 9.6, 12.1, Paint.UpperWall)
+		panel("Window lintel", width, 17.2, Paint.WallHeight, Paint.UpperWall)
+		local window = panel("Observation glazing", width - 1.6, 12.1, 17.2, Paint.Window)
+		window.Transparency = 0.33
+		panel("Window mullion", 0.32, 12.1, 17.2, Paint.Structure)
+		for _, sign in { -1, 1 } do
+			panel("Window jamb", 0.8, 12.1, 17.2, Paint.Structure, sign * (width - 0.8) / 2)
+		end
+	else
+		panel("Orange wall panel", width, 9.6, Paint.WallHeight, Paint.UpperWall)
+	end
+	Kit.part(parent, "Wall kickplate", Vector3.new(width, 0.64, 1.07),
+		base * CFrame.new(0, 0.32, 0), Paint.Structure, false)
+end
+
+function Kit.pillar(parent: Instance, point: Vector3)
+	Kit.part(parent, "Column", Vector3.new(1.3, Paint.WallHeight, 1.55),
+		CFrame.new(point + Vector3.new(0, Paint.WallHeight / 2, 0)), Paint.Structure, true)
+	for _, height in { 0.5, Paint.WallHeight - 0.5 } do
+		Kit.part(parent, "Column plate", Vector3.new(2.0, 1.0, 2.15),
+			CFrame.new(point + Vector3.new(0, height, 0)), Paint.Trim, true)
+	end
+end
+
+function Kit.plate(parent: Instance, frame: CFrame, caption: string, width: number)
+	local backing = Kit.part(parent, caption, Vector3.new(width, 1.65, 0.30), frame, Paint.Structure, false)
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local surface = Instance.new("SurfaceGui")
+		surface.Name, surface.Face = "Sign", side
+		surface.CanvasSize, surface.LightInfluence = Vector2.new(600, 100), 0.4
+		surface.MaxDistance = 125
+		surface.Parent = backing
+		local text = Instance.new("TextLabel")
+		text.Size, text.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+		text.Text, text.TextScaled, text.Font, text.TextColor3 = caption, true, Enum.Font.GothamBold, Paint.Trim
+		text.Parent = surface
+	end
+end
+
+function Kit.portal(parent: Instance, base: CFrame, width: number, caption: string)
+	local radius = 2.15
+	local spring = Paint.PortalHeight - radius
+	for _, side in { -1, 1 } do
+		local x = side * width / 2
+		Kit.part(parent, "Door guide", Vector3.new(1.05, spring, 1.42),
+			base * CFrame.new(x, spring / 2, 0), Paint.Structure, true)
+		Kit.part(parent, "Door casing", Vector3.new(0.56, spring - 0.6, 1.56),
+			base * CFrame.new(x, (spring - 0.6) / 2, 0), Paint.Trim, false)
+		local previous = Vector3.new(x, spring, 0)
+		for i = 1, 4 do
+			local angle = i * math.pi / 8
+			local p = Vector3.new(side * (width / 2 - radius + radius * math.cos(angle)),
+				spring + radius * math.sin(angle), 0)
+			Kit.bar(parent, "Rounded door shoulder", base:PointToWorldSpace(previous), base:PointToWorldSpace(p),
+				0.9, Paint.Trim, false)
+			previous = p
+		end
+		Kit.part(parent, "Door status lamp", Vector3.new(0.26, 1.02, 1.63),
+			base * CFrame.new(x, 3.3, 0), Paint.Signal, false, Enum.Material.Neon)
+	end
+	Kit.part(parent, "Retracted shutter", Vector3.new(width - radius * 2 + 0.8, 1.18, 1.55),
+		base * CFrame.new(0, Paint.PortalHeight, 0), Paint.Structure, true)
+	Kit.part(parent, "Door upper cladding", Vector3.new(width, Paint.WallHeight - Paint.PortalHeight - 0.6, Paint.WallDepth),
+		base * CFrame.new(0, (Paint.WallHeight + Paint.PortalHeight + 0.6) / 2, 0), Paint.UpperWall, true)
+	Kit.plate(parent, base * CFrame.new(0, Paint.PortalHeight + 1.75, 0), caption, width - 3)
+end
+
+function Kit.hazard(parent: Instance, frame: CFrame, width: number)
+	Kit.part(parent, "Hazard strip", Vector3.new(width, 0.018, 0.86), frame, Paint.Structure, false)
+	for i = 1, math.floor(width / 1.55) do
+		Kit.part(parent, "Safety yellow", Vector3.new(0.52, 0.018, 0.78),
+			frame * CFrame.new(-width / 2 + 0.85 + (i - 1) * 1.55, 0.012, 0) * CFrame.Angles(0, math.rad(27), 0),
+			Paint.Hazard, false)
+	end
+end
+
+function Kit.vent(parent: Instance, frame: CFrame)
+	Kit.part(parent, "Vent frame", Vector3.new(4.6, 2.1, 0.32), frame, Paint.Trim, false)
+	Kit.part(parent, "Vent recess", Vector3.new(4.2, 1.72, 0.38), frame, Paint.FactoryFloor, false)
+	for i = -1, 1 do
+		Kit.part(parent, "Vent louver", Vector3.new(3.9, 0.18, 0.53),
+			frame * CFrame.new(0, i * 0.47, 0) * CFrame.Angles(math.rad(17), 0, 0), Paint.Structure, false)
+	end
+end
+
+function Kit.planter(parent: Instance, point: Vector3)
+	Kit.part(parent, "Planter", Vector3.new(1.05, 1.84, 1.84),
+		CFrame.new(point + Vector3.new(0, 0.525, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Paint.Trim, false, nil, Enum.PartType.Cylinder)
+	Kit.part(parent, "Soil", Vector3.new(0.10, 1.63, 1.63),
+		CFrame.new(point + Vector3.new(0, 1.07, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Paint.Soil, false, nil, Enum.PartType.Cylinder)
+	for i = 1, 5 do
+		local angle = i * math.tau / 5
+		Kit.part(parent, "Plant leaf", Vector3.new(0.64, 1.3 + (i % 2) * 0.3, 0.33),
+			CFrame.new(point + Vector3.new(math.cos(angle) * 0.40, 1.63, math.sin(angle) * 0.40))
+				* CFrame.Angles(0, -angle, -0.57), if i % 2 == 0 then Paint.LeafLight else Paint.Foliage,
+			false, nil, Enum.PartType.Ball)
+	end
+end
+
+return Kit

@@ -1,7 +1,6 @@
 --!strict
 
 local SourcedVisuals = require(script.Parent.SourcedVisuals)
-local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
 
 local Config = require(script.Parent.Config.Arena)
 
@@ -15,6 +14,7 @@ local function makePart(parent: Instance, name: string, size: Vector3,
 	part.Position = position
 	part.Color = color
 	part.Anchored = true
+	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	part.CanCollide = collides
 	part.CanTouch = false
 	part.CanQuery = collides
@@ -29,12 +29,11 @@ function Arena.create(parent: Folder, center: Vector3, owner: Player): (Folder, 
 	local halfX, halfZ = Config.Size.X / 2, Config.Size.Y / 2
 	local stripe = Config.BorderWidth
 	local stripeY = 0.05
-	local floor = makePart(root, "Floor",
+	makePart(root, "Floor",
 		Vector3.new(Config.Size.X + 2 * Config.SideMargin, Config.FloorThickness,
 			Config.Size.Y + Config.SideMargin + Config.EntranceDepth),
 		center + Vector3.new(0, -Config.FloorThickness / 2,
 			(Config.EntranceDepth - Config.SideMargin) / 2), Config.FloorColor, true)
-	Presentation.floor(floor)
 
 	for _, sign in { -1, 1 } do
 		makePart(root, "Boundary", Vector3.new(Config.Size.X, stripeY, stripe),

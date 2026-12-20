@@ -13,6 +13,7 @@ local Upgrades = require(script.Parent.UpgradeService)
 local SourcedVisuals = require(script.Parent.SourcedVisuals)
 local Variants = require(script.Parent.ResourceVariants)
 local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
+local FactoryPaint = require(script.Parent.Config.FactoryEnvironment)
 
 type Flight = { part: Part, ground: Vector3, position: Vector3 }
 type Lane = { line: FactoryLine.Service, destination: Vector3, reserved: number }
@@ -32,6 +33,7 @@ local function part(parent: Instance, name: string, size: Vector3, position: Vec
 	color: Color3, solid: boolean): Part
 	local item = Instance.new("Part")
 	item.Name, item.Size, item.Position, item.Color = name, size, position, color
+	item.TopSurface, item.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	item.Anchored, item.CanCollide, item.CanQuery, item.CanTouch, item.CastShadow = true, solid, solid, false, false
 	item.Parent = parent
 	return item
@@ -136,9 +138,8 @@ function Automation.activate(self: Service, player: Player)
 			station.plot + Config.HopperOffset, Color3.fromRGB(70, 151, 178), false)
 		station.hopper:SetAttribute("StoredResources", station.stock)
 		SourcedVisuals.replace("SourcedParcel", station.hopper, Enum.Material.Metal)
-		local pad = part(station.model, "WorkshopPad", Config.PlotSize,
-			station.plot - Vector3.new(0, Config.PlotSize.Y / 2, 0), Color3.fromRGB(48, 65, 78), true)
-		Presentation.floor(pad)
+		part(station.model, "WorkshopPad", Config.PlotSize,
+			station.plot - Vector3.new(0, Config.PlotSize.Y / 2, 0), FactoryPaint.FactoryFloor, true)
 	end
 	if Upgrades.hasMachine(player, "transport") and not station.dispatch then
 		local position = station.plot + Config.HopperOffset + Vector3.new(1.4, 0, 0)

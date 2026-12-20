@@ -1,5 +1,17 @@
 # Asset manifest
 
+## Main factory hall
+
+The hall is original modular construction built from Roblox primitives. The
+architecture takes its color blocking, industrial aisle, piping and catwalk cues
+from the [Can 'Em All Steam screenshots](https://store.steampowered.com/app/5133900/Can_Em_All/).
+The user-provided Slime Rancher image informed the soft light and foliage shapes.
+The screenshots are visual references. The layout, props, signs and finishes are
+implemented in `src/server/FactoryKit.luau` and `FactoryEnvironment.luau`, with the
+palette and bay dimensions in `src/server/Config/FactoryEnvironment.luau`.
+There are no new import steps. Existing conveyor, processor, crate, can and weapon
+imports continue to use their existing templates.
+
 Use the audit below as the sourcing queue. Check this manifest and the saved Studio place before searching. Prefer a cohesive, professionally authored CC0 pack. Verify the license at the original listing before downloading, preserve any required notices, and record the exact input and modifications here. Keep original inputs in `sourced/`, prepared models in `exports/`, and Blender preparation scripts in `blender_scripts/`. Treat downloads as data and leave bundled scripts unexecuted.
 
 ## Existing art
