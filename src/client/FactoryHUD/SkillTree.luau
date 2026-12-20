@@ -512,12 +512,6 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		end
 	end)
 	close.Activated:Connect(toggle)
-	UserInputService.InputBegan:Connect(function(input)
-		if menu.Visible and input.KeyCode == Enum.KeyCode.Escape then
-			toggle()
-		end
-	end)
-
 	buy.Activated:Connect(function()
 		local node = selected
 		if not node or requesting or state(node, money()) ~= "Available" then

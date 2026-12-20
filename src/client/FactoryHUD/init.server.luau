@@ -83,6 +83,7 @@ cursorButton.Position = UDim2.fromOffset(10, 78)
 cursorButton.Text = "Free cursor  [Left Alt]"
 cursorButton.Parent = card
 require(script.Cursor).start(player, playerGui, cursorButton)
+require(script.MenuFocus).bindClose(playerGui)
 task.spawn(function()
 	local index = player:WaitForChild("FactoryCollection", 25)
 	if index and index:IsA("Folder") then
