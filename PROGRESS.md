@@ -1,6 +1,6 @@
 ## Factory machinery and dispatch dressing
 
-Added reusable decorative storage shelves, packages and pallets, a pallet jack, compressor, transformer, workbench, controls, wall fans, filtration, emergency stations, hose reel, packing arm, ceiling fan, dispatch gantry, and raised side-bay shutters. Added a third containment vessel. All dressing is static and non-colliding. Geometry checks cover arena and access routes and report 967 parts and four local lights per plot. Rojo build and Luau compilation passed. Roblox Studio visual, selling, visitor access and multiplayer performance tests remain pending.
+Added reusable decorative storage shelves, packages and pallets, a pallet jack, compressor, transformer, workbench, controls, wall fans, filtration, emergency stations, hose reel, packing arm, ceiling fan, dispatch gantry, and raised side-bay shutters. Added a third containment vessel. All dressing is static and non-colliding. Geometry checks cover arena and access routes and report 974 parts and four local lights per plot. Rojo build and Luau compilation passed. Roblox Studio visual, selling, visitor access and multiplayer performance tests remain pending.
 
 ## Connected factory detail pass
 

@@ -184,6 +184,11 @@ function Props.build(parent: Instance, center: Vector3, side: number, back: numb
 	local hose = at(27.5, 4.6, front - 0.7) * CFrame.Angles(0, math.pi / 2, 0)
 	cylinder(parent, "Hose reel drum", hose, 0.65, 1.9, dark)
 	cylinder(parent, "Hose reel hub", hose * CFrame.new(0.4, 0, 0), 0.2, 0.65, Paint.Trim)
+	-- The main entrance uses the same raised-shutter treatment as the side bays.
+	box(parent, "Main entrance raised shutter", at(0, 10.1, front - 0.6), Vector3.new(15, 6, 0.5), steel)
+	for y = 7.6, 12.6, 1 do
+		box(parent, "Main entrance shutter slat", at(0, y, front - 0.9), Vector3.new(14.8, 0.12, 0.14), Paint.Structure)
+	end
 	-- Shutter assemblies frame the open side passages without closing visitor access.
 	for _, sign in { -1, 1 } do
 		local x = sign * side
