@@ -65,11 +65,22 @@ function Kit.handle(parent: Instance, frame: CFrame, width: number)
 	end
 end
 
+-- Static display artwork is shared by consoles and gauges; no update loop is required.
+function Kit.screen(parent: Instance, frame: CFrame, size: Vector3, content: string)
+	local screen = Kit.part(parent, "Display screen", size, frame, Color3.fromRGB(25, 58, 65), false)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name, gui.Face, gui.CanvasSize = "Display", Enum.NormalId.Front, Vector2.new(300, 180)
+	gui.LightInfluence, gui.MaxDistance, gui.Parent = 0.3, 60, screen
+	local text = Instance.new("TextLabel")
+	text.Size, text.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+	text.Text, text.TextColor3, text.TextScaled = content, Paint.Signal, true
+	text.Font, text.Parent = Enum.Font.Code, gui
+end
+
 function Kit.controlPanel(parent: Instance, frame: CFrame, scale: number)
 	Kit.part(parent, "Control bezel", Vector3.new(1.8 * scale, 1.4 * scale, 0.22), frame,
 		Paint.Structure, false, Enum.Material.Metal)
-	Kit.part(parent, "Control display", Vector3.new(1.35 * scale, 0.62 * scale, 0.1),
-		frame * CFrame.new(0, 0.23 * scale, -0.16), Paint.Signal, false)
+	Kit.screen(parent, frame * CFrame.new(0, 0.23 * scale, -0.16), Vector3.new(1.35 * scale, 0.62 * scale, 0.1), "FLOW  84%\n▁▃▅▇▅▆")
 	for _, side in { -1, 1 } do
 		Kit.part(parent, "Control indicator", Vector3.new(0.28 * scale, 0.2 * scale, 0.1),
 			frame * CFrame.new(side * 0.4 * scale, -0.4 * scale, -0.16),
@@ -101,6 +112,10 @@ function Kit.wall(parent: Instance, base: CFrame, width: number, hasWindow: bool
 		local window = panel("Observation glazing", width - 1.6, 12.1, 17.2, Paint.Window)
 		window.Transparency = 0.33
 		panel("Window mullion", 0.32, 12.1, 17.2, Paint.Structure)
+		for _, side in { -1, 1 } do
+			Kit.part(parent, "Reinforced window sill", Vector3.new(width - 1.0, 0.36, 1.15),
+				base * CFrame.new(0, 12.1, side * 0.15), Paint.Trim, false, Enum.Material.Metal)
+		end
 		for _, sign in { -1, 1 } do
 			panel("Window jamb", 0.8, 12.1, 17.2, Paint.Structure, sign * (width - 0.8) / 2)
 		end
@@ -123,6 +138,8 @@ function Kit.pillar(parent: Instance, point: Vector3)
 		Kit.part(parent, "Column plate", Vector3.new(2.7, 1.0, 2.7),
 			CFrame.new(point + Vector3.new(0, height, 0)), Paint.Trim, true)
 	end
+	Kit.part(parent, "Column base plinth", Vector3.new(3.0, 0.22, 3.0),
+		CFrame.new(point + Vector3.new(0, 0.11, 0)), Paint.Structure, false, Enum.Material.Metal)
 	for _, height in { 2.0, Paint.WallHeight - 2.0 } do
 		Kit.part(parent, "Column reinforcement", Vector3.new(2.45, 1.35, 2.45),
 			CFrame.new(point + Vector3.new(0, height, 0)), Paint.Structure, false)
@@ -178,7 +195,14 @@ function Kit.portal(parent: Instance, base: CFrame, width: number, caption: stri
 		base * CFrame.new(0, (Paint.WallHeight + Paint.PortalHeight + 0.6) / 2, 0), Paint.UpperWall, true)
 	Kit.plate(parent, base * CFrame.new(0, Paint.PortalHeight + 1.75, 0.8), caption, width - 3)
 	for _, side in { -1, 1 } do
+		Kit.controlPanel(parent, base * CFrame.new(side * (width / 2 + 1.9), 4.2, 1.25), 0.6)
+	end
+	for _, side in { -1, 1 } do
 		local x = side * (width / 2 + 1.25)
+		Kit.part(parent, "Door motor housing", Vector3.new(1.2, 1.5, 1.4),
+			base * CFrame.new(x, 12.1, 0.8), Paint.Structure, false, Enum.Material.Metal)
+		Kit.part(parent, "Door motor panel", Vector3.new(0.8, 0.9, 0.2),
+			base * CFrame.new(x, 12.1, 0.0), Paint.Trim, false)
 		Kit.part(parent, "Door sliding track", Vector3.new(0.45, spring, 0.65), base * CFrame.new(x, spring / 2, 0.8), Paint.FactoryFloor, false)
 		Kit.bar(parent, "Door actuator", base:PointToWorldSpace(Vector3.new(x, 5, 1.1)), base:PointToWorldSpace(Vector3.new(x, 9, 1.1)), 0.45, Paint.Trim, false, true)
 		Kit.part(parent, "Door indicator green", Vector3.new(0.5, 0.5, 0.35), base * CFrame.new(x, 10.0, 1.4), Paint.LowerWall, false)
@@ -198,6 +222,9 @@ end
 function Kit.vent(parent: Instance, frame: CFrame)
 	Kit.part(parent, "Vent frame", Vector3.new(4.6, 2.1, 0.32), frame, Paint.Trim, false)
 	Kit.part(parent, "Vent recess", Vector3.new(4.2, 1.72, 0.38), frame, Paint.FactoryFloor, false)
+	for _, side in { -1, 1 } do
+		Kit.fastener(parent, frame * CFrame.new(side * 2.05, 0.8, -0.24), 0.2)
+	end
 	for i = -1, 1 do
 		Kit.part(parent, "Vent louver", Vector3.new(3.9, 0.18, 0.53),
 			frame * CFrame.new(0, i * 0.47, 0) * CFrame.Angles(math.rad(17), 0, 0), Paint.Structure, false)

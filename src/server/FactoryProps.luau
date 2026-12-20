@@ -24,6 +24,8 @@ local function rack(parent: Instance, frame: CFrame)
 			box(parent, "Rack upright", frame * CFrame.new(x, 3, z), Vector3.new(0.3, 6, 0.3), Paint.Structure)
 		end
 	end
+	Kit.bar(parent, "Rack diagonal brace", (frame * CFrame.new(-2.3, 0.5, 0.85)).Position,
+		(frame * CFrame.new(2.3, 5.8, 0.85)).Position, 0.18, Paint.Structure, false)
 	for _, y in { 0.5, 2.7, 4.9 } do
 		box(parent, "Rack shelf", frame * CFrame.new(0, y, 0), Vector3.new(5, 0.25, 2), steel)
 		for _, x in { -1.5, 0, 1.5 } do
@@ -39,7 +41,7 @@ local function control(parent: Instance, frame: CFrame, name: string)
 	Kit.controlPanel(parent, frame * CFrame.new(0, 1.15, -0.78), 0.8)
 	for _, x in { -0.9, 0, 0.9 } do
 		box(parent, name .. " screen housing", frame * CFrame.new(x, 3.05, -0.55), Vector3.new(0.85, 1.1, 0.25), dark)
-		box(parent, name .. " screen", frame * CFrame.new(x, 3.05, -0.7), Vector3.new(0.7, 0.9, 0.08), Paint.Signal)
+		Kit.screen(parent, frame * CFrame.new(x, 3.05, -0.7), Vector3.new(0.7, 0.9, 0.08), if x < 0 then "SLIME\n  ●\n98%" elseif x > 0 then "TEMP\n24.2\n▃▅▆" else "CANS\n 128\n▁▃▆")
 		box(parent, name .. " button", frame * CFrame.new(x, 2.57, 0.35), Vector3.new(0.3, 0.09, 0.3), if x == 0 then red else Paint.Hazard)
 	end
 end
@@ -88,6 +90,7 @@ local function workbench(parent: Instance, frame: CFrame)
 	end
 	box(parent, "Workbench toolboard", frame * CFrame.new(0, 3.5, 0.8), Vector3.new(5, 2.3, 0.18), Paint.Structure)
 	Kit.handle(parent, frame * CFrame.new(0, 1.55, -0.78), 1.0)
+	box(parent, "Workbench drawer", frame * CFrame.new(0, 1.7, -0.35), Vector3.new(2.0, 0.65, 0.8), steel)
 	for _, x in { -1.5, -0.7, 0.1, 0.9, 1.7 } do
 		box(parent, "Hanging tool", frame * CFrame.new(x, 3.6, 0.68), Vector3.new(0.15, 1, 0.12), Paint.Trim)
 	end
@@ -98,6 +101,9 @@ local function wallFan(parent: Instance, frame: CFrame)
 	box(parent, "Fan housing", frame, Vector3.new(4.4, 4.4, 0.6), Paint.Structure)
 	cylinder(parent, "Fan shroud", frame * CFrame.new(0, 0, -0.4) * CFrame.Angles(0, math.pi / 2, 0), 0.3, 3.8, steel)
 	cylinder(parent, "Fan dark interior", frame * CFrame.new(0, 0, -0.59) * CFrame.Angles(0, math.pi / 2, 0), 0.12, 3.2, dark)
+	for _, a in { math.pi / 4, -math.pi / 4 } do
+		box(parent, "Fan blade", frame * CFrame.new(0, 0, -0.65) * CFrame.Angles(0, 0, a), Vector3.new(2.8, 0.65, 0.08), steel)
+	end
 	for _, a in { 0, math.pi / 2 } do
 		box(parent, "Fan protective grille", frame * CFrame.new(0, 0, -0.7) * CFrame.Angles(0, 0, a), Vector3.new(3.4, 0.17, 0.1), Paint.Trim)
 	end

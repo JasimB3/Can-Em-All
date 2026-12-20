@@ -1,3 +1,7 @@
+## Factory asset-detail batch
+
+Added tank housings, supports, static bubbles, pressure displays and controls; added screen artwork to consoles, fan blades, vent fasteners, rack bracing, a workbench drawer, window sills, door motors, column plinths and beam flanges. Added a containment safety sign. The existing layout test reports 1,156 static parts and four local lights per plot with sampled arena and production routes clear. Rojo build, Luau compilation, variant-flow and visual-polish fixtures passed. Live Studio appearance, sign readability, visitor navigation, and multiplayer profiling remain pending.
+
 ## Reusable industrial detail pass
 
 Added reusable pipe flanges, valves, brackets, fasteners, handles and control panels. Applied them to the existing tanks, pipework, compressor, electrical cabinet, consoles and workbench, and added two upper service vents. Rojo build and Luau compilation passed. Geometry checks report 1,024 static parts and four lights per plot, with sampled arena, routes and production footprints clear. Studio visual and multiplayer performance checks remain pending.

@@ -44,6 +44,8 @@ local function ceiling(parent: Instance, center: Vector3, side: number, back: nu
 		local z = back + span * i / bays
 		Kit.part(parent, "Overhead crossbeam", Vector3.new(side * 2, 1.2, 1.05),
 			CFrame.new(cx, y - 0.42, cz + z), Paint.Structure, false)
+		Kit.part(parent, "Crossbeam lower flange", Vector3.new(side * 2, 0.22, 1.65),
+			CFrame.new(cx, y - 1.12, cz + z), Paint.Structure, false, Enum.Material.Metal)
 		if i > 0 and i < bays then
 			for _, sign in { -1, 1 } do
 				local x = cx + sign * side * 0.46
@@ -215,14 +217,35 @@ function Environment.build(root: Instance, center: Vector3)
 		for _, y in { 2.0, 6.0 } do
 			Kit.part(decor, "Vessel retaining collar", Vector3.new(0.5, 3.4, 3.4), CFrame.new(tank + Vector3.yAxis * y) * CFrame.Angles(0, 0, math.pi / 2), Paint.Structure, false, nil, Enum.PartType.Cylinder)
 		end
+		-- Caps, ribs and static bubbles are separate from the translucent shell.
+		for _, y in { 0.85, 6.9 } do
+			Kit.part(decor, "Containment end housing", Vector3.new(0.8, 3.8, 3.8),
+				CFrame.new(tank + Vector3.yAxis * y) * CFrame.Angles(0, 0, math.pi / 2), Paint.Structure, false, Enum.Material.Metal, Enum.PartType.Cylinder)
+		end
+		for _, dx in { -1.25, 1.25 } do
+			Kit.part(decor, "Containment glass support", Vector3.new(0.28, 5.8, 0.35),
+				CFrame.new(tank + Vector3.new(dx, 3.9, 1.25)), Paint.Structure, false, Enum.Material.Metal)
+		end
+		for i = 1, 4 do
+			local bubble = Kit.part(decor, "Slime bubble", Vector3.one * (0.24 + i * 0.04),
+				CFrame.new(tank + Vector3.new((i % 2 - 0.5) * 0.8, 2.2 + i * 0.8, 0.85)),
+				Paint.Trim, false, nil, Enum.PartType.Ball)
+			bubble.Transparency = 0.25
+		end
+		Kit.screen(decor, CFrame.new(tank + Vector3.new(0, 1.0, 2.0)) * CFrame.Angles(0, math.pi, 0),
+			Vector3.new(1.35, 0.55, 0.12), "TANK /  84%")
+		Kit.controlPanel(decor, CFrame.new(tank + Vector3.new(1.8, 3.0, 1.2)) * CFrame.Angles(0, math.pi, 0), 0.52)
 		local elbow = tank + Vector3.yAxis * 11
 		Kit.bar(decor, "Tank feed riser", tank + Vector3.yAxis * 7, elbow, 0.8, Paint.Structure, false, true)
 		Kit.part(decor, "Tank feed elbow", Vector3.one * 0.8, CFrame.new(elbow), Paint.Structure, false, nil, Enum.PartType.Ball)
 		Kit.bar(decor, "Tank feed connection", elbow, p(x, serviceZ) + Vector3.yAxis * 11, 0.8, Paint.Structure, false, true)
 		Kit.valve(decor, CFrame.new(tank + Vector3.new(0, 8.4, 0.7)) * CFrame.Angles(0, math.pi, 0), 1.1)
 		Kit.fitting(decor, CFrame.new(tank + Vector3.new(0, 7.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), 1.2, 0.35)
-		Kit.part(decor, "Tank pressure gauge", Vector3.new(0.35, 1.2, 1.2), CFrame.new(tank + Vector3.new(1.5, 5.1, 1.3)) * CFrame.Angles(0, math.pi / 2, 0), Paint.Trim, false, nil, Enum.PartType.Cylinder)
+		local gauge = CFrame.new(tank + Vector3.new(1.5, 5.1, 1.35)) * CFrame.Angles(0, math.pi, 0)
+		Kit.part(decor, "Tank pressure gauge", Vector3.new(0.35, 1.2, 1.2), gauge * CFrame.Angles(0, math.pi / 2, 0), Paint.Trim, false, nil, Enum.PartType.Cylinder)
+		Kit.screen(decor, gauge * CFrame.new(0, 0, -0.22), Vector3.new(0.8, 0.8, 0.08), "0 | 8\n  /\n  4")
 	end
+	Kit.plate(decor, CFrame.new(p(8, back + 0.95) + Vector3.yAxis * 5.2), "KEEP SLIME CONTAINED", 5.5)
 	-- Ceiling service racks terminate at the front and rear walls.
 	for _, x in { -20, 20 } do
 		Kit.part(roof, "Cable tray", Vector3.new(2.2, 0.35, front - back), CFrame.new(p(x, (front + back) / 2) + Vector3.yAxis * 19.2), Paint.Structure, false)
