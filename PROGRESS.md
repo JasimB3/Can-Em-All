@@ -1,3 +1,7 @@
+## Connected factory detail pass
+
+Added containment service vessels and feed lines, overhead cable trays, upper-wall frames, door actuators and indicators, observation controls and bracing, floor drainage and maintenance hatches. Relocated the sorting and observation signs and connected supply pipes to the walls. Geometry checks report 787 parts and four local lights per plot, with the arena and machine routes clear. Rojo build and Luau compilation passed. Blender previews were inspected; live Studio inspection, sign readability, gameplay and multiplayer profiling remain outstanding.
+
 ## Factory architecture revision
 
 Deepened wall panels, added a service spine and framed utility panels, reinforced columns and containment door frames, and reduced lighting intensity. Floor seams now form a tighter grid. A scripted geometry check verified the arena, entrances and machine lanes remain clear with 621 static parts and four lights per plot. Rojo build passed. Roblox Studio appearance and multiplayer performance still require testing.

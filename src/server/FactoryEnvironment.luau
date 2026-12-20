@@ -46,6 +46,10 @@ local function ceiling(parent: Instance, center: Vector3, side: number, back: nu
 		if i > 0 and i < bays then
 			for _, sign in { -1, 1 } do
 				local x = cx + sign * side * 0.46
+				for _, offset in { -5, 5 } do
+					Kit.part(parent, "Lamp mounting stem", Vector3.new(0.25, 0.7, 0.3),
+						CFrame.new(x + offset, y - 0.95, cz + z), Paint.Structure, false)
+				end
 				Kit.part(parent, "Pendant channel", Vector3.new(12, 0.55, 1.52),
 					CFrame.new(x, y - 1.25, cz + z), Paint.Structure, false)
 				local lens = Kit.part(parent, "Warm light diffuser", Vector3.new(11.3, 0.16, 1.08),
@@ -73,6 +77,7 @@ local function pipeRun(parent: Instance, center: Vector3, side: number, back: nu
 	local radius = 3.35
 	local z = back + 6
 	local previous = center + Vector3.new(x - sign * radius, y, z - radius)
+	Kit.bar(parent, "Back wall pipe connection", center + Vector3.new(x - sign * radius, y, back), previous, diameter, Paint.Structure, false, true)
 	for i = 1, 5 do
 		local angle = -math.pi / 2 + i * math.pi / 10
 		local point = center + Vector3.new(x - sign * radius + sign * radius * math.cos(angle),
@@ -82,7 +87,7 @@ local function pipeRun(parent: Instance, center: Vector3, side: number, back: nu
 			Paint.Structure, false, nil, Enum.PartType.Ball)
 		previous = point
 	end
-	Kit.bar(parent, "Supply main", previous, center + Vector3.new(x, y, front - 5), diameter, Paint.Structure, false, true)
+	Kit.bar(parent, "Supply main", previous, center + Vector3.new(x, y, front), diameter, Paint.Structure, false, true)
 	for _, fraction in { 0.10, 0.34, 0.58, 0.82 } do
 		local at = z + (front - 5 - z) * fraction
 		local p = center + Vector3.new(x, y, at)
@@ -100,6 +105,16 @@ local function observation(parent: Instance, center: Vector3, side: number, back
 	local width, deckY = 4.6, 5
 	local steps, run = 10, 1.0
 	local ledge = center + Vector3.new(x, deckY, 0)
+	local control = CFrame.new(center + Vector3.new(-side + 1.0, deckY + 1.25, start + 5))
+	Kit.part(parent, "Observation control housing", Vector3.new(1.3, 2.2, 3.1), control, Paint.Structure, false)
+	Kit.part(parent, "Observation display", Vector3.new(0.15, 1.0, 2.0), control * CFrame.new(0.7, 0.35, 0), Paint.Signal, false)
+	for _, z in { -0.7, 0, 0.7 } do
+		Kit.part(parent, "Observation control button", Vector3.new(0.16, 0.18, 0.22), control * CFrame.new(0.72, -0.55, z), Paint.Hazard, false)
+	end
+	for _, z in { start + 4, (start + finish) / 2, finish - 4 } do
+		Kit.bar(parent, "Observation diagonal brace", center + Vector3.new(-side + 0.6, 1.0, z),
+			center + Vector3.new(x + width / 2 - 0.2, deckY - 0.3, z), 0.45, Paint.Structure, false)
+	end
 	Kit.part(parent, "Observation catwalk", Vector3.new(width, 0.55, finish - start),
 		CFrame.new(ledge + Vector3.new(0, -0.275, (start + finish) / 2)), Paint.FactoryFloor, true)
 	Kit.part(parent, "Catwalk fascia", Vector3.new(0.22, 0.66, finish - start),
@@ -126,6 +141,12 @@ local function observation(parent: Instance, center: Vector3, side: number, back
 			center + Vector3.new(railX, 2.75, finish + steps * run), 0.24, Paint.Hazard, true, true)
 		Kit.part(parent, "Catwalk guard infill", Vector3.new(0.16, 1.8, finish - start),
 			CFrame.new(center + Vector3.new(railX, deckY + 1.16, (start + finish) / 2)), Paint.Structure, true).Transparency = 0.73
+		for i = 1, 4 do
+			local z = finish + i * steps * run / 4
+			local h = deckY * (1 - i / 4)
+			local post = center + Vector3.new(railX, h, z)
+			Kit.bar(parent, "Stair rail post", post, post + Vector3.yAxis * 2.75, 0.22, Paint.Structure, false)
+		end
 		for i = 0, 4 do
 			local z = start + i * (finish - start) / 4
 			local post = center + Vector3.new(railX, deckY, z)
@@ -137,8 +158,8 @@ local function observation(parent: Instance, center: Vector3, side: number, back
 		Kit.bar(parent, "End guardrail", far - Vector3.xAxis * width / 2,
 			far + Vector3.xAxis * width / 2, 0.24, Paint.Hazard, true, true)
 	end
-	Kit.plate(parent, CFrame.new(center + Vector3.new(x, deckY + 3.1, finish + 0.05)),
-		"OBSERVATION", width + 0.8)
+	Kit.plate(parent, CFrame.new(center + Vector3.new(-side + 0.8, deckY + 3.5, finish - 5)) * CFrame.Angles(0, math.pi / 2, 0),
+		"OBSERVATION", 7)
 end
 
 function Environment.build(root: Instance, center: Vector3)
@@ -159,7 +180,7 @@ function Environment.build(root: Instance, center: Vector3)
 		local x = sign * side
 		wallRun(shell, p(x, back), p(x, door - opening / 2), true)
 		wallRun(shell, p(x, door + opening / 2), p(x, front), false)
-		Kit.portal(shell, CFrame.new(p(x, door)) * CFrame.Angles(0, math.pi / 2, 0), opening, "SERVICE AISLE")
+		Kit.portal(shell, CFrame.new(p(x, door)) * CFrame.Angles(0, math.pi / 2, 0), opening, if sign < 0 then "PROCESSING 02" else "DISPATCH 03")
 		Kit.pillar(shell, p(x, back))
 		Kit.pillar(shell, p(x, front))
 		pipeRun(roof, center, side, back, front, sign)
@@ -171,8 +192,8 @@ function Environment.build(root: Instance, center: Vector3)
 	end
 	-- The back wall is a service spine, leaving the creature court open.
 	local serviceZ = back + 0.9
-	Kit.bar(decor, "Back wall service pipe", p(-side + 3, serviceZ) + Vector3.yAxis * 11,
-		p(side - 3, serviceZ) + Vector3.yAxis * 11, 1.35, Paint.Structure, false, true)
+	Kit.bar(decor, "Back wall service pipe", p(-side, serviceZ) + Vector3.yAxis * 11,
+		p(side, serviceZ) + Vector3.yAxis * 11, 1.35, Paint.Structure, false, true)
 	for _, x in { -side + 8, 0, side - 8 } do
 		Kit.part(decor, "Pipe flange", Vector3.new(0.5, 1.8, 1.8), CFrame.new(p(x, serviceZ) + Vector3.yAxis * 11), Paint.Trim, false, nil, Enum.PartType.Cylinder)
 	end
@@ -183,6 +204,44 @@ function Environment.build(root: Instance, center: Vector3)
 		Kit.vent(decor, panel * CFrame.new(0, 0.6, 0.65))
 		Kit.part(decor, "Service warning", Vector3.new(1.0, 0.8, 1.0), panel * CFrame.new(0, -1.5, 0), Paint.Hazard, false)
 	end
+	-- A paired containment service bay is mounted entirely outside the creature field.
+	for _, x in { -31, 31 } do
+		local tank = p(x, back + 2.35)
+		Kit.part(decor, "Containment plinth", Vector3.new(5, 0.6, 4.1), CFrame.new(tank + Vector3.yAxis * 0.3), Paint.Structure, false)
+		local vessel = Kit.part(decor, "Containment vessel", Vector3.new(6.4, 3.2, 3.2), CFrame.new(tank + Vector3.yAxis * 3.8) * CFrame.Angles(0, 0, math.pi / 2), Paint.Window, false, nil, Enum.PartType.Cylinder)
+		vessel.Transparency = 0.68
+		local liquid = Kit.part(decor, "Slime viewing chamber", Vector3.new(4.0, 2.65, 2.65), CFrame.new(tank + Vector3.yAxis * 4.0) * CFrame.Angles(0, 0, math.pi / 2), Paint.LowerWall, false, nil, Enum.PartType.Cylinder)
+		liquid.Transparency = 0.22
+		for _, y in { 2.0, 6.0 } do
+			Kit.part(decor, "Vessel retaining collar", Vector3.new(0.5, 3.4, 3.4), CFrame.new(tank + Vector3.yAxis * y) * CFrame.Angles(0, 0, math.pi / 2), Paint.Structure, false, nil, Enum.PartType.Cylinder)
+		end
+		local elbow = tank + Vector3.yAxis * 11
+		Kit.bar(decor, "Tank feed riser", tank + Vector3.yAxis * 7, elbow, 0.8, Paint.Structure, false, true)
+		Kit.part(decor, "Tank feed elbow", Vector3.one * 0.8, CFrame.new(elbow), Paint.Structure, false, nil, Enum.PartType.Ball)
+		Kit.bar(decor, "Tank feed connection", elbow, p(x, serviceZ) + Vector3.yAxis * 11, 0.8, Paint.Structure, false, true)
+		Kit.part(decor, "Tank pressure gauge", Vector3.new(0.35, 1.2, 1.2), CFrame.new(tank + Vector3.new(1.5, 5.1, 1.3)) * CFrame.Angles(0, math.pi / 2, 0), Paint.Trim, false, nil, Enum.PartType.Cylinder)
+	end
+	-- Ceiling service racks terminate at the front and rear walls.
+	for _, x in { -20, 20 } do
+		Kit.part(roof, "Cable tray", Vector3.new(2.2, 0.35, front - back), CFrame.new(p(x, (front + back) / 2) + Vector3.yAxis * 19.2), Paint.Structure, false)
+		for _, offset in { -0.6, 0, 0.6 } do
+			Kit.bar(roof, "Cable bundle", p(x + offset, back) + Vector3.yAxis * 19.0, p(x + offset, front) + Vector3.yAxis * 19.0, 0.16, Paint.FactoryFloor, false, true)
+		end
+	end
+	-- Service walk drainage and access plates sit flush with the existing floor.
+	for _, sign in { -1, 1 } do
+		local x = sign * (halfX + 1.7)
+		Kit.part(decor, "Service drainage channel", Vector3.new(0.85, 0.025, Arena.Size.Y - 3), CFrame.new(p(x, 0) + Vector3.yAxis * 0.035), Paint.FactoryFloor, false)
+		for z = -20, 20, 5 do
+			Kit.part(decor, "Drain crossbar", Vector3.new(0.72, 0.02, 0.15), CFrame.new(p(x, z) + Vector3.yAxis * 0.06), Paint.Trim, false)
+		end
+		local hatch = CFrame.new(p(sign * (halfX + 3.2), 21) + Vector3.yAxis * 0.035)
+		Kit.part(decor, "Maintenance hatch surround", Vector3.new(2.5, 0.025, 2.5), hatch, Paint.Structure, false)
+		Kit.part(decor, "Maintenance hatch cover", Vector3.new(2.2, 0.03, 2.2), hatch * CFrame.new(0, 0.02, 0), Paint.FactoryFloor, false)
+	end
+	-- High wall bays keep ventilation and direction markers clear of the glazing.
+	Kit.vent(decor, CFrame.new(p(-11, back + 0.8) + Vector3.yAxis * 19))
+	Kit.plate(decor, CFrame.new(p(-11, back + 0.95) + Vector3.yAxis * 15.7), "CONTAINMENT 01", 10)
 	ceiling(roof, center, side, back, front)
 	observation(group(hall, "Observation walk"), center, side, back, halfZ)
 
@@ -215,7 +274,7 @@ function Environment.build(root: Instance, center: Vector3)
 	Kit.hazard(decor, CFrame.new(p(0, front - 0.8) + Vector3.yAxis * 0.035), opening - 2)
 	Kit.hazard(decor, CFrame.new(p(Factory.MachineOffset.X, halfZ + Factory.MachineOffset.Y - 3.5)
 		+ Vector3.yAxis * 0.038), 7.6)
-	Kit.plate(decor, CFrame.new(p(0, back + 0.65) + Vector3.yAxis * 7.1), "SLIME SORTING", 19)
+	Kit.plate(decor, CFrame.new(p(11.2, back + 0.9) + Vector3.yAxis * 19.0), "SLIME SORTING", 14)
 	hall.Parent = root
 end
 

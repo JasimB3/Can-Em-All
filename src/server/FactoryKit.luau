@@ -54,6 +54,11 @@ function Kit.wall(parent: Instance, base: CFrame, width: number, hasWindow: bool
 		end
 	else
 		panel("Orange wall panel", width, 9.6, Paint.WallHeight, Paint.UpperWall)
+		for _, side in { -1, 1 } do
+			local frame = base * CFrame.new(0, 15.4, side * 0.48)
+			Kit.part(parent, "Upper wall reinforcement", Vector3.new(width - 1.2, 9.6, 0.25), frame, Color3.fromRGB(191, 113, 41), false)
+			Kit.part(parent, "Upper wall inset", Vector3.new(width - 1.8, 8.9, 0.38), frame, Paint.UpperWall, false)
+		end
 	end
 	Kit.part(parent, "Wall kickplate", Vector3.new(width, 1.0, 1.35),
 		base * CFrame.new(0, 0.32, 0), Paint.Structure, false)
@@ -73,7 +78,10 @@ function Kit.pillar(parent: Instance, point: Vector3)
 end
 
 function Kit.plate(parent: Instance, frame: CFrame, caption: string, width: number)
-	local backing = Kit.part(parent, caption, Vector3.new(width, 1.65, 0.30), frame, Paint.Structure, false)
+	local backing = Kit.part(parent, caption, Vector3.new(width, 1.65, 0.6), frame, Paint.Structure, false)
+	for _, x in { -width / 2 + 0.5, width / 2 - 0.5 } do
+		Kit.part(parent, "Sign mounting bracket", Vector3.new(0.35, 1.9, 0.45), frame * CFrame.new(x, 0, -0.4), Paint.Trim, false)
+	end
 	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local surface = Instance.new("SurfaceGui")
 		surface.Name, surface.Face = "Sign", side
@@ -116,7 +124,14 @@ function Kit.portal(parent: Instance, base: CFrame, width: number, caption: stri
 		base * CFrame.new(0, Paint.PortalHeight, 0), Paint.Structure, true)
 	Kit.part(parent, "Door upper cladding", Vector3.new(width, Paint.WallHeight - Paint.PortalHeight - 0.6, Paint.WallDepth),
 		base * CFrame.new(0, (Paint.WallHeight + Paint.PortalHeight + 0.6) / 2, 0), Paint.UpperWall, true)
-	Kit.plate(parent, base * CFrame.new(0, Paint.PortalHeight + 1.75, 0), caption, width - 3)
+	Kit.plate(parent, base * CFrame.new(0, Paint.PortalHeight + 1.75, 0.8), caption, width - 3)
+	for _, side in { -1, 1 } do
+		local x = side * (width / 2 + 1.25)
+		Kit.part(parent, "Door sliding track", Vector3.new(0.45, spring, 0.65), base * CFrame.new(x, spring / 2, 0.8), Paint.FactoryFloor, false)
+		Kit.bar(parent, "Door actuator", base:PointToWorldSpace(Vector3.new(x, 5, 1.1)), base:PointToWorldSpace(Vector3.new(x, 9, 1.1)), 0.45, Paint.Trim, false, true)
+		Kit.part(parent, "Door indicator green", Vector3.new(0.5, 0.5, 0.35), base * CFrame.new(x, 10.0, 1.4), Paint.LowerWall, false)
+		Kit.part(parent, "Door indicator red", Vector3.new(0.5, 0.5, 0.35), base * CFrame.new(x, 9.35, 1.4), Color3.fromRGB(198, 76, 61), false)
+	end
 end
 
 function Kit.hazard(parent: Instance, frame: CFrame, width: number)
