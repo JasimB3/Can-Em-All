@@ -96,6 +96,26 @@ The **Prestige** panel shows the cash requirement and permanent perks. Confirmin
 
 While alive and active in your arena, you accrue time toward a rare slime encounter. Its tier follows your highest slime unlock. Defeat it to earn a crate, then open it from **Pets** when ready. Three pets can be equipped. Browse duplicates and evolution in the detail panel. A locked pet stack or an equipped copy is protected from evolution. Pet crates, equipped pets, and discoveries carry through prestige. Preview bodies use the existing imported slime mesh when available.
 
+## Shared encounters and admin testing
+
+Boss registration opens on a provisional 27-minute interval. Use **Join** on the boss HUD to enter the arena, or continue working on your plot. Boss health scales with the group. Your damage requirement and sustained DPS budget appear on the HUD. Boss tokens, boss crates and collection progress carry through prestige. Use **Boss exchange** to trade tokens for cash or a pet crate.
+
+Events rotate at a provisional 12-minute interval. Wave events have an opt-in button. Factory Frenzy gives each player a personal quota and counts only up to that quota toward the shared goal. Golden Rush and Shiny Outbreak change upcoming spawns while active. Boss Invasion uses the shared boss lifecycle.
+
+Experience owners and user IDs in `src/server/Config/EncounterAdmins.luau` can use `!adminhelp`. Group-owned experiences resolve the group owner. Slash forms are also available. The server validates the caller for every command. Studio or an allowlisted test place is required for forced rewards, item grants and the immediate crate encounter.
+
+| Command | Arguments |
+| --- | --- |
+| `!boss` | `slimeking`, `crystal`, `toxic`, `golden`, `random` |
+| `!killboss`, `!stopboss` | Defeat a boss in combat for reward testing or cancel it |
+| `!event` | `breach`, `golden`, `shiny`, `giant`, `factory`, `swarm`, `random` |
+| `!stopevent`, `!eventstatus` | Clean up an event or show active and scheduled timers |
+| `!rareslime` | Spawn a personal crate encounter immediately |
+| `!givecrate <tier or name> [amount]` | Example `!givecrate common 3`. Boss crate tiers are 7 through 10 |
+| `!givepet <petID> [amount]` | Example `!givepet 1_3_0 3` for three base rare Common-tier pets |
+
+Run `lune run tests/encounters.luau` for the offline encounter and command checks. Use a two-client Studio session to verify telegraphs, weapon hits, reward UI and event cleanup.
+
 ## Studio smoke test
 
 Run `lune run tests/production.luau` `lune run tests/survival.luau`, and `lune run tests/machine_assets.luau` from the repository root for the offline regression fixtures.

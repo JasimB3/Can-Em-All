@@ -74,7 +74,7 @@ function Prestige.reset(player: Player, expected: unknown, capture: () -> Schema
 	local current = capture()
 	local reset = Schema.new()
 	reset.money = benefits(state)
-	reset.collection, reset.pets = current.collection, current.pets
+	reset.collection, reset.pets, reset.bossTokens = current.collection, current.pets, current.bossTokens
 	reset.prestige = { count = state.count + 1, credits = state.credits + Config.Reward, perks = table.clone(state.perks) }
 	if not Profiles.replaceAndClose(player, reset, "prestige", complete) then return "Prestige unavailable. Try again shortly." end
 	return "Saving your new prestige level…"

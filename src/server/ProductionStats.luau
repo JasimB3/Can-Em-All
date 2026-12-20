@@ -8,6 +8,11 @@ local counters: { [Player]: Counts } = {}
 local elapsed = 0
 local names: { Metric } = { "CollectionRate", "CanRate", "MoneyRate" }
 local Stats = {}
+local consumer: ((Player, number) -> ())? = nil
+
+function Stats.observeProduction(callback: (Player, number) -> ())
+	consumer = callback
+end
 
 function Stats.addPlayer(player: Player)
 	counters[player] = { CollectionRate = 0, CanRate = 0, MoneyRate = 0 }
@@ -24,6 +29,7 @@ function Stats.record(player: Player, metric: Metric, amount: number)
 	local counts = counters[player]
 	if counts then
 		counts[metric] += amount
+		if metric == "CanRate" and consumer then consumer(player, amount) end
 	end
 end
 

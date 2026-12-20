@@ -9,6 +9,7 @@ local Access = require(script.Parent.PlotAccess)
 local Weapons = require(Shared.WeaponCatalog)
 local Tuning = require(script.Parent.Config.Weapons)
 local CreatureService = require(script.Parent.CreatureService)
+local Boss = require(script.Parent.SharedBoss)
 local Upgrades = require(script.Parent.UpgradeService)
 
 type State = {
@@ -32,7 +33,7 @@ local function equipped(player: Player, center: Vector3): (Tool?, string?, BaseP
 	local head = character:FindFirstChild("Head")
 	local tool = character:FindFirstChildOfClass("Tool")
 	if not humanoid or humanoid.Health <= 0 or not head or not head:IsA("BasePart") or not tool or not tool.Enabled
-		or not Access.contains(center, head.Position) then
+		or (not Access.contains(center, head.Position) and not Boss.isFighting(player)) then
 		return nil, nil, nil, nil
 	end
 
@@ -75,7 +76,9 @@ local function weaponDamage(self: Runtime, owner: Player, target: BasePart, amou
 	local strength = amount * (1 + Upgrades.stat(owner, "WeaponPower") / 100)
 	local critical = self.random:NextNumber() < Upgrades.stat(owner, "CriticalChance") / 100
 	if critical then strength *= Upgrades.stat(owner, "CriticalPower") / 100 end
-	local health, maxHealth = self.creatures:damage(target, strength, origin, owner)
+	local health, maxHealth
+	if Boss.contains(target) then health, maxHealth = Boss.damage(owner, target, strength)
+	else health, maxHealth = self.creatures:damage(target, strength, origin, owner) end
 	if health ~= nil and typeof(previous) == "number" and owner.Parent == Players then
 		self.remote:FireClient(owner, "damageNumber", target.Position, previous - health, critical)
 	end
@@ -105,11 +108,11 @@ local function melee(self: Runtime, owner: Player, id: string, weapon: Weapons.W
 	local reach = direction * range
 	local hit = Workspace:Raycast(origin, reach, params)
 	local target = hit and hit.Instance
-	if not target or not self.creatures:contains(target) then
+	if not target or not (self.creatures:contains(target) or Boss.contains(target)) then
 		target = nil
 		local radius = weapon.aimRadius or 0
 		local sweep = if radius > 0 then Workspace:Spherecast(origin, radius, reach, params) else nil
-		if sweep and self.creatures:contains(sweep.Instance) and (sweep.Position - origin).Magnitude <= range then
+		if sweep and (self.creatures:contains(sweep.Instance) or Boss.contains(sweep.Instance)) and (sweep.Position - origin).Magnitude <= range then
 			local sight = Workspace:Raycast(origin, sweep.Instance.Position - origin, params)
 			if sight and sight.Instance == sweep.Instance then
 				target, hit = sight.Instance, sight
@@ -144,7 +147,7 @@ local function hitscan(self: Runtime, owner: Player, id: string, weapon: Weapons
 		if i == 1 and hit then
 			finish, impacted = hit.Position, true
 		end
-		if hit and self.creatures:contains(hit.Instance) then
+		if hit and (self.creatures:contains(hit.Instance) or Boss.contains(hit.Instance)) then
 			local amount = if weapon.mode == "Continuous" then weapon.damage * weapon.interval else weapon.damage
 			hits[hit.Instance] = (hits[hit.Instance] or 0) + amount
 		end
@@ -183,7 +186,7 @@ local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: 
 	end
 
 	for _, target in Workspace:GetPartBoundsInRadius(center, radius, self.overlap) do
-		if target == direct or not self.creatures:contains(target) then
+		if target == direct or not (self.creatures:contains(target) or Boss.contains(target)) then
 			continue
 		end
 		local offset = target.Position - center
@@ -217,6 +220,8 @@ local function fire(self: Runtime, player: Player, tool: Tool, id: string, head:
 	if weapon.mode == "Melee" then
 		interval = math.max(Tuning.MinimumInterval, interval + Upgrades.stat(player, "MeleeCooldown") - Combat.Cooldown)
 	end
+	local arena = Boss.targets()
+	self.overlap.FilterDescendantsInstances = if arena then { self.creatures:queryFolder(), arena } else { self.creatures:queryFolder() }
 	state.nextAttack = now + math.max(Tuning.MinimumInterval, interval / (1 + Upgrades.stat(player, "AttackSpeed") / 100))
 
 	local origin = head.Position
@@ -308,7 +313,7 @@ function Service.update(self: Runtime, dt: number)
 				shot.params.RespectCanCollide = true
 				local splashOrigin = if hit then center + hit.Normal * Tuning.ImpactOffset else center
 				splash(self, shot, splashOrigin, radius, if hit then hit.Instance else nil)
-			elseif hit and self.creatures:contains(hit.Instance) then
+			elseif hit and (self.creatures:contains(hit.Instance) or Boss.contains(hit.Instance)) then
 				feedback(self, shot.owner, hit.Instance, shot.weapon.damage, shot.position)
 			end
 			emit(self, shot.owner, shot.id, if radius then "blast" elseif hit then "impact" else "expire",

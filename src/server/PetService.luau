@@ -50,24 +50,42 @@ function Pets.advance(player: Player, dt: number): boolean
 	return state.data.seconds >= Catalog.EncounterSeconds
 end
 
-function Pets.award(player: Player, tier: number)
+function Pets.grantCrates(player: Player, tier: number, amount: number): boolean
 	local state = states[player]
-	if not state or not Catalog.Tiers[tier] then return end
-	state.data.seconds = 0
+	if not state or not Catalog.Tiers[tier] or not (amount >= 1 and amount <= 1000000 and amount % 1 == 0) then return false end
 	local key = tostring(tier)
-	state.data.crates[key] = math.min(1000000, (state.data.crates[key] or 0) + 1)
+	local nextCount = (state.data.crates[key] or 0) + amount
+	if nextCount > 1000000 then return false end
+	state.data.crates[key] = nextCount
 	publish(player, state)
+	return true
 end
 
-local function grant(state: State, player: Player, key: string): boolean
+function Pets.award(player: Player, tier: number)
+	local state = states[player]
+	if not state then return end
+	state.data.seconds = 0
+	Pets.grantCrates(player, tier, 1)
+end
+
+local function grant(state: State, player: Player, key: string, amount: number?): boolean
+	local quantity = amount or 1
 	local stack = state.data.stacks[key]
 	if stack then
-		if stack.count >= 1000000 then return false end
-		stack.count += 1
+		if stack.count + quantity > 1000000 then return false end
+		stack.count += quantity
 	else
-		state.data.stacks[key] = { count = 1, equipped = 0, locked = false, favorite = false }
+		state.data.stacks[key] = { count = quantity, equipped = 0, locked = false, favorite = false }
 	end
 	Index.discover(player, "pet_" .. key)
+	return true
+end
+
+function Pets.grantPet(player: Player, key: string, amount: number): boolean
+	local state = states[player]
+	if not state or not Catalog.decode(key) or not (amount >= 1 and amount <= 1000000 and amount % 1 == 0) then return false end
+	if not grant(state, player, key, amount) then return false end
+	publish(player, state)
 	return true
 end
 

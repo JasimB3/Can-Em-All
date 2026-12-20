@@ -18,6 +18,7 @@ local Economy = require(script.Parent.PlayerEconomy)
 local Profiles = require(script.Parent.ProfileService)
 
 local base: { [string]: number } = table.freeze({
+	BossDamage = 0, BossResistance = 0, BossResources = 0, BossTokens = 0,
 	ShinyChance = Factory.ShinyChance, ShinyProcess = 0,
 	WeaponPower = 0, AttackSpeed = 0, CriticalChance = 0, CriticalPower = 150,
 	MaxHealth = Survival.MaxHealth, HealthRegen = Survival.RegenPerSecond,

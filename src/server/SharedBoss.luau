@@ -1,0 +1,418 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Shared = ReplicatedStorage.FactoryShared
+local Config = require(Shared.EncounterCatalog)
+local PetCatalog = require(Shared.PetCatalog)
+local Rules = require(script.Parent.BossBalance)
+local Survival = require(script.Parent.SurvivalService)
+local Visuals = require(script.Parent.SourcedVisuals)
+local Economy = require(script.Parent.PlayerEconomy)
+local Wallet = require(script.Parent.BossWallet)
+local Pets = require(script.Parent.PetService)
+local Index = require(script.Parent.CollectionIndex)
+local Upgrades = require(script.Parent.UpgradeService)
+local Profiles = require(script.Parent.ProfileService)
+local remote = ReplicatedStorage:WaitForChild("FactoryEncounters") :: RemoteEvent
+
+type Member = { player: Player, survival: Survival.Service, home: CFrame, score: Rules.Contribution, tier: number, present: boolean, power: number, resistance: number, resourceBonus: number, tokenBonus: number }
+type Add = { part: Part, health: number, nextHit: number }
+type Warning = { position: Vector3, origin: Vector3, marker: Part, ability: Config.Ability, at: number, expires: number }
+type Fight = {
+	id: string, boss: Config.Boss, members: { [Player]: Member }, seen: { [number]: boolean },
+	state: string, untilTime: number, started: number, nextAbility: number, cursor: number, phase: number,
+	room: Folder, body: Part?, core: Part?, health: number, maximum: number, armor: number, shieldUntil: number, weakUntil: number,
+	warnings: { Warning }, adds: { [Part]: Add },
+}
+local Boss = {}
+local active: Fight? = nil
+local resourceReward: ((Player, string, number) -> ())? = nil
+local center = Config.ArenaCenter
+
+function Boss.setResourceReward(callback: (Player, string, number) -> ())
+	resourceReward = callback
+end
+
+local function tile(parent: Instance, name: string, size: Vector3, frame: CFrame, color: Color3, solid: boolean): Part
+	local part = Instance.new("Part")
+	part.Name, part.Size, part.CFrame, part.Color = name, size, frame, color
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, solid, false, solid
+	part.Parent = parent
+	return part
+end
+
+local function makeArena(): Folder
+	local room = Instance.new("Folder")
+	room.Name = "SharedBossArena"
+	local half = Config.ArenaHalf
+	tile(room, "ArenaFloor", Vector3.new(half * 2 + 4, 1, half * 2 + 4), CFrame.new(center - Vector3.yAxis * 0.5), Color3.fromRGB(177, 162, 130), true)
+	for _, angle in { 0, math.pi / 2, math.pi, math.pi * 1.5 } do
+		local side = CFrame.new(center) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 2.3, half + 0.5)
+		tile(room, "ContainmentWall", Vector3.new(half * 2 + 2, 4.6, 1), side, Color3.fromRGB(37, 65, 89), true)
+		tile(room, "HazardTrim", Vector3.new(half * 2 + 2, 0.22, 1.02), side * CFrame.new(0, 1.6, 0), Color3.fromRGB(242, 173, 69), false)
+	end
+	room.Parent = workspace
+	return room
+end
+
+function Boss.status(now: number): string
+	local fight = active
+	return if fight then string.format("%s · %s (%ds)", fight.boss.name, fight.state, math.max(0, math.ceil(fight.untilTime - now))) else "Waiting"
+end
+
+function Boss.active(): boolean return active ~= nil end
+
+function Boss.start(id: string): boolean
+	local definition = Config.Bosses[id]
+	if active or not definition then return false end
+	local now = workspace:GetServerTimeNow()
+	active = {
+		id = id, boss = definition, members = {}, seen = {}, room = makeArena(),
+		state = "Registration", untilTime = now + Config.Registration, started = now,
+		nextAbility = 0, cursor = 0, phase = 1, health = 0, maximum = 0,
+		armor = 0, shieldUntil = 0, weakUntil = 0, warnings = {}, adds = {},
+	}
+	remote:FireAllClients("Notice", definition.name .. " sighted. Register to join the shared fight.")
+	return true
+end
+
+local function teleport(member: Member)
+	local character = member.player.Character
+	if not character then return end
+	local angle = member.player.UserId % 16 / 16 * math.pi * 2
+	local point = center + Vector3.new(math.cos(angle) * 17, 3, math.sin(angle) * 17)
+	member.survival.encounterCenter = center
+	character:PivotTo(CFrame.lookAt(point, Vector3.new(center.X, point.Y, center.Z)))
+end
+
+function Boss.join(player: Player, survival: Survival.Service): boolean
+	local fight = active
+	local character = player.Character
+	if not fight or fight.state ~= "Registration" or fight.seen[player.UserId] or not character
+		or not survival.humanoid or survival.humanoid.Health <= 0 then return false end
+	local tier = 1
+	for index, variant in PetCatalog.Tiers do if Upgrades.spawnWeights(player)[variant] then tier = index end end
+	local prestige = player:GetAttribute("PrestigeCount")
+	fight.seen[player.UserId] = true
+	fight.members[player] = { player = player, survival = survival, home = character:GetPivot(), tier = tier, present = true,
+		power = Upgrades.stat(player, "BossDamage"), resistance = Upgrades.stat(player, "BossResistance"),
+		resourceBonus = Upgrades.stat(player, "BossResources"), tokenBonus = Upgrades.stat(player, "BossTokens"),
+		score = Rules.profile(tier, if typeof(prestige) == "number" then prestige else 0,
+			Upgrades.stat(player, "WeaponPower"), Upgrades.stat(player, "AttackSpeed")) }
+	teleport(fight.members[player])
+	return true
+end
+
+function Boss.onSpawn(player: Player)
+	local fight = active
+	local member = fight and fight.members[player]
+	if member and member.present then teleport(member) end
+end
+
+function Boss.leave(player: Player, disconnected: boolean?)
+	local fight = active
+	local member = fight and fight.members[player]
+	if not member or not member.present then return end
+	member.present = false
+	member.survival.encounterCenter = nil
+	if not disconnected and player.Character then player.Character:PivotTo(member.home) end
+end
+
+function Boss.isFighting(player: Player): boolean
+	local fight = active
+	local member = fight and fight.members[player]
+	return fight ~= nil and fight.state == "Combat" and member ~= nil and member.present
+		and member.survival:target(center) ~= nil
+end
+
+function Boss.targets(): Folder?
+	local fight = active
+	return if fight and fight.state == "Combat" then fight.room else nil
+end
+
+function Boss.contains(target: BasePart): boolean
+	local fight = active
+	return fight ~= nil and fight.state == "Combat" and (target == fight.body or target == fight.core or fight.adds[target :: Part] ~= nil)
+end
+
+local function finish(victory: boolean, forced: boolean?)
+	local fight = active
+	if not fight or fight.state ~= "Combat" then return end
+	fight.state, fight.untilTime = if victory then "Victory" else "Failure", workspace:GetServerTimeNow() + Config.ResultTime
+	if fight.body then fight.body:Destroy(); fight.body, fight.core = nil, nil end
+	for part in fight.adds do part:Destroy() end
+	table.clear(fight.adds)
+	for _, warning in fight.warnings do warning.marker:Destroy() end
+	table.clear(fight.warnings)
+	for player, member in fight.members do
+		if member.present and player.Parent == Players then
+			local money, tokens, crates, resources = 0, 0, 0, 0
+			local discovery = false
+			if victory and Profiles.active(player) and (forced or member.score.damage >= member.score.required) then
+				money = math.floor(fight.boss.reward * member.score.rewardScale)
+				tokens = fight.boss.tokens + math.floor(member.score.rewardScale - 1) + member.tokenBonus
+				resources = fight.boss.tier * 3 + 5 + member.resourceBonus
+				Economy.creditMoney(player, money)
+				Wallet.credit(player, tokens)
+				if Pets.grantCrates(player, fight.boss.crate, 1) then crates = 1 end
+				if resourceReward then resourceReward(player, fight.boss.variant, resources) end
+				discovery = Index.discover(player, "boss_" .. fight.id)
+			end
+			remote:FireClient(player, "Result", { victory = victory, boss = fight.boss.name, damage = math.floor(member.score.damage),
+				money = money, tokens = tokens, crates = crates, resources = resources, discovery = discovery })
+		end
+	end
+	remote:FireAllClients("Notice", if victory then fight.boss.name .. " was defeated." else fight.boss.name .. " escaped.")
+end
+
+function Boss.stop(): boolean
+	local fight = active
+	if not fight then return false end
+	for player in fight.members do Boss.leave(player) end
+	fight.room:Destroy()
+	active = nil
+	remote:FireAllClients("Boss", nil)
+	return true
+end
+
+function Boss.forceVictory(): boolean
+	if not active or active.state ~= "Combat" then return false end
+	finish(true, true)
+	return true
+end
+
+function Boss.damage(player: Player, target: BasePart, strength: number): (number?, number?)
+	local fight = active
+	if not fight or not Boss.isFighting(player) or not Profiles.active(player) or not (strength > 0 and strength < math.huge) then return nil end
+	local member = fight.members[player]
+	strength *= 1 + member.power / 100
+	local add = fight.adds[target :: Part]
+	if add then
+		add.health = math.max(0, add.health - strength)
+		target:SetAttribute("Health", add.health)
+		if add.health == 0 then fight.adds[add.part] = nil; target:Destroy() end
+		return add.health, 28
+	end
+	if target ~= fight.body and target ~= fight.core then return nil end
+	local now = workspace:GetServerTimeNow()
+	if now < fight.shieldUntil then return fight.health, fight.maximum end
+	if fight.armor > 0 then
+		local chip = math.min(strength, member.score.budget, fight.armor)
+		member.score.budget -= chip
+		fight.armor -= chip
+		if fight.armor <= 0 then
+			fight.weakUntil = now + 7
+			if fight.core then fight.core.Transparency, fight.core.CanQuery = 0, true end
+		end
+		return fight.health, fight.maximum
+	end
+	if target == fight.core and now < fight.weakUntil then strength *= 1.65 end
+	-- Reserve the first part of the fight for contributions from the full group.
+	local ceiling = if now - fight.started < 32 then fight.maximum * 0.70 else fight.maximum
+	local remaining = if now - fight.started < 32 then math.max(0, fight.health - fight.maximum * 0.15) else fight.health
+	local accepted = Rules.apply(member.score, strength, remaining, ceiling)
+	fight.health -= accepted
+	if fight.body then fight.body:SetAttribute("Health", fight.health) end
+	if fight.core then fight.core:SetAttribute("Health", fight.health) end
+	if fight.health <= 0 then finish(true) end
+	return fight.health, fight.maximum
+end
+
+local function spawn(fight: Fight, now: number)
+	local scores = {}
+	for player, member in fight.members do
+		if member.present and Profiles.active(player) then table.insert(scores, member.score) end
+	end
+	if #scores == 0 then Boss.stop(); return end
+	fight.maximum = Rules.health(scores, fight.boss.healthScale)
+	fight.health, fight.state, fight.started = fight.maximum, "Combat", now
+	fight.untilTime, fight.nextAbility = now + Config.CombatTime, now + 3
+	local color = fight.boss.color
+	local body = tile(fight.room, fight.boss.name, Vector3.new(7, 6, 7), CFrame.new(center + Vector3.yAxis * 3), color, false)
+	body.Shape, body.CanQuery = Enum.PartType.Ball, true
+	body:SetAttribute("Health", fight.health)
+	if Visuals.attach("SourcedCreature", body, body.Size, CFrame.Angles(0, math.pi / 2, 0), color, Enum.Material.SmoothPlastic) then body.Transparency = 1 end
+	fight.body = body
+	if fight.id == "crystal" then
+		local core = tile(body, "Exposed Crystal Core", Vector3.new(1.65, 1.65, 1.18),
+			body.CFrame * CFrame.new(0, 0.3, -3.55), Color3.fromRGB(255, 165, 250), false)
+		core.Shape, core.Material, core.Transparency = Enum.PartType.Ball, Enum.Material.Neon, 1
+		core.Anchored, core.Massless = false, true
+		core:SetAttribute("Health", fight.health)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = body, core, core
+		fight.core = core
+	end
+	local crown = fight.id == "slimeking" or fight.id == "golden"
+	for index = 1, 5 do
+		local angle = index * math.pi * 2 / 5
+		local detail = tile(body, "BossAccent", Vector3.new(0.8, if crown then 1.2 else 1.8, 0.8),
+			body.CFrame * CFrame.new(math.cos(angle) * 2, 2.8, math.sin(angle) * 2) * CFrame.Angles(0, angle, 0.22),
+			if crown then Color3.fromRGB(255, 210, 70) else color:Lerp(Color3.new(1, 1, 1), 0.36), false)
+		detail.Material = if crown then Enum.Material.Metal else Enum.Material.Neon
+		detail.Anchored = false
+		detail.Massless = true
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = body, detail, detail
+	end
+end
+
+local function ground(point: Vector3): Vector3
+	local x = math.clamp(point.X - center.X, -30, 30)
+	local z = math.clamp(point.Z - center.Z, -30, 30)
+	return center + Vector3.new(x, 0.1, z)
+end
+
+local function beginWarning(fight: Fight, ability: Config.Ability, root: BasePart, now: number)
+	local body = fight.body
+	if not body then return end
+	local origin = body.Position
+	local kind = ability.kind
+	if kind == "armor" then fight.armor = 45 + fight.maximum * 0.035; return end
+	if kind == "shield" then fight.shieldUntil = now + (ability.duration or 3); return end
+	local where = if kind == "slam" or kind == "shockwave" or kind == "melee" then ground(origin) else ground(root.Position)
+	local radius = ability.radius * (if fight.phase == 3 and kind == "shockwave" then 1.15 else 1)
+	local marker
+	if kind == "charge" and (where - ground(origin)).Magnitude > 0.2 then
+		local start = ground(origin)
+		marker = tile(fight.room, "Charge warning", Vector3.new(radius * 2, 0.06, (where - start).Magnitude),
+			CFrame.lookAt((start + where) / 2, where), fight.boss.color, false)
+	else
+		marker = tile(fight.room, "Attack warning", Vector3.new(0.06, radius * 2, radius * 2), CFrame.new(where) * CFrame.Angles(0, 0, math.pi / 2), fight.boss.color, false)
+		marker.Shape = Enum.PartType.Cylinder
+	end
+	marker.Material, marker.Transparency = Enum.Material.Neon, 0.48
+	table.insert(fight.warnings, { position = where, origin = origin, marker = marker,
+		ability = ability, at = now + ability.windup, expires = now + ability.windup + (ability.duration or 0) })
+	if kind == "volley" then
+		for index = -1, 1 do
+			local shot = tile(marker, "BossProjectile", Vector3.one * 0.72, CFrame.new(origin + Vector3.new(index, 2, 0)), fight.boss.color, false)
+			shot.Shape, shot.Material = Enum.PartType.Ball, Enum.Material.Neon
+			TweenService:Create(shot, TweenInfo.new(ability.windup, Enum.EasingStyle.Linear), { Position = where + Vector3.new(index, 0.5, 0) }):Play()
+		end
+	end
+	if kind == "jump" then
+		TweenService:Create(body, TweenInfo.new(ability.windup * 0.55, Enum.EasingStyle.Quad), { Position = origin + Vector3.yAxis * 7 }):Play()
+	end
+end
+
+local function updateWarnings(fight: Fight, now: number)
+	for index = #fight.warnings, 1, -1 do
+		local warning = fight.warnings[index]
+		if now < warning.at then continue end
+		local kind = warning.ability.kind
+		local body = fight.body
+		if kind == "summon" then
+			local count = 0
+			for _ in fight.adds do count += 1 end
+			for slot = 1, math.min(fight.phase + 1, 5 - count) do
+				local add = tile(fight.room, "Boss Minion", Vector3.new(1.9, 1.7, 1.9), CFrame.new(ground(warning.position + Vector3.xAxis * (slot - 2) * 2.1) + Vector3.yAxis * 0.86), fight.boss.color, false)
+				add.Shape, add.CanQuery = Enum.PartType.Ball, true
+				add:SetAttribute("Health", 28)
+				fight.adds[add] = { part = add, health = 28, nextHit = now + 1.5 }
+			end
+		else
+			if body and kind == "jump" then body.Position = warning.position + Vector3.yAxis * 2.9 end
+			if body and kind == "charge" then
+				TweenService:Create(body, TweenInfo.new(0.22, Enum.EasingStyle.Linear), { Position = warning.position + Vector3.yAxis * 2.9 }):Play()
+			end
+			for _, member in fight.members do
+				local root = if member.present then member.survival:target(center) else nil
+				if not root then continue end
+				local offset = ground(root.Position) - warning.position
+				local within = if kind == "charge" then math.abs(warning.marker.CFrame:PointToObjectSpace(root.Position).X) <= warning.marker.Size.X / 2
+					and math.abs(warning.marker.CFrame:PointToObjectSpace(root.Position).Z) <= warning.marker.Size.Z / 2
+					else offset.Magnitude <= warning.marker.Size.Y / 2
+				if within and root.Position.Y - center.Y < 5.8 then
+					member.survival:damage(root, warning.ability.damage * (1 - math.clamp(member.resistance, 0, 65) / 100), warning.position + Vector3.yAxis, 10, center)
+				end
+			end
+		end
+		if kind == "hazard" and now + 0.7 < warning.expires then
+			warning.at = now + 0.7
+			warning.marker.Transparency = 0.32
+		else
+			warning.marker:Destroy()
+			table.remove(fight.warnings, index)
+		end
+	end
+end
+
+local function updateAdds(fight: Fight, targets: { BasePart }, dt: number, now: number)
+	for _, add in fight.adds do
+		local nearest, distance = nil, math.huge
+		for _, root in targets do
+			local gap = (ground(root.Position) - ground(add.part.Position)).Magnitude
+			if gap < distance then nearest, distance = root, gap end
+		end
+		if nearest and distance > 2.7 then
+			add.part.Position += (ground(nearest.Position) - ground(add.part.Position)).Unit * math.min(distance, dt * 7)
+		elseif nearest and now >= add.nextHit then
+			add.nextHit = now + 1.65
+			beginWarning(fight, { kind = "minion", radius = 3, damage = 8, windup = 0.78 }, nearest, now)
+		end
+	end
+end
+
+function Boss.update(dt: number, now: number)
+	local fight = active
+	if not fight then return end
+	if now >= fight.untilTime then
+		if fight.state == "Registration" then spawn(fight, now)
+		elseif fight.state == "Combat" then finish(false)
+		else Boss.stop() end
+		return
+	end
+	if fight.state ~= "Combat" then return end
+	local targets: { BasePart } = {}
+	local present = false
+	for player, member in fight.members do
+		if member.present and not Profiles.active(player) then Boss.leave(player, true) end
+		if member.present then
+			present = true
+			Rules.regenerate(member.score, dt)
+			local root = member.survival:target(center)
+			if root then table.insert(targets, root) end
+		end
+	end
+	if not present then Boss.stop(); return end
+	if fight.core and fight.core.CanQuery and now >= fight.weakUntil then
+		fight.core.Transparency, fight.core.CanQuery = 1, false
+	end
+	local remaining = fight.health / fight.maximum
+	fight.phase = if remaining <= 0.30 then 3 elseif remaining <= 0.70 then 2 else 1
+	updateWarnings(fight, now)
+	updateAdds(fight, targets, dt, now)
+	if #targets == 0 or now < fight.nextAbility then return end
+	fight.cursor += 1
+	local abilities = fight.boss.abilities
+	local ability = abilities[(fight.cursor - 1) % #abilities + 1]
+	if fight.id == "slimeking" and fight.phase == 1 and ability.kind == "summon" then ability = abilities[1] end
+	beginWarning(fight, ability, targets[(fight.cursor - 1) % #targets + 1], now)
+	fight.nextAbility = now + (if fight.phase == 3 then 2.2 else 3.2)
+end
+
+function Boss.publish()
+	local fight = active
+	if not fight then return end
+	local count = 0
+	for _, member in fight.members do if member.present then count += 1 end end
+	for _, player in Players:GetPlayers() do
+		local member = fight.members[player]
+		local score = member and member.score
+		local now = workspace:GetServerTimeNow()
+		remote:FireClient(player, "Boss", {
+			name = fight.boss.name, color = fight.boss.color, state = fight.state, ends = fight.untilTime,
+			health = fight.health, maximum = fight.maximum, phase = fight.phase, members = count,
+			joined = member ~= nil and member.present, canJoin = fight.state == "Registration" and not fight.seen[player.UserId],
+			damage = if score then score.damage else 0, required = if score then score.required else 0,
+			cap = if score then score.cap else 0,
+			condition = if fight.shieldUntil > now then "Shielded" elseif fight.armor > 0 then "Break the armor"
+				elseif fight.weakUntil > now then "Core exposed" else "",
+		})
+	end
+end
+
+return Boss

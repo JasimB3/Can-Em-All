@@ -1,3 +1,10 @@
+## Shared bosses, server events and admin testing
+
+- Added a shared industrial arena, registration, capped server-side boss damage, personal contribution and payouts, four bosses with phased abilities, and a token exchange. Boss balance starts at 37 sustained DPS for a beginner and adds progression scaling up to 104 DPS. The opening damage reserve gives slower players time to contribute. Boss crates add four pet families.
+- Added Containment Breach, Golden Rush, Shiny Outbreak, Giant Invasion, Factory Frenzy, Slime Swarm and Boss Invasion. One coordinator owns scheduling and mutual exclusion. Wave enemies and event modifiers clean up on exit. Factory Frenzy uses capped per-player contributions and a 72% cooperative goal.
+- Added authorized boss, event and pet testing commands and help. Forced rewards and grants require Studio or a configured test place. Profiles now write version 4 and read versions 1 through 3. Tokens and boss collections survive prestige.
+- Rojo, Luau compilation and offline encounter, production, survival, machine asset and visual fixtures passed. Live Studio verification is still needed for multiplayer timing, boss and event visuals, chat on the experience's settings and DataStore. Separate evolution-material and prestige-currency boss rewards remain deferred.
+
 ## Studio rare slime command
 
 Added `/rareslime` to spawn the normal crate encounter immediately on the caller’s plot in Studio. The Rojo build, Luau compilation and production fixture passed. Live Studio chat verification remains open.

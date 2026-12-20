@@ -85,7 +85,7 @@ function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 			end
 			table.insert(updates, function()
 				local found = folder:GetAttribute(entry.id)
-				item.Text = if found then "●  " .. entry.name elseif petId then "◈  Undiscovered pet" elseif category.id:sub(1, 3) == "can" then "▮  Undiscovered can" else "●  Undiscovered slime"
+				item.Text = if found then "●  " .. entry.name elseif petId then "◈  Undiscovered pet" elseif category.id == "bosses" then "◈  Undiscovered boss" elseif category.id:sub(1, 3) == "can" then "▮  Undiscovered can" else "●  Undiscovered slime"
 				item.TextColor3 = if found then entry.color:Lerp(light, 0.3) else muted
 			end)
 		end

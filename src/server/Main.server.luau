@@ -7,6 +7,11 @@ Players.CharacterAutoLoads = false
 
 local PlotConfig = require(ReplicatedStorage.FactoryShared.PlotConfig)
 local FactoryConfig = require(script.Parent.Config.Factory)
+local Boss = require(script.Parent.SharedBoss)
+local Events = require(script.Parent.WorldEvents)
+local Commands = require(script.Parent.EncounterCommands)
+local Wallet = require(script.Parent.BossWallet)
+local EncounterConfig = require(ReplicatedStorage.FactoryShared.EncounterCatalog)
 local Pets = require(script.Parent.PetService)
 local Prestige = require(script.Parent.PrestigeService)
 local CollectionIndex = require(script.Parent.CollectionIndex)
@@ -47,6 +52,45 @@ local function activePlot(player: Player): Plots.Plot?
 	local entry = entries[player]
 	return if entry and Profiles.active(player) then entry.plot else nil
 end
+
+local encounters = ReplicatedStorage:WaitForChild("FactoryEncounters") :: RemoteEvent
+Events.init({
+	spawn = function(player, serial, variant, count)
+		local plot = activePlot(player)
+		return if plot and plot.survival:target() then plot.creatures:spawnEventWave(serial, variant, count) else 0
+	end,
+	clear = function(player, serial)
+		local entry = entries[player]
+		if entry and entry.plot then entry.plot.creatures:clearEvent(serial) end
+	end,
+})
+Stats.observeProduction(Events.production)
+Boss.setResourceReward(function(player, variant, count)
+	local plot = activePlot(player)
+	if plot then plot.drops:add(plot.spawn.Position + Vector3.new(6, 0, 0), count, nil, variant) end
+end)
+Commands.start(encounters, function(player)
+	local plot = activePlot(player)
+	return plot ~= nil and plot.creatures:spawnRareEncounter()
+end)
+
+local nextEncounterRequest: { [Player]: number } = {}
+encounters.OnServerEvent:Connect(function(player: Player, action: unknown)
+	local plot = activePlot(player)
+	if not plot or typeof(action) ~= "string" then return end
+	local now = os.clock()
+	if now < (nextEncounterRequest[player] or 0) then return end
+	nextEncounterRequest[player] = now + 0.4
+	if action == "Join" then Boss.join(player, plot.survival)
+	elseif action == "Leave" then Boss.leave(player)
+	elseif action == "EventToggle" then Events.toggle(player)
+	elseif action == "ExchangeMoney" then
+		if Wallet.spend(player, EncounterConfig.Exchange.MoneyCost) then Economy.creditMoney(player, EncounterConfig.Exchange.Money) end
+	elseif action == "ExchangeCrate" then
+		local exchange = EncounterConfig.Exchange
+		if Wallet.spend(player, exchange.CrateCost) and not Pets.grantCrates(player, exchange.CrateTier, 1) then Wallet.credit(player, exchange.CrateCost) end
+	end
+end)
 
 Upgrades.start(upgrade, function(player, node)
 	local plot = activePlot(player)
@@ -122,6 +166,9 @@ local function remove(player: Player, reason: string?)
 	if not entry then
 		return
 	end
+	Boss.leave(player, true)
+	Events.remove(player)
+	nextEncounterRequest[player] = nil
 	Profiles.close(player, reason) -- Snapshot while the wallet, upgrades and machines still exist.
 	entries[player] = nil
 	disconnect(entry.connections)
@@ -133,6 +180,7 @@ local function remove(player: Player, reason: string?)
 	end
 	Upgrades.remove(player)
 	CollectionIndex.remove(player)
+	Wallet.remove(player)
 	Pets.remove(player)
 	Prestige.remove(player)
 	Economy.remove(player)
@@ -140,18 +188,6 @@ local function remove(player: Player, reason: string?)
 end
 
 if RunService:IsStudio() then
-	local rareSlime = Instance.new("TextChatCommand")
-	rareSlime.Name, rareSlime.PrimaryAlias = "FactoryDevRareSlime", "/rareslime"
-	rareSlime.Triggered:Connect(function(source: TextSource)
-		local player = if source then Players:GetPlayerByUserId(source.UserId) else nil
-		if not player then return end
-		local plot = activePlot(player)
-		if plot and not plot.creatures:spawnRareEncounter() then
-			petRemote:FireClient(player, "A rare slime is already active on your plot.")
-		end
-	end)
-	rareSlime.Parent = game:GetService("TextChatService")
-
 	local wipe = Instance.new("RemoteEvent")
 	wipe.Name = "FactoryDevWipeProfile"
 	wipe.OnServerEvent:Connect(function(player: Player)
@@ -194,6 +230,7 @@ local function join(player: Player)
 		CollectionIndex.load(player, data.collection)
 		Upgrades.load(player, data.upgrades)
 		Prestige.load(player, data.prestige)
+		Wallet.load(player, data.bossTokens)
 		Pets.load(player, data.pets)
 		local plot = Plots.create(player, slot, data, combat, deposit)
 		entry.plot = plot
@@ -229,7 +266,10 @@ local function join(player: Player)
 			local humanoid = character:WaitForChild("Humanoid", 10)
 			if humanoid and humanoid:IsA("Humanoid") and entries[player] == entry and player.Character == character then
 				local plot = entry.plot
-				if plot then plot.survival:spawn(character, humanoid) end
+				if plot then
+					plot.survival:spawn(character, humanoid)
+					Boss.onSpawn(player)
+				end
 				table.insert(entry.characterConnections, humanoid.Died:Once(function()
 					task.delay(Players.RespawnTime, function()
 						if player.Character == character or player.Character == nil then
@@ -259,6 +299,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local step = math.min(elapsed, FactoryConfig.MaxUpdateDelta)
 	if factoryStep then
 		elapsed = 0
+		Events.update(step)
 		Profiles.step(function(player)
 			remove(player)
 			player:Kick("Your factory session could not be renewed safely. Please rejoin.")

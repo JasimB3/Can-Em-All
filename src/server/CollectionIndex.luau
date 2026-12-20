@@ -25,12 +25,13 @@ function Index.load(player: Player, saved: Data?)
 	folder.Parent = player
 end
 
-function Index.discover(player: Player, id: string)
+function Index.discover(player: Player, id: string): boolean
 	local state = states[player]
-	if not state or not Catalog.Known[id] or state.data.found[id] then return end
+	if not state or not Catalog.Known[id] or state.data.found[id] then return false end
 	state.data.found[id] = true
 	state.count += 1
 	state.folder:SetAttribute(id, true)
+	return true
 end
 
 function Index.snapshot(player: Player): Data

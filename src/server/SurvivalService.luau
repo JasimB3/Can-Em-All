@@ -15,7 +15,7 @@ function Survival.new(owner: Player, center: Vector3)
 	sight.RespectCanCollide = true
 	sight.CollisionGroup = Plot.QueryGroup
 	return setmetatable({
-		owner = owner, center = center, sight = sight,
+		owner = owner, center = center, sight = sight, encounterCenter = nil :: Vector3?,
 		character = nil :: Model?, humanoid = nil :: Humanoid?,
 		lastHit = -math.huge, protectedUntil = 0, nextDash = 0,
 	}, Survival)
@@ -40,20 +40,23 @@ function Survival.inArena(self: Service, position: Vector3): boolean
 		and offset.Y >= 0 and offset.Y <= Config.ArenaHeight
 end
 
-function Survival.target(self: Service): BasePart?
+function Survival.target(self: Service, encounterCenter: Vector3?): BasePart?
 	local character, humanoid = self.character, self.humanoid
 	if not character or character ~= self.owner.Character or not humanoid or humanoid.Health <= 0 then return nil end
 	local root = character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") and self:inArena(root.Position) then root else nil
+	if not root or not root:IsA("BasePart") then return nil end
+	if not encounterCenter then return if self:inArena(root.Position) then root else nil end
+	local delta = root.Position - encounterCenter
+	return if math.abs(delta.X) <= 32 and math.abs(delta.Z) <= 32 and delta.Y >= 0 and delta.Y <= 16 then root else nil
 end
 
 function Survival.clear(self: Service, from: Vector3, toward: Vector3): boolean
 	return Workspace:Raycast(from, toward - from, self.sight) == nil
 end
 
-function Survival.damage(self: Service, root: BasePart, amount: number, origin: Vector3, knockback: number): boolean
+function Survival.damage(self: Service, root: BasePart, amount: number, origin: Vector3, knockback: number, encounterCenter: Vector3?): boolean
 	local now = os.clock()
-	if now < self.protectedUntil or self:target() ~= root or not self:clear(origin, root.Position) then return false end
+	if now < self.protectedUntil or self:target(encounterCenter) ~= root or not self:clear(origin, root.Position) then return false end
 	local humanoid = assert(self.humanoid)
 	local before = humanoid.Health
 	humanoid:TakeDamage(amount * (1 - math.clamp(Upgrades.stat(self.owner, "Resistance"), 0, 75) / 100))
@@ -85,7 +88,7 @@ end
 
 function Survival.dash(self: Service)
 	local now = os.clock()
-	local root = self:target()
+	local root = self:target(self.encounterCenter)
 	if not root or now < self.nextDash then return end
 	local direction = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if direction.Magnitude < 0.01 then return end

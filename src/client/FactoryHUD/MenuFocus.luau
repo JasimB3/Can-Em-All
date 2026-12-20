@@ -3,7 +3,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local UserInputService = game:GetService("UserInputService")
 
-local menuFlags = { "FactorySkillTreeOpen", "FactoryCollectionOpen", "FactoryPrestigeOpen", "FactoryPetsOpen" }
+local menuFlags = { "FactorySkillTreeOpen", "FactoryCollectionOpen", "FactoryPrestigeOpen", "FactoryPetsOpen", "FactoryEncountersOpen" }
 
 local MenuFocus = {}
 

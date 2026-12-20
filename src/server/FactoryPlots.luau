@@ -1,5 +1,6 @@
 --!strict
 
+local Wallet = require(script.Parent.BossWallet)
 local Workspace = game:GetService("Workspace")
 local PlotConfig = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
 local Environment = require(script.Parent.FactoryEnvironment)
@@ -26,7 +27,7 @@ local Schema = require(script.Parent.ProfileSchema)
 export type Plot = {
 	survival: Survival.Service, root: Folder, center: Vector3, spawn: SpawnLocation,
 	creatures: CreatureService.Service, weapons: WeaponService.Runtime, vacuum: VacuumService.Service,
-	line: FactoryLine.Service, automation: Automation.Service,
+	line: FactoryLine.Service, automation: Automation.Service, drops: ResourceDrops.Service,
 }
 
 local Plots = {}
@@ -77,7 +78,7 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 		return {
 			survival = survival, root = root, center = center, spawn = spawn, creatures = creatures,
 			weapons = WeaponService.new(combat, creatures, root, player, center),
-			vacuum = VacuumService.new(player, center, drops), line = line, automation = automation,
+			vacuum = VacuumService.new(player, center, drops), line = line, automation = automation, drops = drops,
 		}
 	end)
 	if not ok then
@@ -93,7 +94,7 @@ function Plots.snapshot(player: Player, plot: Plot): Schema.Data
 	storage += plot.vacuum:snapshotFlights(storageVariants)
 	local hopper, autoWork, hopperVariants, autoVariants = plot.automation:snapshot()
 	return {
-		collection = CollectionIndex.snapshot(player), prestige = Prestige.snapshot(player), pets = Pets.snapshot(player),
+		collection = CollectionIndex.snapshot(player), prestige = Prestige.snapshot(player), pets = Pets.snapshot(player), bossTokens = Wallet.snapshot(player),
 		money = money, storage = storage, upgrades = Upgrades.snapshot(player),
 		manualWork = plot.line:work(), hopper = hopper, autoWork = autoWork,
 		storageVariants = storageVariants, manualVariants = plot.line:workVariants(),

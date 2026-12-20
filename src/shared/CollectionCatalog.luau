@@ -42,6 +42,15 @@ for tier in Pets.Tiers do
 	table.insert(categories, table.freeze({ id = "pets_" .. tier, name = Pets.crateName(tier), entries = table.freeze(entries) }))
 end
 
+local Encounters = require(script.Parent.EncounterCatalog)
+local bossEntries: { Entry } = {}
+for _, id in Encounters.BossOrder do
+	local boss = Encounters.Bosses[id]
+	known["boss_" .. id] = true
+	table.insert(bossEntries, { id = "boss_" .. id, name = boss.name, color = boss.color })
+end
+table.insert(categories, { id = "bosses", name = "Shared Bosses", entries = bossEntries })
+
 return table.freeze({
 	Categories = table.freeze(categories),
 	Known = table.freeze(known),

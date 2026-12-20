@@ -59,6 +59,7 @@ local meshed = {}
 libs.SourcedVisuals.attachCan = function(_, _, variant) table.insert(meshed, variant); return true end
 local Economy = server("PlayerEconomy")
 libs.PlayerEconomy = Economy
+menu.FactoryShared.EncounterCatalog = loadScript("src/shared/EncounterCatalog.luau")
 menu.FactoryShared.CollectionCatalog = loadScript("src/shared/CollectionCatalog.luau", { script = { Parent = menu.FactoryShared } })
 libs.ProfileService = { active = function() return true end }
 libs.CollectionIndex = server("CollectionIndex")
@@ -223,6 +224,7 @@ failAcknowledgement = true
 assert(prestige.reset(player, 0, function()
 	local current = Schema.new()
 	current.collection = saved.collection
+	current.bossTokens = 11
 	current.pets = { stacks = { ["1_3_0"] = { count = 1, equipped = 1, locked = true, favorite = false } }, crates = { ["2"] = 2 }, seconds = 94 }
 	return current
 end, function(ok) done = ok end) == "Saving your new prestige level…")
@@ -230,7 +232,7 @@ assert(done and not profiles.active(player))
 assert(prestige.reset(player, 0, function() error("repeated reset ran") end, function() end) == "Prestige request expired.")
 local afterPrestige = assert(profiles.open(player))
 assert(afterPrestige.prestige.count == 1 and afterPrestige.prestige.credits == 1 and afterPrestige.money == 0)
-assert(afterPrestige.storage == 0 and afterPrestige.collection.claimed.discover_6)
+assert(afterPrestige.storage == 0 and afterPrestige.collection.claimed.discover_6 and afterPrestige.bossTokens == 11)
 assert(afterPrestige.pets.crates["2"] == 2 and afterPrestige.pets.stacks["1_3_0"].equipped == 1)
 prestige.load(player, afterPrestige.prestige)
 assert(prestige.buy(player, "starting_funds") == "Purchased Starting Funds.")

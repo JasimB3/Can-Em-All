@@ -211,7 +211,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			local bt, br, be = Catalog.decode(b)
 			if data.stacks[a].favorite ~= data.stacks[b].favorite then return data.stacks[a].favorite end
 			if sortMode == 2 and ae ~= be then return (ae or 0) > (be or 0) end
-			if sortMode == 3 and at ~= bt then return (at or 0) < (bt or 0) end
+			if sortMode == 3 and at ~= bt then return Catalog.specialty(at or 1) < Catalog.specialty(bt or 1) end
 			if ar ~= br then return (ar or 0) > (br or 0) end
 			return a < b
 		end)

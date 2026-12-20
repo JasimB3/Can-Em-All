@@ -31,7 +31,8 @@ function Data.read(raw: any): Data?
 	end
 	if slots > Catalog.Slots then return nil end
 	for key, count in raw.crates do
-		if typeof(key) ~= "string" or not key:match("^[1-6]$") or not Catalog.Tiers[tonumber(key) :: number]
+		local tier = if typeof(key) == "string" then tonumber(key) else nil
+		if not tier or tostring(tier) ~= key or not Catalog.Tiers[tier]
 			or not validCount(count) then return nil end
 		record.crates[key] = count
 	end

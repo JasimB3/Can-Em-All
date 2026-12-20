@@ -17,7 +17,7 @@ function Models.pet(tier: number, rarity: number, level: number, silhouette: boo
 	local model = Instance.new("Model")
 	local ink = Color3.fromRGB(28, 39, 53)
 	local flair = if silhouette then ink else Catalog.Rarities[rarity].color
-	local color = if silhouette then ink else Catalog.Rarities[tier].color:Lerp(flair, 0.34)
+	local color = if silhouette then ink else Catalog.Rarities[Catalog.specialty(tier)].color:Lerp(flair, 0.34)
 	local width = 1.45 + (tier % 3) * 0.18
 	local height = 1.25 + (rarity % 3) * 0.13
 	local source = ReplicatedStorage:FindFirstChild("FactoryPetBody")

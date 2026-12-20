@@ -21,6 +21,7 @@ export type Node = {
 }
 
 local branches = {
+	{ id = "Bosses", color = Color3.fromRGB(229, 157, 83) },
 	{ id = "Survival", color = Color3.fromRGB(156, 217, 139) },
 	{ id = "Combat", color = Color3.fromRGB(226, 117, 109) },
 	{ id = "Vacuum", color = Color3.fromRGB(94, 195, 225) },
@@ -31,6 +32,10 @@ local branches = {
 }
 type Stat = { label: string, unit: string }
 local stats: { [string]: Stat } = table.freeze({
+	BossDamage = { label = "Boss damage", unit = "%" },
+	BossResistance = { label = "Boss damage resistance", unit = "%" },
+	BossResources = { label = "Boss victory crystals", unit = " units" },
+	BossTokens = { label = "Boss victory tokens", unit = " tokens" },
 	WeaponPower = { label = "All weapon damage", unit = "%" },
 	AttackSpeed = { label = "Weapon attack frequency", unit = "%" },
 	CriticalChance = { label = "Critical hit chance", unit = "%" },
@@ -146,6 +151,11 @@ add("Creatures", "shiny_lure", "Shiny Lure", "Increase the chance of shiny slime
 add("Factory", "shiny_press", "Shiny Press", "Process shiny crystals faster while keeping their variant.", 265, 990, 790, { "production_line", "shiny_lure" }, { ShinyProcess = 35 })
 
 add("Economy", "prestige_trade", "Veteran Trade", "Increase the base sale value of every can.", 550, 990, 1010, { "market_leader" }, { CanValue = 2 }, nil, nil, 1)
+
+add("Bosses", "boss_training", "Boss Training", "Deal more boss damage within your contribution cap.", 175, 120, 1990, { "armory_power_1" }, { BossDamage = 12 })
+add("Bosses", "boss_guard", "Boss Guard", "Reduce damage taken from boss abilities.", 220, 338, 1950, { "boss_training", "durability_1" }, { BossResistance = 12 })
+add("Bosses", "boss_salvage", "Boss Salvage", "Earn extra crystals for qualifying victories.", 240, 338, 2040, { "boss_training" }, { BossResources = 4 })
+add("Bosses", "boss_contract", "Boss Contract", "Earn one more token for qualifying victories.", 385, 556, 1990, { "boss_guard", "boss_salvage" }, { BossTokens = 1 })
 
 for _, series in RankSeries do
 	for level = 1, series.ranks do

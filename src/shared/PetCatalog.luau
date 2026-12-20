@@ -9,7 +9,20 @@ Catalog.EvolutionScale = 0.65
 Catalog.EncounterSeconds = 1800
 Catalog.EncounterHealth = 3
 Catalog.EncounterSize = 1.35
-Catalog.Tiers = Slimes.Order
+local bossTiers = {
+	[7] = { name = "Slime King", specialty = 5 },
+	[8] = { name = "Crystal Behemoth", specialty = 3 },
+	[9] = { name = "Toxic Mutant", specialty = 2 },
+	[10] = { name = "Golden Titan", specialty = 4 },
+}
+local tiers = table.clone(Slimes.Order)
+for _, boss in { "slimeking", "crystal", "toxic", "goldentitan" } do table.insert(tiers, boss) end
+Catalog.Tiers = table.freeze(tiers)
+
+function Catalog.specialty(tier: number): number
+	local boss = bossTiers[tier]
+	return if boss then boss.specialty else tier
+end
 Catalog.Rarities = table.freeze({
 	{ name = "Common", weight = 500, color = Color3.fromRGB(173, 181, 194) },
 	{ name = "Uncommon", weight = 280, color = Color3.fromRGB(97, 204, 115) },
@@ -32,26 +45,28 @@ function Catalog.key(tier: number, rarity: number, level: number): string
 end
 
 function Catalog.decode(key: unknown): (number?, number?, number?)
-	if typeof(key) ~= "string" or #key ~= 5 then return nil end
-	local a, b, c = key:match("^(%d)_(%d)_(%d)$")
+	if typeof(key) ~= "string" or (#key < 5 or #key > 6) then return nil end
+	local a, b, c = key:match("^(%d%d?)_(%d)_(%d)$")
 	local tier, rarity, level = tonumber(a), tonumber(b), tonumber(c)
 	if not tier or not rarity or not level or not Catalog.Tiers[tier] or not Catalog.Rarities[rarity]
-		or level > #Catalog.EvolutionCosts then return nil end
+		or level > #Catalog.EvolutionCosts or key ~= Catalog.key(tier, rarity, level) then return nil end
 	return tier, rarity, level
 end
 
 function Catalog.name(tier: number, rarity: number): string
-	return Slimes.ById[Catalog.Tiers[tier]].name .. " " .. ({ "Buddy", "Scout", "Sprite", "Warden", "Regent", "Nova" })[rarity]
+	local boss = bossTiers[tier]
+	return (if boss then boss.name else Slimes.ById[Catalog.Tiers[tier]].name) .. " " .. ({ "Buddy", "Scout", "Sprite", "Warden", "Regent", "Nova" })[rarity]
 end
 
 function Catalog.crateName(tier: number): string
-	return Slimes.ById[Catalog.Tiers[tier]].name .. " Slime Crate"
+	local boss = bossTiers[tier]
+	return if boss then boss.name .. " Crate" else Slimes.ById[Catalog.Tiers[tier]].name .. " Slime Crate"
 end
 
 function Catalog.buffs(tier: number, rarity: number, level: number): { [string]: number }
-	local scale = (1 + (tier - 1) * 0.3) * (1 + (rarity - 1) * 0.52) * (1 + level * Catalog.EvolutionScale)
+	local scale = (1 + (math.min(tier, 6) - 1) * 0.3 + (if bossTiers[tier] then 0.4 else 0)) * (1 + (rarity - 1) * 0.52) * (1 + level * Catalog.EvolutionScale)
 	local stats = {}
-	for key, amount in Catalog.Specialties[tier].buffs do stats[key] = math.floor(amount * scale * 100 + 0.5) / 100 end
+	for key, amount in Catalog.Specialties[Catalog.specialty(tier)].buffs do stats[key] = math.floor(amount * scale * 100 + 0.5) / 100 end
 	if stats.StorageCapacity then stats.StorageCapacity = math.floor(stats.StorageCapacity) end
 	return stats
 end

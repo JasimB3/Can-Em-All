@@ -17,6 +17,7 @@ local Combat = require(script.Parent.Config.Survival)
 local Pets = require(script.Parent.PetService)
 local PetCatalog = require(ReplicatedStorage.FactoryShared.PetCatalog)
 local PetRemote = ReplicatedStorage:WaitForChild("FactoryPets") :: RemoteEvent
+local Events = require(script.Parent.WorldEvents)
 local Product = require(ReplicatedStorage.FactoryShared.ProductVariants)
 local Variants = {}
 
@@ -122,8 +123,12 @@ function CreatureService.queryFolder(self: Service): Folder
 	return self.folder
 end
 
-local function spawnCreature(self: Service, encounterTier: number)
-	local variant = if encounterTier > 0 then Variants[PetCatalog.Tiers[encounterTier]] else selectVariant(self)
+local function spawnCreature(self: Service, encounterTier: number, eventVariant: string?, eventId: number?)
+	local golden, shinyBonus = Events.spawnBonuses()
+	local variant = if encounterTier > 0 then Variants[PetCatalog.Tiers[encounterTier]]
+		elseif eventVariant then Variants[eventVariant]
+		elseif golden > 0 and self.random:NextNumber(0, 100) < golden then Variants.golden
+		else selectVariant(self)
 	if encounterTier > 0 then
 		local enlarged = table.clone(variant)
 		enlarged.size *= PetCatalog.EncounterSize
@@ -133,7 +138,7 @@ local function spawnCreature(self: Service, encounterTier: number)
 		variant = enlarged
 	end
 	local position = randomPosition(self, variant)
-	local shiny = self.random:NextNumber() < Upgrades.stat(self.owner, "ShinyChance") / 100
+	local shiny = self.random:NextNumber() < math.min(100, Upgrades.stat(self.owner, "ShinyChance") + shinyBonus) / 100
 	local productId = if shiny then Product.shiny(variant.id) else variant.id
 	local color = if shiny then variant.color:Lerp(Color3.fromRGB(255, 240, 181), 0.28) else variant.color
 	local part = Instance.new("Part")
@@ -148,6 +153,7 @@ local function spawnCreature(self: Service, encounterTier: number)
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
+	part:SetAttribute("FactoryEventId", eventId)
 	part:SetAttribute("Shiny", shiny or encounterTier > 0)
 	CollectionService:AddTag(part, "FactorySlime")
 	-- The source slime looks along +X. Turn its face toward Roblox forward.
@@ -236,6 +242,7 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 		Pets.award(self.owner, creature.encounterTier)
 		PetRemote:FireClient(self.owner, "Pet crate earned.")
 	end
+	if killer then Events.kill(killer, creature.productId, part:GetAttribute("FactoryEventId") :: number?) end
 	if self.onDeath then
 		self.onDeath(creature.position, killer, creature.variant.yield, creature.productId)
 	end
@@ -336,6 +343,24 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 	creature.position = self.center + Vector3.new(math.clamp(nextPosition.X, -variant.halfX, variant.halfX),
 		nextPosition.Y, math.clamp(nextPosition.Z, -variant.halfZ, variant.halfZ))
 	return true
+end
+
+function CreatureService.spawnEventWave(self: Service, serial: number, variant: string, count: number): number
+	for _ = 1, count do spawnCreature(self, 0, variant, serial) end
+	return count
+end
+
+function CreatureService.clearEvent(self: Service, serial: number)
+	for index = #self.live, 1, -1 do
+		local creature = self.live[index]
+		if creature.part:GetAttribute("FactoryEventId") == serial then
+			local last = self.live[#self.live]
+			self.live[index], last.index = last, index
+			self.live[#self.live] = nil
+			self.byPart[creature.part] = nil
+			creature.part:Destroy()
+		end
+	end
 end
 
 function CreatureService.spawnRareEncounter(self: Service): boolean
