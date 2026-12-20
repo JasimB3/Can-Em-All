@@ -1,6 +1,7 @@
 --!strict
 
 local Config = require(script.Parent.Config.Persistence)
+local Variants = require(script.Parent.ResourceVariants)
 
 export type Data = {
 	money: number,
@@ -9,6 +10,10 @@ export type Data = {
 	manualWork: number,
 	hopper: number,
 	autoWork: { number },
+	storageVariants: Variants.Counts?,
+	manualVariants: Variants.Counts?,
+	hopperVariants: Variants.Counts?,
+	autoVariants: { Variants.Counts }?,
 }
 export type Lease = { token: string, expires: number }
 export type Record = { version: number, data: Data, lease: Lease?, lastWrite: string? }
@@ -22,6 +27,21 @@ end
 
 local function isCount(value: any): boolean
 	return typeof(value) == "number" and value >= 0 and value <= Config.MaxInteger and value % 1 == 0
+end
+
+local function variantCounts(value: any, total: number): Variants.Counts?
+	if value == nil then return Variants.legacy(total) end
+	if typeof(value) ~= "table" then return nil end
+	local counts: Variants.Counts = {}
+	local remaining = total
+	for key, amount in value do
+		if typeof(key) ~= "string" or Variants.id(key) ~= key or not isCount(amount) or amount > remaining then
+			return nil
+		end
+		remaining -= amount
+		Variants.credit(counts, key, amount)
+	end
+	return if remaining == 0 then counts else nil
 end
 
 local function decodeData(value: any): Data?
@@ -57,9 +77,27 @@ local function decodeData(value: any): Data?
 	for index = 1, #work do
 		if work[index] == nil then return nil end
 	end
+	local storageVariants = variantCounts(value.storageVariants, value.storage)
+	local manualVariants = variantCounts(value.manualVariants, value.manualWork)
+	local hopperVariants = variantCounts(value.hopperVariants, value.hopper)
+	if not storageVariants or not manualVariants or not hopperVariants then return nil end
+	if value.autoVariants ~= nil and typeof(value.autoVariants) ~= "table" then return nil end
+	if value.autoVariants then
+		for i in value.autoVariants do
+			if not isCount(i) or i < 1 or i > #work then return nil end
+		end
+	end
+	local autoVariants = {}
+	for i, total in work do
+		local counts = variantCounts(if value.autoVariants then value.autoVariants[i] else nil, total)
+		if not counts then return nil end
+		autoVariants[i] = counts
+	end
 	return {
 		money = value.money, storage = value.storage, upgrades = ids,
 		manualWork = value.manualWork, hopper = value.hopper, autoWork = work,
+		storageVariants = storageVariants, manualVariants = manualVariants,
+		hopperVariants = hopperVariants, autoVariants = autoVariants,
 	}
 end
 

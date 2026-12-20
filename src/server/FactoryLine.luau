@@ -16,8 +16,10 @@ local Access = require(script.Parent.PlotAccess)
 local StudioConveyorPreview = require(script.Parent.StudioConveyorPreview)
 local StudioPackagerPreview = require(script.Parent.StudioPackagerPreview)
 
-type Batch = { owner: Player, units: number }
-type Can = { owner: Player, part: Part, distance: number }
+local Variants = require(script.Parent.ResourceVariants)
+
+type Batch = { owner: Player, units: number, variants: Variants.Counts }
+type Can = { owner: Player, part: Part, distance: number, variant: string }
 
 local Line = {}
 Line.__index = Line
@@ -237,14 +239,15 @@ function Line.space(self: Service): number
 	return math.max(0, cap - self.pending)
 end
 
-function Line.enqueue(self: Service, player: Player, amount: number)
+function Line.enqueue(self: Service, player: Player, amount: number, counts: Variants.Counts?)
 	assert(amount > 0 and amount <= self:space() and self.owner == player,
 		"Invalid processing enqueue")
 	local tail = self.queue[#self.queue]
 	if tail and tail.owner == player then
 		tail.units += amount
+		Variants.merge(tail.variants, Variants.legacy(amount, counts))
 	else
-		table.insert(self.queue, { owner = player, units = amount })
+		table.insert(self.queue, { owner = player, units = amount, variants = Variants.legacy(amount, counts) })
 	end
 	self.pending += amount
 	self.model:SetAttribute("QueuedResources", self.pending)
@@ -308,8 +311,8 @@ function Line.depositResources(self: Service, player: Player, request: RemoteEve
 		return
 	end
 
-	local amount = Economy.withdraw(player, room)
-	self:enqueue(player, amount)
+	local amount, counts = Economy.withdraw(player, room)
+	self:enqueue(player, amount, counts)
 	request:FireClient(player, string.format("Deposited %d %s.", amount, if amount == 1 then "resource" else "resources"))
 end
 
@@ -317,12 +320,19 @@ function Line.work(self: Service): number
 	return self.pending + #self.cans
 end
 
-function Line.restore(self: Service, amount: number)
+function Line.workVariants(self: Service): Variants.Counts
+	local counts: Variants.Counts = {}
+	for _, batch in self.queue do Variants.merge(counts, batch.variants) end
+	for _, can in self.cans do Variants.credit(counts, can.variant, 1) end
+	return counts
+end
+
+function Line.restore(self: Service, amount: number, counts: Variants.Counts?)
 	if amount > 0 then
 		assert(self.pending == 0 and #self.cans == 0, "Processing line already running")
 		-- A saved belt can contain extra completed units beyond the queue limit.
 		self.pending = amount
-		self.queue[1] = { owner = self.owner, units = amount }
+		self.queue[1] = { owner = self.owner, units = amount, variants = Variants.legacy(amount, counts) }
 		self.model:SetAttribute("QueuedResources", amount)
 	end
 end
@@ -376,10 +386,12 @@ function Line.update(self: Service, dt: number)
 	end
 
 	local can = Instance.new("Part")
+	local variant = Variants.takeOne(batch.variants)
 	can.Name = "Can"
+	can:SetAttribute("ResourceVariant", variant)
 	can.Shape = Enum.PartType.Cylinder
 	can.Size = Config.CanSize
-	can.Color = Config.CanColor
+	can.Color = Variants.color(variant)
 	can.Material = Enum.Material.Metal
 	can.CFrame = canFrame(self, 0)
 	can.Anchored = true
@@ -387,12 +399,11 @@ function Line.update(self: Service, dt: number)
 	can.CanQuery = false
 	can.CanTouch = false
 	can.CastShadow = false
-	if SourcedVisuals.attach("SourcedCan", can, Config.CanSize, upright:Inverse(),
-		Config.CanColor, Enum.Material.Metal) then
+	if SourcedVisuals.attachCan(can, upright:Inverse(), variant) then
 		can.Transparency = 1
 	end
 	can.Parent = self.model
-	table.insert(self.cans, { owner = batch.owner, part = can, distance = 0 })
+	table.insert(self.cans, { owner = batch.owner, part = can, distance = 0, variant = variant })
 	Stats.record(batch.owner, "CanRate", 1)
 	local sound = Presentation.sound(self.processor, "Process", 0.15)
 	if sound then sound:Play() end

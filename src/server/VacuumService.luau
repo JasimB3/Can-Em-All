@@ -125,7 +125,8 @@ function Vacuum.update(self: Service, dt: number)
 				self.drops:add(flight.ground, 1, flight.part)
 				table.remove(state.flights, i)
 			elseif distance <= travel then
-				if not Workspace:Raycast(nozzle, flight.position - nozzle, self.sightParams) and Economy.collect(player, capacity) then
+				if not Workspace:Raycast(nozzle, flight.position - nozzle, self.sightParams)
+					and Economy.collect(player, capacity, flight.part:GetAttribute("ResourceVariant")) then
 					flight.part:Destroy()
 				else
 					self.drops:add(flight.ground, 1, flight.part)

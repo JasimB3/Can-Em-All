@@ -113,6 +113,23 @@
   cleanup. Luau compilation and the Rojo build passed. The saved Studio place
   and live first-person verification were unavailable in this workspace.
 
+## Slime soda and muzzle calibration
+
+- Added six slime soda wraps, aluminum finishes and a low-poly pull tab on the
+  existing can mesh. The six renders and existing-conveyor lineup are under
+  `assets/rendered_previews/`. Existing can dimensions and conveyor movement
+  are retained.
+- Tracked creature variants from crystal piles through manual or automatic
+  pickup, storage, parcels, processing and finished cans. Saved type counts are
+  validated against the existing totals. Count-only saves migrate to Common.
+  No changes to processing time, capacity, throughput or sale value.
+- Moved machine-gun and laser attachments to the opposite local end, using the
+  measured barrel center heights. Added optional Studio-only muzzle dots and a
+  per-import reference override. Live alignment confirmation is still pending.
+- The simulated harness passed older save migration, mixed crystals, interrupted
+  pickup return, labeled manual can sales and automatic parcel/in-transit
+  accounting. Studio import and gameplay checks remain pending.
+
 ## CF-05 industrial processor replacement
 
 - Generated a Blender replacement with an open orange steel hopper, teal ground-to-frame

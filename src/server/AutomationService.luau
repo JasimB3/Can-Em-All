@@ -11,15 +11,17 @@ local Drops = require(script.Parent.ResourceDrops)
 local Stats = require(script.Parent.ProductionStats)
 local Upgrades = require(script.Parent.UpgradeService)
 local SourcedVisuals = require(script.Parent.SourcedVisuals)
+local Variants = require(script.Parent.ResourceVariants)
 local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
 
 type Flight = { part: Part, ground: Vector3, position: Vector3 }
 type Lane = { line: FactoryLine.Service, destination: Vector3, reserved: number }
-type Parcel = { part: Part, lane: Lane, position: Vector3, units: number }
+type Parcel = { part: Part, lane: Lane, position: Vector3, units: number, variants: Variants.Counts }
 type Station = {
 	model: Folder, plot: Vector3, slot: number, field: Vector3,
 	turret: Part, flash: Part, flashUntil: number, nextShot: number,
 	vacuum: Part?, hopper: Part?, stock: number, nextClaim: number, flights: { Flight },
+	stockVariants: Variants.Counts,
 	dispatch: Part?, lanes: { Lane }, parcels: { Parcel }, nextLane: number, nextDispatch: number,
 }
 
@@ -92,7 +94,7 @@ local function createStation(self: Service, player: Player): Station
 
 	return {
 		model = model, plot = plot, slot = slot, field = field, turret = turret, flash = flash, flashUntil = 0, nextShot = 0,
-		vacuum = nil, hopper = nil, stock = 0, nextClaim = 0, flights = {},
+		vacuum = nil, hopper = nil, stock = 0, stockVariants = {}, nextClaim = 0, flights = {},
 		dispatch = nil, lanes = {}, parcels = {}, nextLane = 1, nextDispatch = 0,
 	}
 end
@@ -151,25 +153,38 @@ function Automation.activate(self: Service, player: Player)
 	end
 end
 
-function Automation.snapshot(self: Service): (number, { number })
+function Automation.snapshot(self: Service): (number, { number }, Variants.Counts, { Variants.Counts })
 	local station = self.stations[self.owner]
 	if not station then
-		return 0, {}
+		return 0, {}, {}, {}
 	end
 	local work = {}
+	local types = {}
+	local inTransit: { [Lane]: Variants.Counts } = {}
+	for _, parcel in station.parcels do
+		local counts = inTransit[parcel.lane] or {}
+		Variants.merge(counts, parcel.variants)
+		inTransit[parcel.lane] = counts
+	end
 	for i, lane in station.lanes do
 		work[i] = lane.line:work() + lane.reserved
+		local counts = lane.line:workVariants()
+		local transit = inTransit[lane]
+		if transit then Variants.merge(counts, transit) end
+		types[i] = counts
 	end
-	return station.stock, work
+	return station.stock, work, table.clone(station.stockVariants), types
 end
 
-function Automation.restore(self: Service, hopper: number, work: { number })
+function Automation.restore(self: Service, hopper: number, work: { number },
+	hopperVariants: Variants.Counts?, workVariants: { Variants.Counts }?)
 	local station = self.stations[self.owner]
 	if not station then
 		assert(hopper == 0 and #work == 0, "Saved automation work requires an unlocked station")
 		return
 	end
 	station.stock = hopper
+	station.stockVariants = Variants.legacy(hopper, hopperVariants)
 	if station.hopper then
 		station.hopper:SetAttribute("StoredResources", hopper)
 	else
@@ -177,7 +192,7 @@ function Automation.restore(self: Service, hopper: number, work: { number })
 	end
 	for i, amount in work do
 		local lane = assert(station.lanes[i], "Saved queue requires an unlocked processor")
-		lane.line:restore(amount)
+		lane.line:restore(amount, if workVariants then workVariants[i] else nil)
 	end
 end
 
@@ -244,6 +259,7 @@ local function updateVacuum(self: Service, player: Player, station: Station, dt:
 		local distance = offset.Magnitude
 		if distance <= travel then
 			station.stock += 1
+			Variants.credit(station.stockVariants, Variants.id(flight.part:GetAttribute("ResourceVariant")), 1)
 			Stats.record(player, "CollectionRate", 1)
 			Presentation.burst(vacuum, "CollectionSprite", turquoise)
 			local hopper = assert(station.hopper)
@@ -270,6 +286,7 @@ local function dispatchParcel(player: Player, station: Station, now: number)
 		local units = math.min(station.stock, Config.TransportBatch, lane.line:space() - lane.reserved)
 		if units > 0 then
 			station.stock -= units
+			local counts = Variants.take(station.stockVariants, units)
 			lane.reserved += units
 			local hopper = assert(station.hopper)
 			hopper:SetAttribute("StoredResources", station.stock)
@@ -281,7 +298,7 @@ local function dispatchParcel(player: Player, station: Station, now: number)
 				crate.Transparency = 1
 			end
 			crate:SetAttribute("Units", units)
-			table.insert(station.parcels, { part = crate, lane = lane, position = start, units = units })
+			table.insert(station.parcels, { part = crate, lane = lane, position = start, units = units, variants = counts })
 			station.nextLane = index % count + 1
 			return
 		end
@@ -299,7 +316,7 @@ local function updateTransport(self: Service, player: Player, station: Station, 
 		local distance = offset.Magnitude
 		if distance <= travel then
 			parcel.lane.reserved -= parcel.units
-			parcel.lane.line:enqueue(player, parcel.units)
+			parcel.lane.line:enqueue(player, parcel.units, parcel.variants)
 			parcel.part:Destroy()
 			table.remove(station.parcels, i)
 		else

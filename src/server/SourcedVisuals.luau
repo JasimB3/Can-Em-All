@@ -73,7 +73,11 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	visual.Name = name
 	local surface: SurfaceAppearance? = nil
 	for _, child in visual:GetChildren() do
-		if (preservePaint or name == "SourcedCreature") and child:IsA("SurfaceAppearance")
+		if child:IsA("Attachment") and child.Name == "MuzzleReference" then
+			-- An author can calibrate an imported variant without moving its mesh or grip.
+			child:ClearAllChildren()
+			child.Position *= size / template.Size
+		elseif (preservePaint or name == "SourcedCreature") and child:IsA("SurfaceAppearance")
 			and child.ColorMapContent ~= Content.none and not surface then
 			child:ClearAllChildren()
 			child.Color = if preservePaint then Color3.new(1, 1, 1) else color
@@ -84,7 +88,8 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	end
 	if not surface then
 		if preservePaint then
-			local palette = if string.match(name, "Recolor$") then "RecoloredToolPalette" else "ToolPalette"
+			local palette = if string.match(name, "^SlimeSoda") then name .. "Label"
+				elseif string.match(name, "Recolor$") then "RecoloredToolPalette" else "ToolPalette"
 			visual.TextureID = Presentation.id(palette) or visual.TextureID
 		else
 			visual.TextureID = ""
@@ -112,6 +117,19 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	end
 	report(name)
 	return visual
+end
+
+local canTemplates: { [string]: string } = {
+	common = "SlimeSodaCommon", fast = "SlimeSodaFast", heavy = "SlimeSodaHeavy",
+	rare = "SlimeSodaRare", giant = "SlimeSodaGiant", golden = "SlimeSodaGolden",
+}
+
+function SourcedVisuals.attachCan(root: BasePart, offset: CFrame, variant: string?): MeshPart?
+	local label = canTemplates[variant or "common"] or canTemplates.common
+	if findMesh(label) then
+		return SourcedVisuals.attach(label, root, root.Size, offset, root.Color, Enum.Material.Metal, true)
+	end
+	return SourcedVisuals.attach("SourcedCan", root, root.Size, offset, root.Color, Enum.Material.Metal)
 end
 
 function SourcedVisuals.attachTool(name: string, handle: BasePart, size: Vector3, offset: CFrame,

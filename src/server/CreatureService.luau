@@ -51,7 +51,7 @@ type Creature = {
 local CreatureService = {}
 CreatureService.__index = CreatureService
 
-function CreatureService.new(folder: Folder, center: Vector3, owner: Player, onDeath: ((Vector3, Player?, number) -> ())?)
+function CreatureService.new(folder: Folder, center: Vector3, owner: Player, onDeath: ((Vector3, Player?, number, string) -> ())?)
 	assert(Config.SpawnInterval > 0 and Config.SimulationStep > 0, "Intervals must be positive")
 	assert(Config.MaxSimulationDelta >= Config.SimulationStep, "Simulation delta must cover a step")
 	assert(Config.MaxPopulation >= 0 and Config.MaxPopulation % 1 == 0, "Population must be a nonnegative integer")
@@ -190,7 +190,7 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	part:SetAttribute("Health", 0)
 	Debris:AddItem(part, 0.30)
 	if self.onDeath then
-		self.onDeath(creature.position, killer, creature.variant.yield)
+		self.onDeath(creature.position, killer, creature.variant.yield, creature.variant.id)
 	end
 	return 0, creature.variant.health
 end

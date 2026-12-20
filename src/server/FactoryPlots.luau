@@ -56,15 +56,15 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 	local root, creatureFolder, spawn = Arena.create(folder, center, player)
 	local ok, plot = pcall(function(): Plot
 		local drops = ResourceDrops.new(root, center.Y)
-		local creatures = CreatureService.new(creatureFolder, center, player, function(position, killer, creatureYield)
+		local creatures = CreatureService.new(creatureFolder, center, player, function(position, killer, creatureYield, variant)
 			local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature
-			drops:add(position, creatureYield + bonus)
+			drops:add(position, creatureYield + bonus, nil, variant)
 		end)
 		local line = FactoryLine.new(root, center, player, deposit)
 		local automation = Automation.new(root, creatures, drops, player, center, slot)
-		line:restore(data.manualWork)
+		line:restore(data.manualWork, data.manualVariants)
 		automation:activate(player)
-		automation:restore(data.hopper, data.autoWork)
+		automation:restore(data.hopper, data.autoWork, data.hopperVariants, data.autoVariants)
 		return {
 			root = root, center = center, spawn = spawn, creatures = creatures,
 			weapons = WeaponService.new(combat, creatures, root, player, center),
@@ -80,11 +80,13 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 end
 
 function Plots.snapshot(player: Player, plot: Plot): Schema.Data
-	local money, storage = Economy.snapshot(player)
-	local hopper, autoWork = plot.automation:snapshot()
+	local money, storage, storageVariants = Economy.snapshot(player)
+	local hopper, autoWork, hopperVariants, autoVariants = plot.automation:snapshot()
 	return {
 		money = money, storage = storage, upgrades = Upgrades.snapshot(player),
 		manualWork = plot.line:work(), hopper = hopper, autoWork = autoWork,
+		storageVariants = storageVariants, manualVariants = plot.line:workVariants(),
+		hopperVariants = hopperVariants, autoVariants = autoVariants,
 	}
 end
 

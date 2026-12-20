@@ -134,7 +134,7 @@ local function join(player: Player)
 	end
 
 	local ok, failure = pcall(function()
-		Economy.load(player, data.money, data.storage)
+		Economy.load(player, data.money, data.storage, data.storageVariants)
 		Upgrades.load(player, data.upgrades)
 		local plot = Plots.create(player, slot, data, combat, deposit)
 		entry.plot = plot

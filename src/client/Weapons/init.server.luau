@@ -229,6 +229,32 @@ local function visualMuzzle(userId: number, shotId: string): Attachment?
 	return if muzzle and muzzle:IsA("Attachment") then muzzle else nil
 end
 
+-- Opt-in during Studio Play only. No default markers in the saved place.
+if RunService:IsStudio() then
+	local marker: SphereHandleAdornment? = nil
+	RunService.PreRender:Connect(function()
+		local attachment = if Workspace:GetAttribute("DebugWeaponMuzzles") and
+			(id == "machine_gun" or id == "laser_cannon") then visualMuzzle(player.UserId, id) else nil
+		local barrel = attachment and attachment.Parent
+		if not attachment or not barrel or not barrel:IsA("BasePart") then
+			if marker then marker:Destroy(); marker = nil end
+			return
+		end
+		if not marker then
+			local dot = Instance.new("SphereHandleAdornment")
+			dot.Name = "MuzzleDebug"
+			dot.Radius = 0.065
+			dot.AlwaysOnTop = true
+			dot.ZIndex = 3
+			dot.Parent = playerGui
+			marker = dot
+		end
+		marker.Adornee = barrel
+		marker.CFrame = attachment.CFrame
+		marker.Color3 = if id == "laser_cannon" then Color3.fromRGB(38, 255, 245) else Color3.fromRGB(255, 214, 73)
+	end)
+end
+
 remote.OnClientEvent:Connect(function(event: string, userId: number, shotId: string, kind: string,
 	origin: Vector3, finish: Vector3, impact: boolean, details: { Vector3 } | number?, worldMuzzle: Vector3?)
 	if event ~= "fx" then

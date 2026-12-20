@@ -6,21 +6,22 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 local Stats = require(script.Parent.ProductionStats)
+local Variants = require(script.Parent.ResourceVariants)
 
-type Balance = { resources: number, money: number, unlimited: boolean }
+type Balance = { resources: number, money: number, unlimited: boolean, variants: Variants.Counts }
 local balances: { [Player]: Balance } = {}
 local Economy = {}
 
-function Economy.load(player: Player, money: number, storage: number)
-	balances[player] = { resources = storage, money = money, unlimited = false }
+function Economy.load(player: Player, money: number, storage: number, variants: Variants.Counts?)
+	balances[player] = { resources = storage, money = money, unlimited = false, variants = Variants.legacy(storage, variants) }
 	player:SetAttribute("Resources", storage)
 	player:SetAttribute("Money", money)
 	Stats.addPlayer(player)
 end
 
-function Economy.snapshot(player: Player): (number, number)
+function Economy.snapshot(player: Player): (number, number, Variants.Counts)
 	local balance = assert(balances[player])
-	return balance.money, balance.resources
+	return balance.money, balance.resources, table.clone(balance.variants)
 end
 
 function Economy.remove(player: Player)
@@ -63,26 +64,27 @@ function Economy.resources(player: Player): number
 	return if balance then balance.resources else 0
 end
 
-function Economy.collect(player: Player, capacity: number): boolean
+function Economy.collect(player: Player, capacity: number, variant: unknown): boolean
 	local balance = balances[player]
 	if not balance or balance.resources >= capacity then
 		return false
 	end
 	balance.resources += 1
+	Variants.credit(balance.variants, Variants.id(variant), 1)
 	Stats.record(player, "CollectionRate", 1)
 	player:SetAttribute("Resources", balance.resources)
 	return true
 end
 
-function Economy.withdraw(player: Player, limit: number): number
+function Economy.withdraw(player: Player, limit: number): (number, Variants.Counts)
 	local balance = balances[player]
 	if not balance then
-		return 0
+		return 0, {}
 	end
 	local amount = math.min(balance.resources, limit)
 	balance.resources -= amount
 	player:SetAttribute("Resources", balance.resources)
-	return amount
+	return amount, Variants.take(balance.variants, amount)
 end
 
 function Economy.trySpend(player: Player, amount: number): boolean

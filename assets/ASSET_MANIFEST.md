@@ -78,6 +78,50 @@ moving, fleeing, and dying slimes on the arena floor, including Golden sparkles 
 the Giant's slower squash. Hit and kill a slime and confirm the health response and
 resource drop occur immediately while the visual plays its finish.
 
+### Slime soda imports and variant checks
+
+With Play stopped, import the six `SlimeSoda*.fbx` files from `assets/exports/` into
+`ServerStorage → ManualAssets`. Use the filename without `.fbx` for each outer
+Model or MeshPart, for example `SlimeSodaGolden`. Keep `SourcedCan` as the older mesh
+fallback. The new FBXs reuse the Kenney can, retain its dimensions and pivot, and add a
+pull tab below the upper rim. The wrap uses four repeats of the illustrated character
+across one UV texture.
+
+If Studio strips a color map, upload the matching `SlimeSoda<Variant>_Label.png` and
+set it on that mesh, or put its image ID in a StringValue named
+`SlimeSoda<Variant>Label` under `ReplicatedStorage → PresentationAssets`. For the
+metal finish, assign `SlimeSoda_Metalness.png` and `SlimeSoda_Roughness.png` as
+shared maps on the cans' SurfaceAppearances. All six individual PNG renders and a
+lineup on the CF04 conveyor are in `assets/rendered_previews/`.
+
+After sync, defeat creatures from each unlocked category. Crystal colors should
+match the creatures. Test both manual and field vacuums, including a failed
+handheld pickup that returns to the floor. Deposit a mix of crystal colors and
+compare each can's `ResourceVariant` attribute to its label. On the automated
+line, test a mixed parcel and leave/rejoin with items in storage, hopper, transit,
+the processing queue and on the belt. Prior saves with counts only migrate to
+Common for those existing units because their original types were never recorded.
+Storage limits, queue capacity, batch sizes, processing rate and sale values use
+the same unit counts as before. Items within a processing batch can be grouped
+by category in the order shown in the skill tree.
+
+### Muzzle alignment checks in Studio
+
+Sync Rojo and restart Play with the existing weapon imports. In Studio's server
+Command Bar, run `workspace:SetAttribute("DebugWeaponMuzzles", true)`. Equip
+the machine gun, then the laser. The equipped weapon's active muzzle is marked
+in yellow or cyan respectively. Check that the marker is centered at the front
+and that the effect starts there. Use the first-person view and a second client
+looking at the equipped world weapon to verify both paths. The marker is disabled
+by default, is never shown outside Studio, and disappears on Stop or with
+`workspace:SetAttribute("DebugWeaponMuzzles", nil)`.
+
+If Studio imported a mesh with a different local basis, place an Attachment
+named `MuzzleReference` directly under that imported MeshPart in
+`ServerStorage → ManualAssets` and position it at the front outlet in Edit mode.
+On the next Play, the loader scales its local position along with the weapon
+mesh and uses it as the firing effect origin. Grip and server aiming are separate.
+
 With Play stopped, sync Rojo and import the `Sourced*.fbx` files from `assets/exports/` with the same front/up settings as the conveyor. Move the imported Models or MeshParts into `ServerStorage → ManualAssets`. The outer name matches the FBX filename, such as `SourcedCan`. A wrapper Model can contain one MeshPart, including inside nested groups. If the slime has no eyes, upload `exports/textures/CreaturePalette.png` and set the slime MeshPart's `TextureID` to the uploaded image. Save the place and restart Play. Studio Output shows `[SourcedVisuals] Loaded` or explains why an asset fell back to its placeholder. For the resource items, vacuum a crystal and watch an automated crate reach the processor.
 
 Upload optional images and audio from `assets/import_batch/` through Asset Manager under the experience's creator. Under `ReplicatedStorage → PresentationAssets`, add a StringValue per uploaded item, named after the file without its extension. Set its value to the uploaded numeric ID or `rbxassetid://<id>`. Reuse the uploaded `ProcessSprite` ID for `CollectionSprite` and `SuctionSprite`, and the uploaded `ImpactSprite` ID for `SaleSprite`. Only one upload is needed for each image. Restart Play after configuring the IDs.

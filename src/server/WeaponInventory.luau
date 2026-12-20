@@ -15,9 +15,9 @@ local reverseGun = CFrame.Angles(0, math.pi, 0)
 -- their dimensions. Coordinates are in Roblox mesh space, before tool rotation.
 local muzzleFromCenter: { [string]: Vector3 } = {
 	shotgun = Vector3.new(0, 0.326, -0.5),
-	machine_gun = Vector3.new(0, 0.346, -0.5),
+	machine_gun = Vector3.new(0.001, 0.346, 0.5),
 	rocket_launcher = Vector3.new(0, 0.14, -0.5),
-	laser_cannon = Vector3.new(0, -0.132, -0.5),
+	laser_cannon = Vector3.new(0, -0.132, 0.5),
 }
 
 local function addMuzzle(barrel: BasePart, position: Vector3)
@@ -25,7 +25,8 @@ local function addMuzzle(barrel: BasePart, position: Vector3)
 	if existing and existing:IsA("Attachment") then return end
 	local muzzle = Instance.new("Attachment")
 	muzzle.Name = "Muzzle"
-	muzzle.Position = position
+	local reference = barrel:FindFirstChild("MuzzleReference")
+	muzzle.Position = if reference and reference:IsA("Attachment") then reference.Position else position
 	muzzle.Parent = barrel
 end
 
