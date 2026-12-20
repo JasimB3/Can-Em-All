@@ -10,9 +10,24 @@ local SourcedVisuals = require(script.Parent.SourcedVisuals)
 local Inventory = {}
 local templates: { [string]: Tool } = {}
 local sourcedWeapons: { [string]: { name: string, size: Vector3, offset: CFrame, color: Color3 } } = {
-	machine_gun = { name = "SourcedMachineGun", size = Vector3.new(0.32, 0.67, 2.4), offset = CFrame.new(0, 0.35, -0.55), color = Color3.fromRGB(69, 92, 102) },
-	rocket_launcher = { name = "SourcedRocketLauncher", size = Vector3.new(0.60, 0.88, 2.5), offset = CFrame.new(0, 0.44, -0.58), color = Color3.fromRGB(155, 101, 63) },
-	laser_cannon = { name = "SourcedLaserCannon", size = Vector3.new(0.55, 0.85, 2.65), offset = CFrame.new(0, 0.42, -0.65), color = Color3.fromRGB(63, 132, 152) },
+	machine_gun = {
+		name = "SourcedMachineGun",
+		size = Vector3.new(0.28, 0.58, 2),
+		offset = CFrame.new(0, 0.29, -0.43),
+		color = Color3.fromRGB(74, 119, 80),
+	},
+	rocket_launcher = {
+		name = "SourcedRocketLauncher",
+		size = Vector3.new(0.47, 0.69, 1.96),
+		offset = CFrame.new(0, 0.34, -0.47) * CFrame.Angles(0, math.pi, 0),
+		color = Color3.fromRGB(207, 117, 53),
+	},
+	laser_cannon = {
+		name = "SourcedLaserCannon",
+		size = Vector3.new(0.43, 0.66, 2.05),
+		offset = CFrame.new(0, 0.33, -0.49),
+		color = Color3.fromRGB(43, 144, 187),
+	},
 }
 
 local function makePart(name: string, size: Vector3, color: Color3, position: Vector3): Part
@@ -39,14 +54,14 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 		return tool
 	end
 	if id == "metal_bat" and SourcedVisuals.attach("SourcedMetalBat", handle,
-		Vector3.new(0.26, 2.8, 0.26), CFrame.new(0, 0.95, 0),
+		Vector3.new(0.23, 2.4, 0.23), CFrame.new(0, 0.82, 0),
 		Color3.fromRGB(170, 193, 209), Enum.Material.Metal) then
 		handle.Transparency = 1
 		return tool
 	end
 	if id == "shotgun" and SourcedVisuals.attach("SourcedShotgun", handle,
-		Vector3.new(0.36, 0.68, 2.2), CFrame.new(0, 0.35, -0.55),
-		Color3.fromRGB(83, 98, 110), Enum.Material.SmoothPlastic) then
+		Vector3.new(0.30, 0.57, 1.85), CFrame.new(0, 0.29, -0.46),
+		Color3.fromRGB(128, 86, 61), Enum.Material.SmoothPlastic) then
 		handle.Transparency = 1
 		return tool
 	end

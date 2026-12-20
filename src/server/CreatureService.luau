@@ -123,7 +123,8 @@ local function spawnCreature(self: Service)
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
-	if SourcedVisuals.attach("SourcedCreature", part, variant.size, CFrame.identity,
+	-- The source slime looks along +X. Turn its face toward Roblox forward.
+	if SourcedVisuals.attach("SourcedCreature", part, variant.size, CFrame.Angles(0, math.pi / 2, 0),
 		variant.color, Enum.Material.SmoothPlastic) then
 		part.Transparency = 1
 	end

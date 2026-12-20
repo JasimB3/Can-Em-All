@@ -12,5 +12,5 @@ return table.freeze({
 	IdleTimeMin = 0.3,
 	IdleTimeMax = 1.5,
 	Size = Vector3.new(2, 2, 2),
-	Color = Color3.fromRGB(118, 225, 153),
+	Color = Color3.fromRGB(93, 202, 91),
 })
