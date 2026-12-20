@@ -3,6 +3,7 @@
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
 local VacuumConfig = require(game:GetService("ReplicatedStorage").FactoryShared.VacuumConfig)
+local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
 local SourcedVisuals = {}
 local reported: { [string]: boolean } = {}
 
@@ -55,7 +56,7 @@ local function weldTo(root: BasePart, visual: BasePart)
 end
 
 function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offset: CFrame,
-	color: Color3, material: Enum.Material): MeshPart?
+	color: Color3, material: Enum.Material, preservePaint: boolean?): MeshPart?
 	local template, problem = findMesh(name)
 	if not template then
 		report(name, problem)
@@ -66,19 +67,25 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	visual.Name = name
 	local surface: SurfaceAppearance? = nil
 	for _, child in visual:GetChildren() do
-		if name == "SourcedCreature" and child:IsA("SurfaceAppearance")
+		if (preservePaint or name == "SourcedCreature") and child:IsA("SurfaceAppearance")
 			and child.ColorMapContent ~= Content.none and not surface then
 			child:ClearAllChildren()
-			child.Color = color
+			child.Color = if preservePaint then Color3.new(1, 1, 1) else color
 			surface = child
 		else
 			child:Destroy()
 		end
 	end
-	if not surface then visual.TextureID = "" end
+	if not surface then
+		if preservePaint then
+			visual.TextureID = Presentation.id("ToolPalette") or visual.TextureID
+		else
+			visual.TextureID = ""
+		end
+	end
 	visual.Size = size
 	visual.CFrame = root.CFrame * offset
-	visual.Color = if surface then Color3.new(1, 1, 1) else color
+	visual.Color = if surface or (preservePaint and visual.TextureID ~= "") then Color3.new(1, 1, 1) else color
 	visual.Material = material
 	visual.Transparency = 0
 	weldTo(root, visual)
@@ -100,6 +107,15 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	return visual
 end
 
+function SourcedVisuals.attachTool(name: string, handle: BasePart, size: Vector3, offset: CFrame,
+	color: Color3): MeshPart?
+	local paintedName = name .. "Painted"
+	if findMesh(paintedName) then
+		return SourcedVisuals.attach(paintedName, handle, size, offset, color, Enum.Material.SmoothPlastic, true)
+	end
+	return SourcedVisuals.attach(name, handle, size, offset, color, Enum.Material.SmoothPlastic)
+end
+
 function SourcedVisuals.replace(name: string, root: BasePart, material: Enum.Material)
 	if SourcedVisuals.attach(name, root, root.Size, CFrame.identity, root.Color, material) then
 		root.Transparency = 1
@@ -111,10 +127,10 @@ function SourcedVisuals.installVacuum()
 	local handle = tool and tool:FindFirstChild("Handle")
 	if not handle or not handle:IsA("BasePart") then return end
 	local oldParts = handle:GetDescendants()
-	local size = Vector3.new(0.56, 0.40, 1.26)
+	local size = Vector3.new(0.75, 0.55, 1.70)
 	local offset = VacuumConfig.NozzleOffset + Vector3.new(0, 0, size.Z / 2)
-	if SourcedVisuals.attach("SourcedHandVacuum", handle, size, CFrame.new(offset),
-		Color3.fromRGB(28, 166, 145), Enum.Material.SmoothPlastic) then
+	if SourcedVisuals.attachTool("SourcedHandVacuum", handle, size, CFrame.new(offset),
+		Color3.fromRGB(28, 166, 145)) then
 		handle.Transparency = 1
 		for _, part in oldParts do
 			if part:IsA("BasePart") then part.Transparency = 1 end

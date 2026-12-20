@@ -11,6 +11,18 @@ from mathutils import Matrix, Vector
 ROOT = Path(__file__).resolve().parents[1]
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 INPUT = Path(ARGS[0]).resolve()
+PAINTED = "--painted" in ARGS
+SELECTED = [arg for arg in ARGS[1:] if arg != "--painted"]
+PAINT = {
+    "shotgun": {"Wood": "A36636", "Metal": "4C535D", "DarkMetal": "303741", "Black": "191C22"},
+    "sci-fi-rifle": {"Grey": "687580", "Black": "262D35", "White": "DFBE75", "Main": "668759"},
+    "rocket-launcher": {"Red": "DC7B36", "Black": "232932", "DarkGrey": "434C57", "Grey": "89939B"},
+    "lightning-gun": {"Barrel": "253747", "Main": "39778B", "Detail": "5EDADB", "Trigger": "1E262C"},
+    "vacuum": {"mat17": "478F88", "mat24": "28424A", "mat9": "26383F",
+               "mat16": "E2A34D", "mat23": "455F65", "mat15": "95CFBB"},
+}
+SWATCHES = list(dict.fromkeys(value for palette in PAINT.values() for value in palette.values()))
+ATLAS_FILE = ROOT / "exports/textures/SourcedToolPalette.png"
 # Blender Z is up. Blender +Y becomes Roblox -Z.
 ASSETS = (
     ("metal-bat", "SourcedMetalBat", "Baseball Bat", Matrix.Identity(4), (0.26, 0.26, 2.8)),
@@ -31,7 +43,9 @@ ASSETS = (
 )
 
 for filename, name, source_name, rotation, size in ASSETS:
-    if len(ARGS) > 1 and filename not in ARGS[1:]:
+    if SELECTED and filename not in SELECTED:
+        continue
+    if PAINTED and filename not in PAINT:
         continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(INPUT / (filename + ".glb")))
@@ -74,7 +88,10 @@ for filename, name, source_name, rotation, size in ASSETS:
         "crystal": ((0.21, 0.70, 0.95, 1),),
         "crate": ((0.16, 0.52, 0.59, 1),),
     }.get(filename, ((0.25, 0.39, 0.44, 1),))
-    slots = [1 if filename == "slime" and mesh.materials[p.material_index].name == "Eyes" else 0
+    imported_materials = [material.name for material in mesh.materials]
+    if PAINTED:
+        source_regions = [imported_materials[polygon.material_index] for polygon in mesh.polygons]
+    slots = [1 if filename == "slime" and imported_materials[p.material_index] == "Eyes" else 0
              for p in mesh.polygons]
     mesh.materials.clear()
     for index, color in enumerate(palette):
@@ -87,6 +104,32 @@ for filename, name, source_name, rotation, size in ASSETS:
         mesh.materials.append(material)
     for polygon, index in zip(mesh.polygons, slots):
         polygon.material_index = index
+    if PAINTED:
+        # Read the source's material assignments. Each face stays in its authored region.
+        name += "Painted"
+        obj.name = name
+        atlas = bpy.data.images.new("SourcedToolPalette", width=256, height=128)
+        swatch_rgba = [
+            tuple(int(hex_color[i:i + 2], 16) / 255 for i in (0, 2, 4)) + (1,)
+            for hex_color in SWATCHES
+        ]
+        atlas.pixels = [channel for y in range(128) for x in range(256)
+                        for channel in swatch_rgba[min(len(SWATCHES) - 1, (y // 32) * 8 + x // 32)]]
+        atlas.filepath_raw = str(ATLAS_FILE)
+        atlas.file_format = "PNG"
+        atlas.save()
+        uv = mesh.uv_layers.active or mesh.uv_layers.new(name="ToolPalette")
+        for polygon, region in zip(mesh.polygons, source_regions):
+            index = SWATCHES.index(PAINT[filename][region])
+            u, v = (index % 8 + 0.5) / 8, (index // 8 + 0.5) / 4
+            for corner, loop in enumerate(polygon.loop_indices):
+                angle = math.tau * corner / polygon.loop_total
+                uv.data[loop].uv = (u + 0.01 * math.cos(angle), v + 0.01 * math.sin(angle))
+        material = mesh.materials[0]
+        material.name = "SourcedToolPalette"
+        node = material.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = atlas
+        material.node_tree.links.new(node.outputs["Color"], material.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
     if filename == "slime":
         # Neutral atlas lets Roblox tint the body per variant while keeping the eyes dark.
         atlas = bpy.data.images.new("CreaturePalette", width=64, height=32)
@@ -117,7 +160,7 @@ for filename, name, source_name, rotation, size in ASSETS:
                             axis_up="Y", path_mode="COPY", embed_textures=True)
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.color_type = "TEXTURE" if filename == "slime" else "MATERIAL"
+    scene.display.shading.color_type = "TEXTURE" if filename == "slime" or PAINTED else "MATERIAL"
     scene.render.resolution_x = scene.render.resolution_y = 560
     scene.render.resolution_percentage = 100
     bpy.ops.object.camera_add(location=(5, -6, 3) if size[2] >= size[1] else (6, 2, 2))
