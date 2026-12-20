@@ -6,6 +6,12 @@ local VacuumConfig = require(game:GetService("ReplicatedStorage").FactoryShared.
 local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.PresentationAssets)
 local SourcedVisuals = {}
 local reported: { [string]: boolean } = {}
+local recoloredTools: { [string]: string } = {
+	SourcedMachineGun = "SourcedMachineGunRecolor",
+	SourcedRocketLauncher = "SourcedRocketLauncherRecolor",
+	SourcedLaserCannon = "SourcedLaserCannonRecolor",
+	SourcedHandVacuum = "SourcedHandVacuumRecolor",
+}
 
 local function report(name: string, problem: string?)
 	if not RunService:IsStudio() or reported[name] then return end
@@ -78,7 +84,8 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	end
 	if not surface then
 		if preservePaint then
-			visual.TextureID = Presentation.id("ToolPalette") or visual.TextureID
+			local palette = if string.match(name, "Recolor$") then "RecoloredToolPalette" else "ToolPalette"
+			visual.TextureID = Presentation.id(palette) or visual.TextureID
 		else
 			visual.TextureID = ""
 		end
@@ -109,6 +116,10 @@ end
 
 function SourcedVisuals.attachTool(name: string, handle: BasePart, size: Vector3, offset: CFrame,
 	color: Color3): MeshPart?
+	local recolorName = recoloredTools[name]
+	if recolorName and findMesh(recolorName) then
+		return SourcedVisuals.attach(recolorName, handle, size, offset, color, Enum.Material.SmoothPlastic, true)
+	end
 	local paintedName = name .. "Painted"
 	if findMesh(paintedName) then
 		return SourcedVisuals.attach(paintedName, handle, size, offset, color, Enum.Material.SmoothPlastic, true)
