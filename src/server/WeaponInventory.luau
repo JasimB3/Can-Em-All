@@ -11,6 +11,37 @@ local Inventory = {}
 local templates: { [string]: Tool } = {}
 -- Rotate every sourced gun from its last shipped hand orientation.
 local reverseGun = CFrame.Angles(0, math.pi, 0)
+-- Centers of the firing outlets measured in the exported meshes, divided by
+-- their dimensions. Coordinates are in Roblox mesh space, before tool rotation.
+local muzzleFromCenter: { [string]: Vector3 } = {
+	shotgun = Vector3.new(0, 0.326, -0.5),
+	machine_gun = Vector3.new(0, 0.346, -0.5),
+	rocket_launcher = Vector3.new(0, 0.14, -0.5),
+	laser_cannon = Vector3.new(0, -0.132, -0.5),
+}
+
+local function addMuzzle(barrel: BasePart, position: Vector3)
+	local existing = barrel:FindFirstChild("Muzzle")
+	if existing and existing:IsA("Attachment") then return end
+	local muzzle = Instance.new("Attachment")
+	muzzle.Name = "Muzzle"
+	muzzle.Position = position
+	muzzle.Parent = barrel
+end
+
+local function addPistolMuzzle(visual: Model)
+	local slide = visual:FindFirstChild("Slide", true)
+	local front = visual:FindFirstChild("FrontSight", true)
+	local rear = visual:FindFirstChild("RearSight", true)
+	if not slide or not slide:IsA("BasePart") or not front or not front:IsA("BasePart")
+		or not rear or not rear:IsA("BasePart") then return end
+	-- The pistol has a closed stylized slide. Use its front face center, with
+	-- the sight positions identifying the front independently of importer axes.
+	local direction = slide.CFrame:VectorToObjectSpace(front.Position - rear.Position)
+	local axis = if math.abs(direction.X) > math.abs(direction.Z) then Vector3.xAxis else Vector3.zAxis
+	if math.abs(direction.Y) > math.abs(direction:Dot(axis)) then axis = Vector3.yAxis end
+	addMuzzle(slide, axis * math.sign(direction:Dot(axis)) * slide.Size / 2)
+end
 local sourcedWeapons: { [string]: { name: string, size: Vector3, offset: CFrame, color: Color3 } } = {
 	shotgun = {
 		name = "SourcedShotgun",
@@ -56,8 +87,9 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 	local handle = makePart("Handle", Vector3.new(0.34, 0.74, 0.34), Color3.fromRGB(48, 55, 69), Vector3.zero)
 	handle.Parent = tool
 	local sourced = sourcedWeapons[id]
-	if sourced and SourcedVisuals.attachTool(sourced.name, handle, sourced.size, sourced.offset,
-		sourced.color) then
+	local imported = sourced and SourcedVisuals.attachTool(sourced.name, handle, sourced.size, sourced.offset, sourced.color)
+	if imported then
+		addMuzzle(imported, imported.Size * muzzleFromCenter[id])
 		handle.Transparency = 1
 		return tool
 	end
@@ -86,6 +118,7 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 					weld.Part0, weld.Part1, weld.Parent = handle, part, part
 				end
 			end
+			addPistolMuzzle(visual)
 			visual.Parent = tool
 			handle.Transparency = 1
 			return tool
@@ -122,6 +155,7 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 	local body = makePart("Body", size, weapon.color, offset)
 	body.Material = if id == "wood_bat" then Enum.Material.Wood else Enum.Material.SmoothPlastic
 	body.Parent = handle
+	if not melee then addMuzzle(body, Vector3.new(0, 0, -body.Size.Z / 2)) end
 	local joint = Instance.new("WeldConstraint")
 	joint.Part0, joint.Part1 = handle, body
 	joint.Parent = body

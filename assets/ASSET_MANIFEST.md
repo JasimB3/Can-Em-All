@@ -61,6 +61,23 @@ The color atlas is embedded. If the importer drops it, upload `RecoloredTools_Co
 
 Rebuild with `blender -b --python-exit-code 1 --python assets/blender_scripts/recolor_sourced_tools.py`. The four PNG previews are in `assets/rendered_previews/`. The machine gun has no separately modeled ammo box or visible rounds.
 
+### Projectile and slime checks
+
+These are code-only changes. Keep the imported models already in the place, sync Rojo,
+and restart Play so the tools receive their new `Muzzle` attachments. Check the pistol,
+shotgun, machine gun, rocket launcher and sustained laser at close and far targets.
+Use a second Studio client to observe the equipped world model while the shooter
+plays in first person. The current game shows the equipped Tool directly in first
+person. A future local model may expose its own `Muzzle` attachment under
+`CurrentCamera.WeaponViewmodel` with the matching `WeaponId` attribute.
+
+Temporarily increase `MaxPopulation` to 300 and lower `SpawnInterval` in
+`src/server/Config/Creatures.luau` for the crowded check, then restore the production
+settings. Compare frame time close to the crowd and from across the arena. Check idle,
+moving, fleeing, and dying slimes on the arena floor, including Golden sparkles and
+the Giant's slower squash. Hit and kill a slime and confirm the health response and
+resource drop occur immediately while the visual plays its finish.
+
 With Play stopped, sync Rojo and import the `Sourced*.fbx` files from `assets/exports/` with the same front/up settings as the conveyor. Move the imported Models or MeshParts into `ServerStorage → ManualAssets`. The outer name matches the FBX filename, such as `SourcedCan`. A wrapper Model can contain one MeshPart, including inside nested groups. If the slime has no eyes, upload `exports/textures/CreaturePalette.png` and set the slime MeshPart's `TextureID` to the uploaded image. Save the place and restart Play. Studio Output shows `[SourcedVisuals] Loaded` or explains why an asset fell back to its placeholder. For the resource items, vacuum a crystal and watch an automated crate reach the processor.
 
 Upload optional images and audio from `assets/import_batch/` through Asset Manager under the experience's creator. Under `ReplicatedStorage → PresentationAssets`, add a StringValue per uploaded item, named after the file without its extension. Set its value to the uploaded numeric ID or `rbxassetid://<id>`. Reuse the uploaded `ProcessSprite` ID for `CollectionSprite` and `SuctionSprite`, and the uploaded `ImpactSprite` ID for `SaleSprite`. Only one upload is needed for each image. Restart Play after configuring the IDs.

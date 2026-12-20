@@ -3,6 +3,8 @@
 local SourcedVisuals = require(script.Parent.SourcedVisuals)
 
 local Workspace = game:GetService("Workspace")
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Arena = require(script.Parent.Config.Arena)
 local Config = require(script.Parent.Config.Creatures)
@@ -123,6 +125,7 @@ local function spawnCreature(self: Service)
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
+	CollectionService:AddTag(part, "FactorySlime")
 	-- The source slime looks along +X. Turn its face toward Roblox forward.
 	if SourcedVisuals.attach("SourcedCreature", part, variant.size, CFrame.Angles(0, math.pi / 2, 0),
 		variant.color, Enum.Material.SmoothPlastic) then
@@ -181,7 +184,11 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	last.index = creature.index
 	self.live[lastIndex] = nil
 	self.byPart[part] = nil
-	part:Destroy()
+	-- The live registry and collision disappear now. Clients use the remaining
+	-- replicated shell for a short death pose; drops still spawn this tick.
+	part.CanQuery = false
+	part:SetAttribute("Health", 0)
+	Debris:AddItem(part, 0.30)
 	if self.onDeath then
 		self.onDeath(creature.position, killer, creature.variant.yield)
 	end

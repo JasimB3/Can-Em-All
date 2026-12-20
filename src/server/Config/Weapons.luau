@@ -7,7 +7,5 @@ return table.freeze({
 	MinRequestInterval = 0.035,
 	MinimumInterval = 0.08,
 	ImpactOffset = 0.12,
-	ProjectileSize = 0.36,
-	RocketSize = 0.63,
 	EffectDistance = 110,
 })

@@ -76,6 +76,26 @@
 - Blender re-imported all 15 FBXs and reported the intended dimensions. Luau compilation
   and Rojo 7.7.1 build passed. Studio uploads and live checks remain pending.
 
+## Projectile and slime visual pass
+
+- Added barrel attachments for the pistol, shotgun, machine gun, rocket launcher and
+  laser cannon. Client effects draw from the visible muzzle. Server raycasts and
+  projectile simulation still use their original logic. The shotgun sends the endpoints
+  of all its actual pellet rays in one effect event.
+- Replaced glowing projectile blocks with thin moving tracers, a rocket and short
+  exhaust trail, and a continuous two-width cyan laser. The laser's reusable visual
+  follows the equipped gun's muzzle and expires when firing stops.
+- Added distance-aware client slime motion and hit/death feedback. The nearest 96
+  slimes get animated meshes, with close updates every frame and farther updates at
+  24 or 10 Hz. Far slimes keep their replicated visuals. One emitter serves nearby
+  Golden slimes. Creature movement and damage still use the server proxies.
+- Luau compilation and the Rojo 7.7.1 build passed. A Lune harness stepped 300
+  simulated slimes for 180 frames and checked the visual cap, ground clearance and
+  removal cleanup. It also checked all five weapon paths for visual muzzle data,
+  unchanged logical origins, pellet spread, and client projectile and laser cleanup.
+  The harness uses simulated scene objects, so Roblox rendering and frame time
+  still need a live Studio session.
+
 ## CF-05 industrial processor replacement
 
 - Generated a Blender replacement with an open orange steel hopper, teal ground-to-frame

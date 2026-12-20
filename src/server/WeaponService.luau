@@ -16,12 +16,13 @@ type State = {
 	heldTool: Tool?,
 }
 type Projectile = {
-	owner: Player, id: string, weapon: Weapons.Weapon, part: Part,
+	owner: Player, id: string, weapon: Weapons.Weapon, serial: number, start: Vector3,
 	position: Vector3, direction: Vector3, remaining: number, params: RaycastParams,
 }
 
 local Service = {}
 Service.__index = Service
+local nextProjectile = 0
 local function equipped(player: Player, center: Vector3): (Tool?, string?, BasePart?, Model?)
 	local character = player.Character
 	if not character or not character:IsDescendantOf(Workspace) then
@@ -42,18 +43,13 @@ local function equipped(player: Player, center: Vector3): (Tool?, string?, BaseP
 	return tool, id, head, character
 end
 
-function Service.new(remote: RemoteEvent, creatures: CreatureService.Service, root: Instance, owner: Player, center: Vector3)
-	local folder = Instance.new("Folder")
-	folder.Name = "Projectiles"
-	folder.Parent = root
-
+function Service.new(remote: RemoteEvent, creatures: CreatureService.Service, _root: Instance, owner: Player, center: Vector3)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	overlap.FilterDescendantsInstances = { creatures:queryFolder() }
 	return setmetatable({
-		remote = remote, owner = owner, center = center, creatures = creatures, folder = folder, overlap = overlap, random = Random.new(),
+		remote = remote, owner = owner, center = center, creatures = creatures, overlap = overlap, random = Random.new(),
 		states = {} :: { [Player]: State }, projectiles = {} :: { Projectile },
-		moveParts = {} :: { BasePart }, moveFrames = {} :: { CFrame },
 	}, Service)
 end
 
@@ -82,12 +78,12 @@ local function feedback(self: Runtime, owner: Player, target: BasePart, amount: 
 end
 
 local function emit(self: Runtime, owner: Player, id: string, kind: string, origin: Vector3,
-	finish: Vector3, impacted: boolean)
+	finish: Vector3, impacted: boolean, details: { Vector3 } | number?, muzzle: Vector3?)
 	for _, player in Players:GetPlayers() do
 		local head = player.Character and player.Character:FindFirstChild("Head")
 		if player == owner or (head and head:IsA("BasePart")
 			and math.min((head.Position - origin).Magnitude, (head.Position - finish).Magnitude) <= Tuning.EffectDistance) then
-			self.remote:FireClient(player, "fx", owner.UserId, id, kind, origin, finish, impacted)
+			self.remote:FireClient(player, "fx", owner.UserId, id, kind, origin, finish, impacted, details, muzzle)
 		end
 	end
 end
@@ -118,7 +114,7 @@ local function melee(self: Runtime, owner: Player, id: string, weapon: Weapons.W
 end
 
 local function hitscan(self: Runtime, owner: Player, id: string, weapon: Weapons.Weapon,
-	origin: Vector3, aim: Vector3, params: RaycastParams)
+	origin: Vector3, aim: Vector3, params: RaycastParams, muzzle: Vector3?)
 	local pellets = weapon.pellets or 1
 	local spread = weapon.spread or 0
 	local up = if math.abs(aim.Y) > 0.98 then Vector3.xAxis else Vector3.yAxis
@@ -126,6 +122,7 @@ local function hitscan(self: Runtime, owner: Player, id: string, weapon: Weapons
 	local hits: { [BasePart]: number } = {}
 	local finish = origin + aim * weapon.range
 	local impacted = false
+	local ends = table.create(pellets) :: { Vector3 }
 	for i = 1, pellets do
 		local direction = aim
 		if basis and (i > 1 or pellets == 1) then
@@ -133,6 +130,7 @@ local function hitscan(self: Runtime, owner: Player, id: string, weapon: Weapons
 				+ basis.UpVector * self.random:NextNumber(-spread, spread)).Unit
 		end
 		local hit = Workspace:Raycast(origin, direction * weapon.range, params)
+		ends[i] = if hit then hit.Position else origin + direction * weapon.range
 		if i == 1 and hit then
 			finish, impacted = hit.Position, true
 		end
@@ -141,32 +139,23 @@ local function hitscan(self: Runtime, owner: Player, id: string, weapon: Weapons
 			hits[hit.Instance] = (hits[hit.Instance] or 0) + amount
 		end
 	end
-	emit(self, owner, id, if weapon.mode == "Continuous" then "beam" else "trace", origin, finish, impacted)
+	emit(self, owner, id, if weapon.mode == "Continuous" then "beam" else "trace", origin, finish, impacted, ends, muzzle)
 	for target, amount in hits do
 		feedback(self, owner, target, amount, origin)
 	end
 end
 
 local function launch(self: Runtime, owner: Player, id: string, weapon: Weapons.Weapon,
-	origin: Vector3, direction: Vector3, params: RaycastParams)
+	origin: Vector3, direction: Vector3, params: RaycastParams, muzzle: Vector3?)
 	if #self.projectiles >= Tuning.MaxProjectiles then
 		return
 	end
-	local part = Instance.new("Part")
-	part.Name = "Shot"
-	part.Shape = Enum.PartType.Ball
-	local size = if weapon.blastRadius then Tuning.RocketSize else Tuning.ProjectileSize
-	part.Size = Vector3.one * size
-	part.Position = origin
-	part.Color = weapon.color
-	part.Material = Enum.Material.Neon
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
-	part.Parent = self.folder
+	nextProjectile += 1
 	table.insert(self.projectiles, {
-		owner = owner, id = id, weapon = weapon, part = part, position = origin,
+		owner = owner, id = id, weapon = weapon, serial = nextProjectile, start = origin, position = origin,
 		direction = direction, remaining = weapon.range, params = params,
 	})
-	emit(self, owner, id, "launch", origin, origin, false)
+	emit(self, owner, id, "launch", origin, origin + direction * weapon.range, false, nextProjectile, muzzle)
 end
 
 local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: number, direct: BasePart?)
@@ -208,7 +197,7 @@ local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: 
 	end
 end
 
-local function fire(self: Runtime, player: Player, id: string, head: BasePart,
+local function fire(self: Runtime, player: Player, tool: Tool, id: string, head: BasePart,
 	character: Model, state: State, now: number)
 	if now < state.nextAttack then
 		return
@@ -222,12 +211,14 @@ local function fire(self: Runtime, player: Player, id: string, head: BasePart,
 
 	local origin = head.Position
 	local params = rayParams(character)
+	local attachment = tool:FindFirstChild("Muzzle", true)
+	local muzzle = if attachment and attachment:IsA("Attachment") then attachment.WorldPosition else nil
 	if weapon.mode == "Melee" then
 		melee(self, player, id, weapon, origin, state.direction, params)
 	elseif weapon.mode == "Projectile" or weapon.mode == "Area" then
-		launch(self, player, id, weapon, origin, state.direction, params)
+		launch(self, player, id, weapon, origin, state.direction, params, muzzle)
 	else
-		hitscan(self, player, id, weapon, origin, state.direction, params)
+		hitscan(self, player, id, weapon, origin, state.direction, params, muzzle)
 	end
 end
 
@@ -271,7 +262,7 @@ function Service.handle(self: Runtime, player: Player, action: unknown, directio
 	else
 		state.heldTool = nil
 	end
-	fire(self, player, id, head, character, state, now)
+	fire(self, player, tool, id, head, character, state, now)
 end
 
 function Service.update(self: Runtime, dt: number)
@@ -281,14 +272,12 @@ function Service.update(self: Runtime, dt: number)
 			local tool, id, head, character = equipped(player, self.center)
 			if tool ~= state.heldTool or now >= state.expires then
 				state.heldTool = nil
-			elseif id and head and character then
-				fire(self, player, id, head, character, state, now)
+			elseif tool and id and head and character then
+				fire(self, player, tool, id, head, character, state, now)
 			end
 		end
 	end
 
-	table.clear(self.moveParts)
-	table.clear(self.moveFrames)
 	local elapsed = math.min(dt, Tuning.MaxProjectileDelta)
 	for i = #self.projectiles, 1, -1 do
 		local shot = self.projectiles[i]
@@ -296,7 +285,6 @@ function Service.update(self: Runtime, dt: number)
 		local distance = math.min(shot.remaining, speed * elapsed)
 		local offset = shot.direction * distance
 		if shot.owner.Parent ~= Players then
-			shot.part:Destroy()
 			table.remove(self.projectiles, i)
 			continue
 		end
@@ -313,19 +301,12 @@ function Service.update(self: Runtime, dt: number)
 			elseif hit and self.creatures:contains(hit.Instance) then
 				feedback(self, shot.owner, hit.Instance, shot.weapon.damage, shot.position)
 			end
-			if hit or radius then
-				emit(self, shot.owner, shot.id, if radius then "blast" else "impact", center, center, true)
-			end
-			shot.part:Destroy()
+			emit(self, shot.owner, shot.id, if radius then "blast" elseif hit then "impact" else "expire",
+				shot.start, center, hit ~= nil or radius ~= nil, shot.serial)
 			table.remove(self.projectiles, i)
 		else
 			shot.position += offset
-			table.insert(self.moveParts, shot.part)
-			table.insert(self.moveFrames, CFrame.new(shot.position))
 		end
-	end
-	if #self.moveParts > 0 then
-		Workspace:BulkMoveTo(self.moveParts, self.moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 

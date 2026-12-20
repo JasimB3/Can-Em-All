@@ -20,6 +20,7 @@ local HealthBar = require(script.HealthBar)
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 HealthBar.connect(remote, playerGui)
+require(script.SlimeAnimation).start()
 
 local reticle = Instance.new("ScreenGui")
 reticle.Name = "WeaponReticle"
@@ -212,8 +213,24 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
+local function visualMuzzle(userId: number, shotId: string): Attachment?
+	if userId == player.UserId then
+		local camera = Workspace.CurrentCamera
+		local viewmodel = camera and camera:FindFirstChild("WeaponViewmodel")
+		if viewmodel and viewmodel:GetAttribute("WeaponId") == shotId then
+			local localMuzzle = viewmodel:FindFirstChild("Muzzle", true)
+			if localMuzzle and localMuzzle:IsA("Attachment") then return localMuzzle end
+		end
+	end
+	local shooter = Players:GetPlayerByUserId(userId)
+	local tool = shooter and shooter.Character and shooter.Character:FindFirstChildOfClass("Tool")
+	if not tool or tool:GetAttribute("WeaponId") ~= shotId then return nil end
+	local muzzle = tool:FindFirstChild("Muzzle", true)
+	return if muzzle and muzzle:IsA("Attachment") then muzzle else nil
+end
+
 remote.OnClientEvent:Connect(function(event: string, userId: number, shotId: string, kind: string,
-	origin: Vector3, finish: Vector3, impact: boolean)
+	origin: Vector3, finish: Vector3, impact: boolean, details: { Vector3 } | number?, worldMuzzle: Vector3?)
 	if event ~= "fx" then
 		return
 	end
@@ -222,16 +239,37 @@ remote.OnClientEvent:Connect(function(event: string, userId: number, shotId: str
 		return
 	end
 
-	if kind == "beam" or kind == "trace" then
-		Effects.trace(origin, finish, weapon.color, if kind == "beam" then weapon.interval else nil)
+	local ended = kind == "blast" or kind == "impact" or kind == "expire"
+	local muzzle: Vector3? = nil
+	if ended and typeof(details) == "number" then
+		Effects.endFlight(details)
+	elseif kind ~= "swing" then
+		local attachment = visualMuzzle(userId, shotId)
+		muzzle = if attachment then attachment.WorldPosition else worldMuzzle
+		if muzzle then
+			if kind == "beam" then
+				Effects.beam(userId, muzzle, finish, weapon.interval, function()
+					local current = visualMuzzle(userId, shotId)
+					return if current then current.WorldPosition else nil
+				end)
+			elseif kind == "trace" and typeof(details) == "table" then
+				for _, pelletEnd in details do
+					Effects.trace(muzzle, pelletEnd, shotId == "machine_gun")
+				end
+				Effects.flash(muzzle)
+			elseif kind == "launch" and typeof(details) == "number" and weapon.projectileSpeed then
+				Effects.launch(details, muzzle, origin, finish, weapon.projectileSpeed, weapon.blastRadius ~= nil)
+				Effects.flash(muzzle)
+			end
+		end
 	end
 	if impact then
 		Effects.impact(finish, weapon.color, if kind == "blast" then weapon.blastRadius else nil)
 		if kind == "blast" then Effects.sound(Presentation.id("Blast"), finish) end
 	end
-	if kind ~= "blast" and kind ~= "impact" then
+	if not ended then
 		local sound = Presentation.id("Weapon_" .. shotId) or weapon.sound
-		Effects.sound(sound, origin)
+		Effects.sound(sound, muzzle or origin)
 		if userId == player.UserId and shotId == id then
 			local timing = weapon.interval
 			local modified = player:GetAttribute("Stat_MeleeCooldown")
