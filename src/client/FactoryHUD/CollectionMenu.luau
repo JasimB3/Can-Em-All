@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Catalog = require(ReplicatedStorage.FactoryShared.CollectionCatalog)
 
+local MenuFocus = require(script.Parent.MenuFocus)
 local Menu = {}
 
 local function row(parent: Instance, caption: string, color: Color3): TextLabel
@@ -14,7 +15,7 @@ local function row(parent: Instance, caption: string, color: Color3): TextLabel
 	return label
 end
 
-function Menu.mount(gui: ScreenGui, folder: Folder, setOpen: (boolean) -> ())
+function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 	local light = Color3.fromRGB(237, 238, 216)
 	local muted = Color3.fromRGB(157, 173, 182)
 	local open = Instance.new("TextButton")
@@ -90,9 +91,16 @@ function Menu.mount(gui: ScreenGui, folder: Folder, setOpen: (boolean) -> ())
 	end
 	local function visibility(visible: boolean)
 		card.Visible = visible
-		setOpen(visible)
-		if visible then refresh() end
+		if visible then
+			MenuFocus.open(playerGui, "FactoryCollectionOpen")
+			refresh()
+		else
+			playerGui:SetAttribute("FactoryCollectionOpen", false)
+		end
 	end
+	playerGui:GetAttributeChangedSignal("FactoryCollectionOpen"):Connect(function()
+		if not playerGui:GetAttribute("FactoryCollectionOpen") then card.Visible = false end
+	end)
 	open.Activated:Connect(function() visibility(not card.Visible) end)
 	close.Activated:Connect(function() visibility(false) end)
 	folder.AttributeChanged:Connect(function() if card.Visible then refresh() end end)

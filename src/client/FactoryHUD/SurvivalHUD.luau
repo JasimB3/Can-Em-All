@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
+local UserInputService = game:GetService("UserInputService")
 
 local HUD = {}
 
@@ -13,7 +14,7 @@ function HUD.start(gui: ScreenGui)
 	local playerGui = assert(gui.Parent)
 	local remote = ReplicatedStorage:WaitForChild("FactoryDash") :: RemoteEvent
 	ContextActionService:BindAction("FactoryDodge", function(_, state)
-		if state == Enum.UserInputState.Begin and not playerGui:GetAttribute("FactoryCursorFree") and not game:GetService("UserInputService"):GetFocusedTextBox() then
+		if state == Enum.UserInputState.Begin and not playerGui:GetAttribute("FactoryCursorFree") and not UserInputService:GetFocusedTextBox() then
 			remote:FireServer()
 		end
 		return Enum.ContextActionResult.Pass
@@ -29,6 +30,26 @@ function HUD.start(gui: ScreenGui)
 	health.BackgroundColor3, health.TextColor3 = Color3.fromRGB(23, 30, 41), Color3.fromRGB(161, 241, 173)
 	health.Font, health.TextSize, health.BorderSizePixel = Enum.Font.GothamBold, 14, 0
 	health.Parent = gui
+	local dodge = health:Clone()
+	dodge.Name, dodge.Size, dodge.Position = "DodgeStatus", UDim2.fromOffset(85, 24), UDim2.new(0, 136, 1, -152)
+	dodge.Parent = gui
+	local function refreshDodge()
+		local readyAt = player:GetAttribute("DodgeReadyAt") :: number? or 0
+		local remaining = readyAt - workspace:GetServerTimeNow()
+		dodge.Text = if remaining > 0 then "Cooling down" else "Dodge ready"
+		dodge.TextColor3 = if remaining > 0 then Color3.fromRGB(212, 185, 139) else health.TextColor3
+		ContextActionService:SetTitle("FactoryDodge", if remaining > 0 then "Cooling" else "Dodge")
+		if remaining > 0 then
+			task.delay(remaining + 0.05, function()
+				if gui.Parent and player:GetAttribute("DodgeReadyAt") == readyAt then
+					dodge.Text, dodge.TextColor3 = "Dodge ready", health.TextColor3
+					ContextActionService:SetTitle("FactoryDodge", "Dodge")
+				end
+			end)
+		end
+	end
+	player:GetAttributeChangedSignal("DodgeReadyAt"):Connect(refreshDodge)
+	refreshDodge()
 
 	local healthChanged: RBXScriptConnection?
 	local flash: Tween?

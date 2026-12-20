@@ -1,3 +1,7 @@
+## Small UI follow-up
+
+Collection, Prestige and Skill Tree now close each other when switching panels. The HUD and mobile dodge button show cooldown feedback from the server. Rojo build, Luau compilation and the survival and production fixtures passed. Studio UI appearance remains unverified.
+
 ## Extended development session
 
 ### Phase 1 · Factory completion

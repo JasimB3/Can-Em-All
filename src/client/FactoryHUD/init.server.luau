@@ -86,9 +86,7 @@ require(script.Cursor).start(player, playerGui, cursorButton)
 task.spawn(function()
 	local index = player:WaitForChild("FactoryCollection", 25)
 	if index and index:IsA("Folder") then
-		require(script.CollectionMenu).mount(gui, index, function(opened)
-			playerGui:SetAttribute("FactoryCollectionOpen", opened)
-		end)
+		require(script.CollectionMenu).mount(gui, index, playerGui)
 	end
 end)
 require(script.ProductionPanel).mount(gui, player)

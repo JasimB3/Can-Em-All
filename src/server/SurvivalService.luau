@@ -26,6 +26,7 @@ export type Service = typeof(Survival.new(nil :: any, Vector3.zero))
 function Survival.spawn(self: Service, character: Model, humanoid: Humanoid)
 	self.character, self.humanoid = character, humanoid
 	self.lastHit, self.nextDash = -math.huge, 0
+	self.owner:SetAttribute("DodgeReadyAt", 0)
 	self.protectedUntil = os.clock() + Config.RespawnProtection
 	local maximum = Upgrades.stat(self.owner, "MaxHealth")
 	humanoid.MaxHealth, humanoid.Health = maximum, maximum
@@ -88,7 +89,9 @@ function Survival.dash(self: Service)
 	if not root or now < self.nextDash then return end
 	local direction = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if direction.Magnitude < 0.01 then return end
-	self.nextDash = now + math.max(Config.MinimumDashCooldown, Upgrades.stat(self.owner, "DashCooldown"))
+	local cooldown = math.max(Config.MinimumDashCooldown, Upgrades.stat(self.owner, "DashCooldown"))
+	self.nextDash = now + cooldown
+	self.owner:SetAttribute("DodgeReadyAt", Workspace:GetServerTimeNow() + cooldown)
 	self.protectedUntil = math.max(self.protectedUntil, now + Config.DashProtection)
 	local speed = root.AssemblyLinearVelocity
 	root.AssemblyLinearVelocity = direction.Unit * Config.DashSpeed + Vector3.yAxis * speed.Y

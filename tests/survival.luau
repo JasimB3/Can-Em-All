@@ -34,7 +34,7 @@ modules.SurvivalService = Survival
 local Attacks = load("SlimeAttacks")
 local root = object({ class = "BasePart", Position = rb.Vector3.new(1, 2, 0), CFrame = rb.CFrame.new(),
 	AssemblyMass = 5, AssemblyLinearVelocity = rb.Vector3.zero, ApplyImpulse = function() end })
-local player = { Character = { FindFirstChild = function() return root end } }
+local player = object({ Character = { FindFirstChild = function() return root end } })
 local humanoid = { TakeDamage = function(self, damage) self.Health = math.max(0, self.Health - damage) end }
 local survival = Survival.new(player, rb.Vector3.zero)
 survival:spawn(player.Character, humanoid)
@@ -60,6 +60,7 @@ attacks:update(root, clock)
 assert(humanoid.Health == 91, "Attack followed the player after the warning")
 survival:dash()
 assert(root.AssemblyLinearVelocity.Magnitude == 42)
+assert(player.attributes.DodgeReadyAt == clock + stats.DashCooldown)
 root.AssemblyLinearVelocity = rb.Vector3.zero
 survival:dash()
 assert(root.AssemblyLinearVelocity.Magnitude == 0, "Dodge ignored cooldown")

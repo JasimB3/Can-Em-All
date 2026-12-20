@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.FactoryShared.PrestigeCatalog)
+local MenuFocus = require(script.Parent.MenuFocus)
 local Menu = {}
 
 function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
@@ -63,9 +64,16 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	end
 	local function show(opened: boolean)
 		card.Visible, confirmed = opened, false
-		playerGui:SetAttribute("FactoryPrestigeOpen", opened)
-		if opened then refresh() end
+		if opened then
+			MenuFocus.open(playerGui, "FactoryPrestigeOpen")
+			refresh()
+		else
+			playerGui:SetAttribute("FactoryPrestigeOpen", false)
+		end
 	end
+	playerGui:GetAttributeChangedSignal("FactoryPrestigeOpen"):Connect(function()
+		if not playerGui:GetAttribute("FactoryPrestigeOpen") then card.Visible, confirmed = false, false end
+	end)
 	open.Activated:Connect(function() show(not card.Visible) end)
 	close.Activated:Connect(function() show(false) end)
 	reset.Activated:Connect(function()

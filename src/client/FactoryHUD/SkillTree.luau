@@ -11,6 +11,7 @@ local Weapons = require(ReplicatedStorage.FactoryShared.WeaponCatalog)
 local Variants = require(ReplicatedStorage.FactoryShared.CreatureVariants)
 local Machines = require(ReplicatedStorage.FactoryShared.AutomationCatalog)
 
+local MenuFocus = require(script.Parent.MenuFocus)
 local Tree = {}
 
 local palette = {
@@ -495,15 +496,21 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 
 	local function toggle()
 		menu.Visible = not menu.Visible
-		playerGui:SetAttribute("FactorySkillTreeOpen", menu.Visible)
 		if menu.Visible then
+			MenuFocus.open(playerGui, "FactorySkillTreeOpen")
 			refresh()
 			task.defer(fit)
 		else
+			playerGui:SetAttribute("FactorySkillTreeOpen", false)
 			drag = nil
 		end
 	end
 
+	playerGui:GetAttributeChangedSignal("FactorySkillTreeOpen"):Connect(function()
+		if not playerGui:GetAttribute("FactorySkillTreeOpen") then
+			menu.Visible, drag = false, nil
+		end
+	end)
 	close.Activated:Connect(toggle)
 	UserInputService.InputBegan:Connect(function(input)
 		if menu.Visible and input.KeyCode == Enum.KeyCode.Escape then
