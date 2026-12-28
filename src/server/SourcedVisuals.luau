@@ -7,6 +7,9 @@ local Presentation = require(game:GetService("ReplicatedStorage").FactoryShared.
 local Product = require(game:GetService("ReplicatedStorage").FactoryShared.ProductVariants)
 local SourcedVisuals = {}
 local reported: { [string]: boolean } = {}
+local creatureTemplates: { [string]: string } = {
+	common = "SlimeCommon", fast = "SlimeFast", heavy = "SlimeHeavy", rare = "SlimeRare",
+}
 local recoloredTools: { [string]: string } = {
 	SourcedMachineGun = "SourcedMachineGunRecolor",
 	SourcedRocketLauncher = "SourcedRocketLauncherRecolor",
@@ -64,7 +67,12 @@ end
 
 function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offset: CFrame,
 	color: Color3, material: Enum.Material, preservePaint: boolean?): MeshPart?
-	local template, problem = findMesh(name)
+	local variant = root:GetAttribute("Variant")
+	local customName = if name == "SourcedCreature" and typeof(variant) == "string" then creatureTemplates[variant] else nil
+	local custom = if customName then findMesh(customName) else nil
+	local template, problem = custom, nil :: string?
+	if not template then template, problem = findMesh(name) end
+	if custom then preservePaint = true end
 	if not template then
 		report(name, problem)
 		return nil
@@ -88,7 +96,9 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 		end
 	end
 	if not surface then
-		if preservePaint then
+		if custom then
+			-- Keep the imported texture on the custom slime.
+		elseif preservePaint then
 			local palette = if string.match(name, "^SlimeSoda") then name .. "Label"
 				elseif string.match(name, "Recolor$") then "RecoloredToolPalette" else "ToolPalette"
 			visual.TextureID = Presentation.id(palette) or visual.TextureID
@@ -102,7 +112,7 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	visual.Material = material
 	visual.Transparency = 0
 	weldTo(root, visual)
-	if name == "SourcedCreature" and not surface then
+	if name == "SourcedCreature" and not surface and not custom then
 		-- The legacy TextureID atlas can override the category tint. Replace its
 		-- dark face markings at their measured mesh coordinates in this case.
 		for _, side in { -1, 1 } do
