@@ -82,6 +82,7 @@ end, {
 		return string.format("Facility %s · Prestige %d (%d credits) · Ascension %d (%d credits) · Training %d/8",
 			state.biome, prestige.count, prestige.credits, state.ascensions, state.credits, state.tutorial)
 	end,
+	maxprestige = function(player) return Prestige.maxForTesting(player) end,
 	testcash = function(player, args)
 		local amount = tonumber(args[2] or "")
 		if not amount or amount < 1 or amount > 100000 or amount % 1 ~= 0 then return "Use !testcash <1–100000>." end

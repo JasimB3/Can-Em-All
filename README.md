@@ -122,7 +122,7 @@ Use the **Facility Terminal** on your own plot to travel or research. The **Jour
 
 Ascension requires Prestige 4, an Orbital visit, 12 regular upgrades, two prestige perks, and one boss discovery. Review and confirm the reset from the Journey console, then rejoin after the server confirms the save. Saves from versions 1–4 start with the base facility and retain their original progression.
 
-Use `!journeystatus`, `!testcash <1–100000>`, `!testcrystal <variant> [1–100]`, and `!resettutorial` in Studio or an allowlisted test place. The test place uses a separate DataStore scope. Use `!adminhelp` for all boss, event, and pet commands.
+Use `!maxprestige` to reach Prestige 30 and receive the credits for skipped levels. Repeating it grants no additional credits. Your current factory continues running. Use `!journeystatus`, `!testcash <1–100000>`, `!testcrystal <variant> [1–100]`, and `!resettutorial` in Studio or an allowlisted test place. The test place uses a separate DataStore scope. Use `!adminhelp` for all boss, event, and pet commands.
 
 For the Studio progression smoke test, start two players, prestige one, and travel to Frozen while the other stays in the starter facility. Verify that each sees the correct local creatures and keeps their own queues. Process a normal and shiny Frozen crystal, confirm the two collection entries and sale credits, rejoin, and confirm the selected facility restores. Test a regional boss and event, then confirm ascension preserves facilities, pets, collection, tokens, and claimed contracts. On mobile, check the first tutorial objective and the major menus.
 

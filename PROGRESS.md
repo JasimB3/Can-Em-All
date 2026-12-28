@@ -1,3 +1,7 @@
+## Max prestige testing command
+
+Added `!maxprestige` and `/maxprestige` through the existing authorized test-command handlers. Sets the caller to the configured maximum and awards only the credits for skipped levels. Repeated calls grant no extra credits. Existing factory state and purchased perks persist. Requires Studio or an allowlisted test place. Production and encounter fixtures and Rojo build passed. Live Studio chat verification remains open.
+
 ## Facility progression, ascension, and factory journey
 
 - Added five playable facility profiles. The personal plot switches between the starter facility, Frozen Facility, Volcanic Foundry, Mutant Laboratory, and Orbital Facility. First visits require Prestige 0–4. Discovered facilities stay unlocked through resets. Each profile reuses the same plot, machinery, safety boundaries, and production state. The new profiles add procedural equipment accents and palettes.

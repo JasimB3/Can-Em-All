@@ -48,7 +48,7 @@ function Commands.start(remote: RemoteEvent, rareSlime: (Player) -> boolean, tes
 	local handlers: { [string]: Handler } = {}
 	for name, handler in testCommands or {} do handlers[name] = handler end
 	handlers.adminhelp = function()
-		return help .. (if testCommands then "\n!journeystatus · !testcash <1–" .. #Catalog.Tiers .. "0000> · !testcrystal <variant> [1–100] · !resettutorial" else "")
+		return help .. (if testCommands then "\n!maxprestige · !journeystatus · !testcash <1–100000> · !testcrystal <variant> [1–100] · !resettutorial" else "")
 	end
 	handlers.boss = function(_, args)
 		return if Events.startBoss(string.lower(args[2] or "")) then "Boss registration opened." else "Boss unavailable. Check the name and active encounter."

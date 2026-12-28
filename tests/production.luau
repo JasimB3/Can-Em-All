@@ -434,3 +434,15 @@ local scopeFixture = server("ProfileService", {
 scopeFixture.start()
 assert(requestedScope == "encounter-test-101" and requestedScope ~= libs.Config.Persistence.LiveScope)
 print("Migration and test-place save isolation passed")
+
+
+prestige.load(player, { count = 4, credits = 2, perks = { starting_funds = true } })
+local beforeMax = Economy.snapshot(player)
+prestige.maxForTesting(player)
+local maxed = prestige.snapshot(player)
+assert(maxed.count == menu.FactoryShared.PrestigeCatalog.MaxPrestiges and maxed.credits == 28)
+assert(maxed.perks.starting_funds and Economy.snapshot(player) == beforeMax)
+assert(player:GetAttribute("PrestigeAtLimit") and player:GetAttribute("PrestigeCount") == maxed.count)
+prestige.maxForTesting(player)
+assert(prestige.snapshot(player).credits == maxed.credits)
+print("Max prestige passed: level, credits, preserved inventory and repeat safety")

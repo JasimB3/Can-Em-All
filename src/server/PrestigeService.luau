@@ -54,6 +54,18 @@ function Prestige.remove(player: Player)
 	states[player] = nil
 end
 
+function Prestige.maxForTesting(player: Player): string
+	local state = states[player]
+	if not state or not Profiles.active(player) then return "Prestige unavailable." end
+	local earned = math.max(0, Config.MaxPrestiges - state.count)
+	state.count = math.max(state.count, Config.MaxPrestiges)
+	state.credits += earned * Config.Reward
+	local _, effects = benefits(state)
+	Upgrades.setPermanent(player, state.count, effects)
+	publish(player, state)
+	return string.format("Prestige set to %d. Added %d prestige credits. Facilities are available at your terminal.", state.count, earned * Config.Reward)
+end
+
 function Prestige.buy(player: Player, id: unknown): string
 	local state = states[player]
 	if not state or not Profiles.active(player) or typeof(id) ~= "string" or #id > 60 then return "Perk unavailable." end
