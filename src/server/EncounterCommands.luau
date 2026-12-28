@@ -11,13 +11,14 @@ local Events = require(script.Parent.WorldEvents)
 local Pets = require(script.Parent.PetService)
 local Catalog = require(game:GetService("ReplicatedStorage").FactoryShared.PetCatalog)
 
+type Handler = (Player, { string }) -> string
 local Commands = {}
 local groupOwner: number? = nil
 local studio = RunService:IsStudio()
 local help = table.concat({
-	"!boss slimeking|crystal|toxic|golden|random · !killboss · !stopboss",
-	"!event breach|golden|shiny|giant|factory|swarm|random · !stopevent · !eventstatus",
-	"!rareslime · !givecrate <tier 1–10 or slime name> [amount] · !givepet <tier_rarity_evolution> [amount]",
+	"!boss slimeking|crystal|toxic|golden|frozen|magma|mutant|cosmic|random · !killboss · !stopboss",
+	"!event breach|golden|shiny|giant|factory|swarm|blizzard|frozenbreach|eruption|molten|mutation|labfailure|meteor|anomaly|random · !stopevent · !eventstatus",
+	"!rareslime · !givecrate <tier 1–" .. #Catalog.Tiers .. " or slime name> [amount] · !givepet <tier_rarity_evolution> [amount]",
 	"Forced rewards and item grants require Studio or an authorized test place.",
 }, "\n")
 
@@ -36,7 +37,7 @@ local function tierFrom(value: string?): number?
 	return table.find(Catalog.Tiers, string.lower(value))
 end
 
-function Commands.start(remote: RemoteEvent, rareSlime: (Player) -> boolean)
+function Commands.start(remote: RemoteEvent, rareSlime: (Player) -> boolean, testCommands: { [string]: Handler }?)
 	if game.CreatorType == Enum.CreatorType.Group then
 		task.spawn(function()
 			local ok, group = pcall(GroupService.GetGroupInfoAsync, GroupService, game.CreatorId)
@@ -44,8 +45,11 @@ function Commands.start(remote: RemoteEvent, rareSlime: (Player) -> boolean)
 		end)
 	end
 	local lastCommand: { [Player]: number } = {}
-	local handlers: { [string]: (Player, { string }) -> string } = {}
-	handlers.adminhelp = function() return help end
+	local handlers: { [string]: Handler } = {}
+	for name, handler in testCommands or {} do handlers[name] = handler end
+	handlers.adminhelp = function()
+		return help .. (if testCommands then "\n!journeystatus · !testcash <1–" .. #Catalog.Tiers .. "0000> · !testcrystal <variant> [1–100] · !resettutorial" else "")
+	end
 	handlers.boss = function(_, args)
 		return if Events.startBoss(string.lower(args[2] or "")) then "Boss registration opened." else "Boss unavailable. Check the name and active encounter."
 	end
@@ -67,7 +71,7 @@ function Commands.start(remote: RemoteEvent, rareSlime: (Player) -> boolean)
 	end
 	handlers.givecrate = function(player, args)
 		local tier, amount = tierFrom(args[2]), tonumber(args[3] or "1")
-		return if tier and amount and amount <= 100 and Pets.grantCrates(player, tier, amount) then "Pet crates granted." else "Use !givecrate <tier 1–10 or slime name> [1–100]."
+		return if tier and amount and amount <= 100 and Pets.grantCrates(player, tier, amount) then "Pet crates granted." else "Use !givecrate <tier 1–" .. #Catalog.Tiers .. " or slime name> [1–100]."
 	end
 	handlers.givepet = function(player, args)
 		local amount = tonumber(args[3] or "1")
@@ -79,7 +83,7 @@ function Commands.start(remote: RemoteEvent, rareSlime: (Player) -> boolean)
 		local now = os.clock()
 		if now - (lastCommand[player] or -math.huge) < 0.25 then return end
 		lastCommand[player] = now
-		local restricted = name == "killboss" or name == "givecrate" or name == "givepet" or name == "rareslime"
+		local restricted = name == "killboss" or name == "givecrate" or name == "givepet" or name == "rareslime" or (testCommands ~= nil and testCommands[name] ~= nil)
 		if restricted and not (studio or Config.TestPlaceIds[game.PlaceId]) then
 			remote:FireClient(player, "Notice", "That command requires Studio or an authorized test place.")
 			return

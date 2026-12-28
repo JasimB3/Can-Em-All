@@ -18,18 +18,19 @@ local Pets = require(script.Parent.PetService)
 local PetCatalog = require(ReplicatedStorage.FactoryShared.PetCatalog)
 local PetRemote = ReplicatedStorage:WaitForChild("FactoryPets") :: RemoteEvent
 local Events = require(script.Parent.WorldEvents)
+local Biomes = require(ReplicatedStorage.FactoryShared.BiomeCatalog)
 local Product = require(ReplicatedStorage.FactoryShared.ProductVariants)
 local Variants = {}
 
 type Variant = {
-	id: string, name: string, health: number, speed: number, fleeSpeed: number, fleeDuration: number,
+	id: string, name: string, attack: string, trait: string?, health: number, speed: number, fleeSpeed: number, fleeDuration: number,
 	size: Vector3, color: Color3, yield: number, halfX: number, halfZ: number,
 }
 
 for id, definition in Definitions.ById do
 	local size = definition.size or Config.Size
 	local item: Variant = {
-		id = id, name = definition.name,
+		id = id, name = definition.name, attack = definition.attack or id, trait = definition.trait,
 		health = definition.health or Config.MaxHealth,
 		speed = definition.speed or Config.MoveSpeed,
 		fleeSpeed = definition.fleeSpeed or Config.FleeSpeed,
@@ -75,6 +76,7 @@ function CreatureService.new(folder: Folder, center: Vector3, owner: Player, sur
 	return setmetatable({
 		folder = folder, center = center, owner = owner,
 		onDeath = onDeath, survival = survival, attacks = Attacks.new(survival, folder.Parent or folder),
+		biome = "factory",
 		weights = nil :: { [string]: number }?,
 		spawnTable = {} :: { { variant: Variant, threshold: number } },
 		totalWeight = 0,
@@ -101,8 +103,9 @@ local function selectVariant(self: Service): Variant
 		self.weights = weights
 		self.totalWeight = 0
 		table.clear(self.spawnTable)
-		for _, id in Definitions.Order do
-			local weight = weights[id]
+		local pool = Definitions.Pools[self.biome]
+		for _, id in pool or Definitions.Order do
+			local weight = if pool then Variants[id] and Definitions.ById[id].weight else weights[id]
 			if weight then
 				self.totalWeight += weight
 				table.insert(self.spawnTable, { variant = Variants[id], threshold = self.totalWeight })
@@ -123,7 +126,7 @@ function CreatureService.queryFolder(self: Service): Folder
 	return self.folder
 end
 
-local function spawnCreature(self: Service, encounterTier: number, eventVariant: string?, eventId: number?)
+local function spawnCreature(self: Service, encounterTier: number, eventVariant: string?, eventId: number?, splitChild: boolean?)
 	local golden, shinyBonus = Events.spawnBonuses()
 	local variant = if encounterTier > 0 then Variants[PetCatalog.Tiers[encounterTier]]
 		elseif eventVariant then Variants[eventVariant]
@@ -136,6 +139,11 @@ local function spawnCreature(self: Service, encounterTier: number, eventVariant:
 		enlarged.halfZ = (Arena.Size.Y - enlarged.size.Z) / 2
 		enlarged.health *= PetCatalog.EncounterHealth
 		variant = enlarged
+	end
+	if splitChild then
+		local small = table.clone(variant)
+		small.trait, small.size, small.health, small.yield = nil, variant.size * 0.60, variant.health * 0.32, 0
+		variant = small
 	end
 	local position = randomPosition(self, variant)
 	local shiny = self.random:NextNumber() < math.min(100, Upgrades.stat(self.owner, "ShinyChance") + shinyBonus) / 100
@@ -153,6 +161,7 @@ local function spawnCreature(self: Service, encounterTier: number, eventVariant:
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
+	part:SetAttribute("BiomeTrait", variant.trait)
 	part:SetAttribute("FactoryEventId", eventId)
 	part:SetAttribute("Shiny", shiny or encounterTier > 0)
 	CollectionService:AddTag(part, "FactorySlime")
@@ -175,7 +184,7 @@ local function spawnCreature(self: Service, encounterTier: number, eventVariant:
 	}
 	self.live[creature.index] = creature
 	self.byPart[part] = creature
-		part.Parent = self.folder
+	part.Parent = self.folder
 	if encounterTier > 0 then
 		self.encounter = part
 		local billboard = Instance.new("BillboardGui")
@@ -209,6 +218,7 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 		return nil, nil
 	end
 
+	if creature.variant.trait == "shield" and os.clock() < creature.windupUntil then amount *= 0.52 end
 	creature.health -= amount
 	if creature.health > 0 then
 		part:SetAttribute("Health", creature.health)
@@ -241,6 +251,11 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 		self.encounter = nil
 		Pets.award(self.owner, creature.encounterTier)
 		PetRemote:FireClient(self.owner, "Pet crate earned.")
+	end
+	if creature.variant.trait == "split" and not part:GetAttribute("FactoryEventId") then
+		for _ = 1, math.min(2, math.max(0, Upgrades.stat(self.owner, "Population") - #self.live)) do
+			spawnCreature(self, 0, creature.variant.id, nil, true)
+		end
 	end
 	if killer then Events.kill(killer, creature.productId, part:GetAttribute("FactoryEventId") :: number?) end
 	if self.onDeath then
@@ -324,13 +339,26 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 		return true
 	end
 	creature.lungeTarget = nil
-	local attack = Combat.Attacks[variant.id]
+	local attack = Combat.Attacks[if variant.trait == "blast" then "blast" else variant.attack]
 	if not attack then return false end
 	if now >= creature.nextAttack then
-		local nextAttack = self.attacks:begin(creature.part, variant.id, target, now)
+		local nextAttack = self.attacks:begin(creature.part, variant.attack, target, now)
 		if nextAttack then
 			creature.nextAttack, creature.windupUntil = nextAttack, now + attack.windup
 			if attack.kind == "lunge" then creature.lungeTarget = target.Position end
+			if variant.trait == "blink" then
+				creature.position = randomPosition(self, variant)
+			elseif variant.trait == "heal" then
+				local healed = 0
+				for _, nearby in self.live do
+					if nearby ~= creature and nearby.health < nearby.variant.health and (nearby.position - creature.position).Magnitude < 8 then
+						nearby.health = math.min(nearby.variant.health, nearby.health + 9)
+						nearby.part:SetAttribute("Health", nearby.health)
+						healed += 1
+						if healed == 2 then break end
+					end
+				end
+			end
 			return true
 		end
 	end
@@ -343,6 +371,20 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 	creature.position = self.center + Vector3.new(math.clamp(nextPosition.X, -variant.halfX, variant.halfX),
 		nextPosition.Y, math.clamp(nextPosition.Z, -variant.halfZ, variant.halfZ))
 	return true
+end
+
+function CreatureService.setBiome(self: Service, biome: string)
+	if self.biome == biome or not Biomes.ById[biome] then return end
+	for index = #self.live, 1, -1 do
+		local creature = self.live[index]
+		if creature.encounterTier or creature.part:GetAttribute("FactoryEventId") then continue end
+		self.byPart[creature.part] = nil
+		local last = self.live[#self.live]
+		self.live[index], last.index = last, index
+		self.live[#self.live] = nil
+		creature.part:Destroy()
+	end
+	self.biome, self.weights = biome, nil
 end
 
 function CreatureService.spawnEventWave(self: Service, serial: number, variant: string, count: number): number
@@ -365,10 +407,13 @@ end
 
 function CreatureService.spawnRareEncounter(self: Service): boolean
 	if self.encounter then return false end
-	local weights = Upgrades.spawnWeights(self.owner)
-	local tier = 1
-	for index, id in PetCatalog.Tiers do
-		if weights[id] then tier = index end
+	local tier = PetCatalog.RegionalTiers[self.biome]
+	if not tier then
+		local weights = Upgrades.spawnWeights(self.owner)
+		tier = 1
+		for index, id in Definitions.Order do
+			if weights[id] then tier = index end
+		end
 	end
 	spawnCreature(self, tier)
 	return true

@@ -10,6 +10,7 @@ end
 local libs = { Config = {}, SourcedVisuals = {}, ProductionStats = {
 	addPlayer = function() end, record = function() end,
 } }
+libs.ProgressionService = { record = function() end }
 local function loadScript(path, extras, returnOverride)
 	local text = fs.readFile(path)
 	if returnOverride then text = text:gsub("return %w+%s*$", returnOverride) end
@@ -34,13 +35,17 @@ libs.Config.Creatures = server("Config/Creatures")
 libs.Config.Factory = server("Config/Factory")
 libs.Config.Automation = server("Config/Automation")
 libs.Config.Persistence = server("Config/Persistence")
-menu.FactoryShared.CreatureVariants = loadScript("src/shared/CreatureVariants.luau")
+libs.Config.EncounterAdmins = { TestPlaceIds = {} }
+menu.FactoryShared.BiomeCatalog = loadScript("src/shared/BiomeCatalog.luau")
+menu.FactoryShared.CreatureVariants = loadScript("src/shared/CreatureVariants.luau", { script = { Parent = menu.FactoryShared } })
 menu.FactoryShared.ProductVariants = loadScript("src/shared/ProductVariants.luau", { script = { Parent = menu.FactoryShared } })
 menu.FactoryShared.PresentationAssets = { sound = function() end, burst = function() end }
 local V = server("ResourceVariants")
 libs.ResourceVariants = V
 menu.FactoryShared.PetCatalog = loadScript("src/shared/PetCatalog.luau", { script = { Parent = menu.FactoryShared } })
 libs.PetData = server("PetData")
+menu.FactoryShared.EndgameCatalog = loadScript("src/shared/EndgameCatalog.luau")
+libs.ProgressionData = server("ProgressionData")
 local Schema = server("ProfileSchema")
 local legacy = Schema.new()
 legacy.storage, legacy.manualWork, legacy.hopper, legacy.autoWork = 3, 4, 2, { 5 }
@@ -165,6 +170,14 @@ for _ = 1, 10 do
 	second.line:update(0.5)
 end
 assert(Economy.snapshot(player) == before + 20 and lane.line:work() + second.line:work() == 0)
+local regionalLine = line()
+regionalLine:enqueue(player, 2, { frozen_1 = 1, shiny_frozen_1 = 1 })
+local regionalWork = regionalLine:workVariants()
+assert(regionalWork.frozen_1 == 1 and regionalWork.shiny_frozen_1 == 1)
+local regionalCash = Economy.snapshot(player)
+for _ = 1, 12 do regionalLine:update(0.5) end
+assert(Economy.snapshot(player) == regionalCash + 27 and regionalLine:work() == 0)
+assert(libs.CollectionIndex.snapshot(player).found.can_shiny_frozen_1)
 print("Production passed: legacy saves, variant pickup, repeat snapshots during suction, parcel reservation and sales on both lanes")
 
 local saved = Schema.new()
@@ -206,7 +219,7 @@ local services = {
 	RunService = { IsStudio = function() return false end },
 }
 local profiles = server("ProfileService", {
-	game = { GameId = 1, GetService = function(_, service) return services[service] end },
+	game = { GameId = 1, PlaceId = 100, GetService = function(_, service) return services[service] end },
 	task = { spawn = function(fn) fn() end, wait = function() end },
 })
 libs.ProfileService = profiles
@@ -324,5 +337,100 @@ Pets.load(player, petSave.pets)
 assert(petEffects.SuctionSpeed > 1.5)
 petSave.pets.stacks["2_1_1"].equipped = 4
 assert(not Schema.read({ version = Schema.Version, data = petSave }))
+petSave.pets.stacks["2_1_1"].equipped = 1
 assert(libs.CollectionIndex.snapshot(player).found.pet_2_1_0 and libs.CollectionIndex.snapshot(player).found.pet_2_1_1)
+local RegionalPets = menu.FactoryShared.PetCatalog
+assert(RegionalPets.RegionalTiers.frozen == 11 and RegionalPets.Tiers[11] == "frozen_3")
+assert(menu.FactoryShared.EncounterCatalog.Bosses.cosmic.crate == 18)
+assert(Pets.grantCrates(player, 18, 1))
+local _, regionalPet = petRequest("Open", "18")
+assert(regionalPet == "18_1_0" and libs.CollectionIndex.snapshot(player).found.pet_18_1_0)
+assert(assert(Pets.snapshot(player)).stacks["18_1_0"].count == 1)
+
 print("Pets passed: encounter timer, earned crate redemption, equipment buffs, protected evolution and save round trip")
+
+libs.UpgradeService = upgrades
+libs.ProfileService = profiles
+local Journey = server("ProgressionService", {
+	game = { GetService = function(_, name)
+		return if name == "ReplicatedStorage" then menu else { JSONEncode = function() return "journey" end }
+	end },
+})
+Economy.load(player, 12000, 0)
+upgrades.remove(player)
+upgrades.load(player, { "finishing_cut" })
+Journey.load(player, afterPrestige.journey)
+player:SetAttribute("PrestigeCount", 0)
+assert(not Journey.travel(player, "frozen") and not Journey.travel(player, "unknown"))
+assert(not buy("cryogenic_temper"))
+player:SetAttribute("PrestigeCount", 1)
+assert(Journey.travel(player, "frozen") and Journey.hasBiome(player, "frozen"))
+assert(buy("cryogenic_temper") and upgrades.stat(player, "WeaponPower") == 12)
+assert(Journey.action(player, "Research", "cooling") == "Research locked.")
+for _ = 1, 20 do assert(Economy.collect(player, 200, "common")) end
+for _ = 1, 12 do assert(Economy.collect(player, 200, "frozen_1")) end
+assert(Journey.action(player, "Research", "separator") == "Updated.")
+local processRate = upgrades.stat(player, "ProcessRate")
+assert(Journey.action(player, "Research", "cooling") == "Updated.")
+assert(upgrades.stat(player, "ProcessRate") == processRate + 0.4)
+local beforeClaim = Economy.snapshot(player)
+for _, metric in { "kill", "collect", "deposit", "can", "sell", "upgrade", "automation", "auto_can" } do
+	Journey.record(player, metric)
+end
+assert(Journey.snapshot(player).tutorial == 8 and libs.CollectionIndex.snapshot(player).found.achievement_factory_shift)
+assert(Journey.action(player, "Claim", "first_can") == "Updated.")
+assert(Journey.action(player, "Claim", "first_can") == "Contract reward unavailable.")
+assert(Economy.snapshot(player) == beforeClaim + 35)
+assert(Journey.action(player, "Specialize", "premium") == "Updated.")
+assert(Journey.action(player, "Setting", "effects", 50) == "Updated.")
+
+local current = Schema.new()
+current.money, current.bossTokens, current.pets = 9000, 12, petSave.pets
+current.pets.stacks["2_1_1"].equipped = 1
+current.prestige = { count = 4, credits = 0, perks = { starting_funds = true, veteran_armory = true } }
+current.upgrades = { "honed_edge", "quick_grip", "long_blade", "tempered_steel", "finishing_cut", "pistol_license",
+	"shotgun_license", "machine_gun_license", "tuned_press", "fast_belt", "loading_chute", "buffer_hopper" }
+current.collection = libs.CollectionIndex.snapshot(player)
+local capture = function() return current end
+assert(Journey.ascend(player, 0, capture, function() error("ascended before Orbital unlock") end) == "Ascension requirements are not yet met.")
+player:SetAttribute("PrestigeCount", 4)
+assert(Journey.travel(player, "orbital"))
+assert(Journey.ascend(player, 0, capture, function() error("ascended before boss discovery") end) == "Ascension requirements are not yet met.")
+current.collection.found.boss_slimeking = true
+local ascended = false
+failAcknowledgement = true
+assert(Journey.ascend(player, 0, capture, function(ok) ascended = ok end) == "Ascension is saving." and ascended)
+assert(Journey.ascend(player, 0, capture, function() error("repeated ascension") end) == "Ascension request expired.")
+local restored = assert(profiles.open(player))
+assert(restored.money == 0 and #restored.upgrades == 0 and (not restored.prestige or restored.prestige.count == 0))
+assert(restored.bossTokens == 12 and restored.pets.crates["4"] == 1 and restored.collection.found.boss_slimeking)
+assert(restored.journey.biome == "factory" and restored.journey.unlocked.orbital and restored.journey.research.cooling == nil)
+assert(restored.journey.ascensions == 1 and restored.journey.credits == 2 and restored.journey.settings.effects == 50 and restored.journey.claimed.first_can)
+Journey.load(player, restored.journey)
+player:SetAttribute("PrestigeCount", 0)
+assert(Journey.travel(player, "orbital"))
+print("Journey passed: facility and skill gates, variant research, tutorial, one-time claim, settings and fenced ascension")
+
+local Product = menu.FactoryShared.ProductVariants
+assert(Product.valid("shiny_frozen_1") and Product.isShiny("shiny_frozen_1") and Product.value("shiny_frozen_1") > Product.value("common"))
+local v4 = Schema.new()
+v4.journey = nil
+local migrated = assert(Schema.read({ version = 4, data = v4 })).data
+assert(libs.ProgressionData.read(migrated.journey).biome == "factory")
+v4.journey = restored.journey
+v4.journey.settings.effects = 101
+assert(not Schema.read({ version = Schema.Version, data = v4 }))
+
+local requestedScope
+libs.Config.EncounterAdmins.TestPlaceIds[101] = true
+local scopeFixture = server("ProfileService", {
+	game = { GameId = 1, PlaceId = 101, GetService = function(_, service)
+		if service == "DataStoreService" then
+			return { GetDataStore = function(_, _, scope) requestedScope = scope; return backingStore end }
+		end
+		return services[service]
+	end },
+})
+scopeFixture.start()
+assert(requestedScope == "encounter-test-101" and requestedScope ~= libs.Config.Persistence.LiveScope)
+print("Migration and test-place save isolation passed")

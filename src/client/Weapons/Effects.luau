@@ -1,5 +1,7 @@
 --!strict
 
+local player = game:GetService("Players").LocalPlayer
+local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -222,6 +224,8 @@ function Effects.impact(position: Vector3, color: Color3, radius: number?, laser
 			{ Size = Vector3.one * math.min(radius * 0.44, 2.9), Transparency = 1 }):Play()
 		Debris:AddItem(flare, 0.20)
 	end
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	if gui and gui:GetAttribute("Journey_reduced") == true then return end
 	local part = makePart(color, Vector3.one * 0.05, CFrame.new(position))
 	part.Transparency = 1
 
@@ -263,6 +267,8 @@ function Effects.sound(id: string?, origin: Vector3)
 	sound.SoundId = id
 	sound.Volume = Config.SoundVolume
 	sound.RollOffMaxDistance = Config.SoundDistance
+	local effectsGroup = SoundService:FindFirstChild("FactoryEffects")
+	if effectsGroup and effectsGroup:IsA("SoundGroup") then sound.SoundGroup = effectsGroup end
 	sound.Parent = anchor
 	sound:Play()
 	Debris:AddItem(anchor, Config.SoundLifetime)

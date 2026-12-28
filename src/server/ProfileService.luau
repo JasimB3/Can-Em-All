@@ -3,6 +3,7 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
+local Admins = require(script.Parent.Config.EncounterAdmins)
 local Config = require(script.Parent.Config.Persistence)
 local Schema = require(script.Parent.ProfileSchema)
 
@@ -46,8 +47,9 @@ function Service.start()
 		return
 	end
 
-	assert(not studio or Config.StudioScope ~= Config.LiveScope, "Studio saves must use a separate scope")
-	local scope = if studio then Config.StudioScope else Config.LiveScope
+	local testPlace = not studio and Admins.TestPlaceIds[game.PlaceId] == true
+	local scope = if studio then Config.StudioScope elseif testPlace then "encounter-test-" .. tostring(game.PlaceId) else Config.LiveScope
+	assert(not (studio or testPlace) or scope ~= Config.LiveScope, "Test saves must use a separate scope")
 	store = DataStoreService:GetDataStore(Config.StoreName, scope)
 	backend = string.format("DataStore %s/%s universe=%d", Config.StoreName, scope, game.GameId)
 	debugLog("Using " .. backend)

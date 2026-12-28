@@ -11,6 +11,7 @@ local function object(class)
 	return setmetatable(instance, { __index = function(self, key) if key == "Position" then return self.CFrame.Position end end })
 end
 local shared, modules, services = {}, { Config = {} }, {}
+modules.ProgressionService = { record = function() end }
 local published, broadcasts = {}, {}
 local remote = {}
 function remote:FireClient(player, kind, payload)
@@ -41,7 +42,7 @@ local function load(path, parent, more)
 	return code()
 end
 local function server(name, more) return load("src/server/" .. name .. ".luau", modules, more) end
-for _, name in { "CreatureVariants", "PetCatalog", "EncounterCatalog" } do
+for _, name in { "BiomeCatalog", "CreatureVariants", "PetCatalog", "EncounterCatalog" } do
 	shared[name] = load("src/shared/" .. name .. ".luau", shared)
 end
 modules.BossBalance = server("BossBalance")

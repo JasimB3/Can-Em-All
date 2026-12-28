@@ -7,6 +7,7 @@
       "FactoryShared": { "$path": "src/shared" },
       "FactoryPrestige": { "$className": "RemoteEvent" },
       "FactoryCollectionClaim": { "$className": "RemoteEvent" },
+      "FactoryJourney": { "$className": "RemoteEvent" },
       "FactoryEncounters": { "$className": "RemoteEvent" },
       "FactoryPets": { "$className": "RemoteEvent" },
       "FactoryDash": { "$className": "RemoteEvent" },
@@ -16,6 +17,11 @@
       "FactoryDeposit": { "$className": "RemoteEvent" },
       "FactoryClient": { "$path": "src/client/FactoryHUD" },
       "WeaponClient": { "$path": "src/client/Weapons" }
+    },
+    "SoundService": {
+      "$className": "SoundService",
+      "FactoryEffects": { "$className": "SoundGroup" },
+      "FactoryMusic": { "$className": "SoundGroup" }
     },
     "ServerStorage": {
       "$className": "ServerStorage",

@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.FactoryShared.EncounterCatalog)
+local Journey = require(script.Parent.ProgressionService)
 local Economy = require(script.Parent.PlayerEconomy)
 local Profiles = require(script.Parent.ProfileService)
 local Upgrades = require(script.Parent.UpgradeService)
@@ -22,6 +23,14 @@ local wasBoss, eventBoss = false, false
 local cooldowns: { [string]: number } = {}
 local random = Random.new()
 
+local function eligible(biome: string?): boolean
+	if not biome then return true end
+	for _, player in Players:GetPlayers() do
+		if Profiles.active(player) and player:GetAttribute("FactoryBiome") == biome then return true end
+	end
+	return false
+end
+
 function Events.init(callbacks: Adapter)
 	adapter = callbacks
 	local now = workspace:GetServerTimeNow()
@@ -30,7 +39,14 @@ end
 
 function Events.startBoss(id: string): boolean
 	if current or Boss.active() then return false end
-	local name = if id == "random" then Config.BossOrder[random:NextInteger(1, #Config.BossOrder)] else id
+	local name = id
+	if id == "random" then
+		local options = {}
+		for _, boss in Config.BossOrder do
+			if eligible(Config.Bosses[boss].biome) then table.insert(options, boss) end
+		end
+		name = options[random:NextInteger(1, #options)]
+	end
 	return Boss.start(name)
 end
 
@@ -74,6 +90,7 @@ function Events.stop(completed: boolean?, timedOut: boolean?): boolean
 		for player, member in event.members do
 			if member.joined and member.progress >= member.quota and Profiles.active(player) then
 				Economy.creditMoney(player, event.definition.reward)
+				Journey.record(player, "event")
 				remote:FireClient(player, "Notice", event.definition.name .. " reward: $" .. event.definition.reward)
 			end
 		end
@@ -86,7 +103,7 @@ end
 local function startActive(event: Running, now: number)
 	event.active, event.ends = true, now + event.definition.duration
 	for _, player in Players:GetPlayers() do
-		if not Profiles.active(player) then continue end
+		if not Profiles.active(player) or (event.definition.biome and player:GetAttribute("FactoryBiome") ~= event.definition.biome) then continue end
 		local definition = event.definition
 		local quota = if definition.mode == "factory" then math.clamp(math.floor(Upgrades.stat(player, "ProcessRate") * 5), Config.FactoryQuota, Config.FactoryMaxQuota)
 			elseif definition.mode == "waves" then (definition.waves or 1) * (definition.perWave or 1) else 1
@@ -178,13 +195,13 @@ local function scheduledEvent(now: number, players: number): string?
 	local weight = 0
 	for _, id in Config.EventOrder do
 		local definition = Config.Events[id]
-		if players >= definition.minimumPlayers and now >= (cooldowns[id] or 0) then weight += definition.weight end
+		if players >= definition.minimumPlayers and now >= (cooldowns[id] or 0) and eligible(definition.biome) then weight += definition.weight end
 	end
 	if weight <= 0 then return nil end
 	local pick = random:NextNumber(0, weight)
 	for _, id in Config.EventOrder do
 		local definition = Config.Events[id]
-		if players >= definition.minimumPlayers and now >= (cooldowns[id] or 0) then
+		if players >= definition.minimumPlayers and now >= (cooldowns[id] or 0) and eligible(definition.biome) then
 			pick -= definition.weight
 			if pick < 0 then return id end
 		end
@@ -219,7 +236,8 @@ function Events.update(dt: number)
 		if event.active and mode == "waves" and adapter and now >= event.retryAt then
 			event.retryAt = now + 1.3
 			for player, member in event.members do
-				if not member.joined or member.left > 0 or member.wave >= (event.definition.waves or 1) or not Profiles.active(player) then continue end
+				if not member.joined or member.left > 0 or member.wave >= (event.definition.waves or 1) or not Profiles.active(player)
+					or (event.definition.biome and player:GetAttribute("FactoryBiome") ~= event.definition.biome) then continue end
 				member.wave += 1
 				local count = math.min(Config.MaxWaveSize, (event.definition.perWave or 1) + member.wave - 1)
 				local variant = event.definition.variant or (if member.wave == 1 then "common" elseif member.wave == 2 then "fast" else "heavy")

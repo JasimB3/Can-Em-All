@@ -7,9 +7,11 @@ Players.CharacterAutoLoads = false
 
 local PlotConfig = require(ReplicatedStorage.FactoryShared.PlotConfig)
 local FactoryConfig = require(script.Parent.Config.Factory)
+local Journey = require(script.Parent.ProgressionService)
 local Boss = require(script.Parent.SharedBoss)
 local Events = require(script.Parent.WorldEvents)
 local Commands = require(script.Parent.EncounterCommands)
+local Products = require(ReplicatedStorage.FactoryShared.ProductVariants)
 local Wallet = require(script.Parent.BossWallet)
 local EncounterConfig = require(ReplicatedStorage.FactoryShared.EncounterCatalog)
 local Pets = require(script.Parent.PetService)
@@ -72,7 +74,33 @@ end)
 Commands.start(encounters, function(player)
 	local plot = activePlot(player)
 	return plot ~= nil and plot.creatures:spawnRareEncounter()
-end)
+end, {
+	journeystatus = function(player)
+		local state = Journey.snapshot(player)
+		if not state then return "Journey unavailable." end
+		local prestige = Prestige.snapshot(player)
+		return string.format("Facility %s · Prestige %d (%d credits) · Ascension %d (%d credits) · Training %d/8",
+			state.biome, prestige.count, prestige.credits, state.ascensions, state.credits, state.tutorial)
+	end,
+	testcash = function(player, args)
+		local amount = tonumber(args[2] or "")
+		if not amount or amount < 1 or amount > 100000 or amount % 1 ~= 0 then return "Use !testcash <1–100000>." end
+		Economy.creditMoney(player, amount)
+		return "Test cash credited."
+	end,
+	testcrystal = function(player, args)
+		local plot = activePlot(player)
+		local variant, amount = args[2] or "", tonumber(args[3] or "1")
+		if not plot or not Products.valid(variant) or not amount or amount < 1 or amount > 100 or amount % 1 ~= 0 then
+			return "Use !testcrystal <variant> [1–100]."
+		end
+		plot.drops:add(plot.spawn.Position + Vector3.new(6, 0, 0), amount, nil, variant)
+		return "Test crystals dropped beside your spawn."
+	end,
+	resettutorial = function(player)
+		return if Journey.resetTutorial(player) then "Training restarted." else "Journey unavailable."
+	end,
+})
 
 local nextEncounterRequest: { [Player]: number } = {}
 encounters.OnServerEvent:Connect(function(player: Player, action: unknown)
@@ -92,14 +120,44 @@ encounters.OnServerEvent:Connect(function(player: Player, action: unknown)
 	end
 end)
 
+local journeyRemote = ReplicatedStorage:WaitForChild("FactoryJourney") :: RemoteEvent
+local nextJourney: { [Player]: number } = {}
+journeyRemote.OnServerEvent:Connect(function(player: Player, action: unknown, id: unknown, value: unknown)
+	local plot = activePlot(player)
+	if not plot or typeof(action) ~= "string" or #action > 24 or typeof(id) ~= "string" or #id > 40 then return end
+	local now = os.clock()
+	if now < (nextJourney[player] or 0) then return end
+	nextJourney[player] = now + 0.28
+	local message
+	if action == "Travel" then
+		message = if Plots.travel(plot, player, id) then "Facility entered." else "Visit your terminal and check the facility requirements."
+	elseif action == "Ascend" then
+		message = Journey.ascend(player, value, function() return Plots.snapshot(player, plot) end, function(saved)
+			if player.Parent == Players then
+				player:Kick(if saved then "Ascension saved. Rejoin to begin your next run." else "Ascension save was not confirmed. Rejoin to check your profile.")
+			end
+		end)
+	elseif action == "Research" then
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		message = if root and root:IsA("BasePart") and (root.Position - plot.scene.terminal.Position).Magnitude <= 12
+			then Journey.action(player, action, id, value) else "Use your factory terminal to research."
+	else
+		message = Journey.action(player, action, id, value)
+	end
+	if message then journeyRemote:FireClient(player, "Notice", message) end
+end)
+
 Upgrades.start(upgrade, function(player, node)
 	local plot = activePlot(player)
+	Journey.record(player, "upgrade")
 	local unlock = node.unlock
 	if plot and unlock then
 		if unlock.weapon then
 			WeaponInventory.grant(player, unlock.weapon)
 		end
 		if unlock.machine then
+			Journey.record(player, "automation")
 			plot.automation:activate(player)
 		end
 	end
@@ -182,6 +240,8 @@ local function remove(player: Player, reason: string?)
 	CollectionIndex.remove(player)
 	Wallet.remove(player)
 	Pets.remove(player)
+	Journey.remove(player)
+	nextJourney[player] = nil
 	Prestige.remove(player)
 	Economy.remove(player)
 	table.insert(available, entry.slot)
@@ -230,6 +290,7 @@ local function join(player: Player)
 		CollectionIndex.load(player, data.collection)
 		Upgrades.load(player, data.upgrades)
 		Prestige.load(player, data.prestige)
+		Journey.load(player, data.journey)
 		Wallet.load(player, data.bossTokens)
 		Pets.load(player, data.pets)
 		local plot = Plots.create(player, slot, data, combat, deposit)

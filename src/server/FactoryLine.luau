@@ -1,6 +1,7 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local Journey = require(script.Parent.ProgressionService)
 local CollectionIndex = require(script.Parent.CollectionIndex)
 local Product = require(game:GetService("ReplicatedStorage").FactoryShared.ProductVariants)
 local SourcedVisuals = require(script.Parent.SourcedVisuals)
@@ -311,6 +312,7 @@ function Line.depositResources(self: Service, player: Player, request: RemoteEve
 
 	local amount, counts = Economy.withdraw(player, room)
 	self:enqueue(player, amount, counts)
+	Journey.record(player, "deposit")
 	request:FireClient(player, string.format("Deposited %d %s.", amount, if amount == 1 then "resource" else "resources"))
 end
 
@@ -372,7 +374,8 @@ function Line.update(self: Service, dt: number)
 		if can.distance >= self.saleDistance then
 			local reward = Upgrades.stat(can.owner, "CanValue") * (1 + Upgrades.stat(can.owner, "SaleBonus") / 100)
 			local multiplier = if Product.isShiny(can.variant) then Config.ShinySaleMultiplier else 1
-			Economy.sell(can.owner, math.floor(reward * multiplier + 0.5))
+			Economy.sell(can.owner, math.floor(reward * multiplier * Product.value(can.variant) + 0.5))
+			Journey.record(can.owner, "sell")
 			local sound = Presentation.sound(self.sellZone, "Sale", 0.18)
 			if sound then sound:Play() end
 			Presentation.burst(self.sellZone, "SaleSprite", self.sellZone.Color)
@@ -425,6 +428,10 @@ function Line.update(self: Service, dt: number)
 	table.insert(self.cans, { owner = batch.owner, part = can, distance = 0, variant = variant })
 	if self.press then self.press:SetAttribute("CycleAt", Workspace:GetServerTimeNow()) end
 	CollectionIndex.discover(batch.owner, "can_" .. variant)
+	Journey.record(batch.owner, "can")
+	if Product.isShiny(variant) then Journey.record(batch.owner, "shiny_can") end
+	if Product.base(variant):match("^frozen_") then Journey.record(batch.owner, "frozen_can") end
+	if self.automatic then Journey.record(batch.owner, "auto_can") end
 	Stats.record(batch.owner, "CanRate", 1)
 	local sound = Presentation.sound(self.processor, "Process", 0.15)
 	if sound then sound:Play() end

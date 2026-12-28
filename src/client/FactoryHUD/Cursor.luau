@@ -17,6 +17,7 @@ function Cursor.start(player: Player, playerGui: PlayerGui, button: TextButton)
 			or playerGui:GetAttribute("FactoryPrestigeOpen") == true
 			or playerGui:GetAttribute("FactoryPetsOpen") == true
 			or playerGui:GetAttribute("FactoryEncountersOpen") == true
+			or playerGui:GetAttribute("FactoryJourneyOpen") == true
 			or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() ~= nil
 		if free ~= previous then
 			previous = free

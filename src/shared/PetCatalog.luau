@@ -9,19 +9,27 @@ Catalog.EvolutionScale = 0.65
 Catalog.EncounterSeconds = 1800
 Catalog.EncounterHealth = 3
 Catalog.EncounterSize = 1.35
-local bossTiers = {
+local regionalTiers: { [string]: number } = { frozen = 11, volcanic = 12, mutant = 13, orbital = 14 }
+local specialTiers: { [number]: number } = { [11] = 5, [12] = 1, [13] = 6, [14] = 4 }
+local bossTiers: { [number]: { name: string, specialty: number, variant: string? } } = {
 	[7] = { name = "Slime King", specialty = 5 },
 	[8] = { name = "Crystal Behemoth", specialty = 3 },
 	[9] = { name = "Toxic Mutant", specialty = 2 },
 	[10] = { name = "Golden Titan", specialty = 4 },
+	[15] = { name = "Frozen Colossus", specialty = 5, variant = "frozen_5" },
+	[16] = { name = "Magma Overlord", specialty = 1, variant = "volcanic_5" },
+	[17] = { name = "Mutant Abomination", specialty = 6, variant = "mutant_5" },
+	[18] = { name = "Cosmic Leviathan", specialty = 4, variant = "orbital_5" },
 }
 local tiers = table.clone(Slimes.Order)
-for _, boss in { "slimeking", "crystal", "toxic", "goldentitan" } do table.insert(tiers, boss) end
+for _, id in { "slimeking", "crystal", "toxic", "goldentitan", "frozen_3", "volcanic_3", "mutant_4", "orbital_2",
+	"frozen", "magma", "mutant", "cosmic" } do table.insert(tiers, id) end
+Catalog.RegionalTiers = table.freeze(regionalTiers)
 Catalog.Tiers = table.freeze(tiers)
 
 function Catalog.specialty(tier: number): number
 	local boss = bossTiers[tier]
-	return if boss then boss.specialty else tier
+	return if boss then boss.specialty else specialTiers[tier] or tier
 end
 Catalog.Rarities = table.freeze({
 	{ name = "Common", weight = 500, color = Color3.fromRGB(173, 181, 194) },
@@ -51,6 +59,12 @@ function Catalog.decode(key: unknown): (number?, number?, number?)
 	if not tier or not rarity or not level or not Catalog.Tiers[tier] or not Catalog.Rarities[rarity]
 		or level > #Catalog.EvolutionCosts or key ~= Catalog.key(tier, rarity, level) then return nil end
 	return tier, rarity, level
+end
+
+function Catalog.bodyColor(tier: number): Color3?
+	local boss = bossTiers[tier]
+	local def = Slimes.ById[if boss and boss.variant then boss.variant else Catalog.Tiers[tier]]
+	return if tier >= 11 and def then def.color else nil
 end
 
 function Catalog.name(tier: number, rarity: number): string

@@ -1,8 +1,11 @@
 --!strict
 
+local Journey = require(script.Parent.ProgressionService)
+local BiomeVisual = require(script.Parent.BiomeVisual)
 local Wallet = require(script.Parent.BossWallet)
 local Workspace = game:GetService("Workspace")
 local PlotConfig = require(game:GetService("ReplicatedStorage").FactoryShared.PlotConfig)
+local journeyRemote = game:GetService("ReplicatedStorage"):WaitForChild("FactoryJourney") :: RemoteEvent
 local Environment = require(script.Parent.FactoryEnvironment)
 local FactoryPaint = require(script.Parent.Config.FactoryEnvironment)
 local ArenaConfig = require(script.Parent.Config.Arena)
@@ -25,7 +28,7 @@ local Prestige = require(script.Parent.PrestigeService)
 local Schema = require(script.Parent.ProfileSchema)
 
 export type Plot = {
-	survival: Survival.Service, root: Folder, center: Vector3, spawn: SpawnLocation,
+	scene: BiomeVisual.Scene, survival: Survival.Service, root: Folder, center: Vector3, spawn: SpawnLocation,
 	creatures: CreatureService.Service, weapons: WeaponService.Runtime, vacuum: VacuumService.Service,
 	line: FactoryLine.Service, automation: Automation.Service, drops: ResourceDrops.Service,
 }
@@ -66,7 +69,10 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 		local drops = ResourceDrops.new(root, center.Y)
 		local survival = Survival.new(player, center)
 		local creatures = CreatureService.new(creatureFolder, center, player, survival, function(position, killer, creatureYield, variant)
-			if killer then CollectionIndex.discover(killer, "slime_" .. variant) end
+			if killer then
+				CollectionIndex.discover(killer, "slime_" .. variant)
+				Journey.record(killer, "kill")
+			end
 			local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature
 			drops:add(position, creatureYield + bonus, nil, variant)
 		end)
@@ -75,8 +81,12 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 		line:restore(data.manualWork, data.manualVariants)
 		automation:activate(player)
 		automation:restore(data.hopper, data.autoWork, data.hopperVariants, data.autoVariants)
+		local scene = BiomeVisual.mount(root, center, player, journeyRemote)
+		local biome = if data.journey then data.journey.biome else "factory"
+		BiomeVisual.apply(scene, biome)
+		creatures:setBiome(biome)
 		return {
-			survival = survival, root = root, center = center, spawn = spawn, creatures = creatures,
+			scene = scene, survival = survival, root = root, center = center, spawn = spawn, creatures = creatures,
 			weapons = WeaponService.new(combat, creatures, root, player, center),
 			vacuum = VacuumService.new(player, center, drops), line = line, automation = automation, drops = drops,
 		}
@@ -94,12 +104,24 @@ function Plots.snapshot(player: Player, plot: Plot): Schema.Data
 	storage += plot.vacuum:snapshotFlights(storageVariants)
 	local hopper, autoWork, hopperVariants, autoVariants = plot.automation:snapshot()
 	return {
-		collection = CollectionIndex.snapshot(player), prestige = Prestige.snapshot(player), pets = Pets.snapshot(player), bossTokens = Wallet.snapshot(player),
+		journey = Journey.snapshot(player), collection = CollectionIndex.snapshot(player), prestige = Prestige.snapshot(player), pets = Pets.snapshot(player), bossTokens = Wallet.snapshot(player),
 		money = money, storage = storage, upgrades = Upgrades.snapshot(player),
 		manualWork = plot.line:work(), hopper = hopper, autoWork = autoWork,
 		storageVariants = storageVariants, manualVariants = plot.line:workVariants(),
 		hopperVariants = hopperVariants, autoVariants = autoVariants,
 	}
+end
+
+function Plots.travel(plot: Plot, player: Player, id: string): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart")
+		or (root.Position - plot.scene.terminal.Position).Magnitude > 12 or not Journey.travel(player, id) then return false end
+	plot.creatures:setBiome(id)
+	BiomeVisual.apply(plot.scene, id)
+	character:PivotTo(plot.spawn.CFrame + Vector3.new(0, 4, 0))
+	return true
 end
 
 function Plots.returnVisitor(player: Player, home: Plot, foreign: Plot)

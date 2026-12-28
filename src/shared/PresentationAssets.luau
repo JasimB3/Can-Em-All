@@ -1,5 +1,6 @@
 --!strict
 
+local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Presentation = {}
 
@@ -23,6 +24,8 @@ function Presentation.sound(parent: Instance, name: string, volume: number, loop
 	sound.Volume = volume
 	sound.RollOffMaxDistance = 48
 	sound.Looped = looped == true
+	local group = SoundService:FindFirstChild("FactoryEffects")
+	if group and group:IsA("SoundGroup") then sound.SoundGroup = group end
 	sound.Parent = parent
 	return sound
 end

@@ -116,6 +116,16 @@ Experience owners and user IDs in `src/server/Config/EncounterAdmins.luau` can u
 
 Run `lune run tests/encounters.luau` for the offline encounter and command checks. Use a two-client Studio session to verify telegraphs, weapon hits, reward UI and event cleanup.
 
+## Facility progression and ascension
+
+Use the **Facility Terminal** on your own plot to travel or research. The **Journey** HUD button opens contracts, specialization, ascension, settings, and tutorial controls. Prestige 1–4 unlocks access to Frozen, Volcanic, Mutant, and Orbital respectively. Enter a facility once to retain its access through later resets. Travel reuses your plot and preserves stored crystals and production queues. Research consumes the specified crystal variants from handheld storage.
+
+Ascension requires Prestige 4, an Orbital visit, 12 regular upgrades, two prestige perks, and one boss discovery. Review and confirm the reset from the Journey console, then rejoin after the server confirms the save. Saves from versions 1–4 start with the base facility and retain their original progression.
+
+Use `!journeystatus`, `!testcash <1–100000>`, `!testcrystal <variant> [1–100]`, and `!resettutorial` in Studio or an allowlisted test place. The test place uses a separate DataStore scope. Use `!adminhelp` for all boss, event, and pet commands.
+
+For the Studio progression smoke test, start two players, prestige one, and travel to Frozen while the other stays in the starter facility. Verify that each sees the correct local creatures and keeps their own queues. Process a normal and shiny Frozen crystal, confirm the two collection entries and sale credits, rejoin, and confirm the selected facility restores. Test a regional boss and event, then confirm ascension preserves facilities, pets, collection, tokens, and claimed contracts. On mobile, check the first tutorial objective and the major menus.
+
 ## Studio smoke test
 
 Run `lune run tests/production.luau` `lune run tests/survival.luau`, and `lune run tests/machine_assets.luau` from the repository root for the offline regression fixtures.

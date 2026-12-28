@@ -32,6 +32,8 @@ local minimumZoom = 0.14
 local maximumZoom = 1.6
 local zoomStep = 1.2
 
+local Biomes = require(game:GetService("ReplicatedStorage").FactoryShared.BiomeCatalog)
+
 local function frame(parent: Instance, name: string, color: Color3): Frame
 	local item = Instance.new("Frame")
 	item.Name = name
@@ -207,6 +209,8 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		if owned:GetAttribute(node.id) then
 			return if node.rank and node.rank.level == node.rank.maximum then "Maxed" else "Purchased", palette.purchased
 		end
+		if node.biome and player:GetAttribute("FacilityUnlocked_" .. node.biome) ~= true then return "Locked", palette.locked end
+		if (player:GetAttribute("AscensionCount") :: number? or 0) < (node.ascension or 0) then return "Locked", palette.locked end
 		if (player:GetAttribute("PrestigeCount") :: number? or 0) < (node.prestige or 0) then return "Locked", palette.locked end
 		for _, prerequisite in node.requires do
 			if not owned:GetAttribute(prerequisite) then
@@ -251,6 +255,8 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		table.sort(changes)
 		local required = {}
 		if node.prestige then table.insert(required, "Prestige " .. node.prestige) end
+		if node.biome then table.insert(required, Biomes.ById[node.biome].name) end
+		if node.ascension then table.insert(required, "Ascension " .. node.ascension) end
 		for _, id in node.requires do
 			local check = if owned:GetAttribute(id) then " (purchased)" else ""
 			table.insert(required, Catalog.ById[id].name .. check)
@@ -543,6 +549,9 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	end)
 	player:GetAttributeChangedSignal("DevInfiniteMoney"):Connect(function()
 		if menu.Visible then refresh() end
+	end)
+	player.AttributeChanged:Connect(function(name)
+		if menu.Visible and (name == "AscensionCount" or name == "PrestigeCount" or name:sub(1, 17) == "FacilityUnlocked_") then refresh() end
 	end)
 	local refreshPending = false
 	owned.AttributeChanged:Connect(function()

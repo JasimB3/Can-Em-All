@@ -87,6 +87,7 @@ require(script.MenuFocus).bindClose(playerGui)
 require(script.PetMenu).mount(gui, playerGui, player)
 require(script.PetFollowers).start(playerGui)
 require(script.EncounterHUD).mount(gui, playerGui, player)
+require(script.JourneyMenu).mount(gui, playerGui, player)
 task.spawn(function()
 	local index = player:WaitForChild("FactoryCollection", 25)
 	if index and index:IsA("Folder") then

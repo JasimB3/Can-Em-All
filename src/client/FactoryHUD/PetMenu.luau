@@ -382,7 +382,9 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		if typeof(message) ~= "string" then return end
 		notify(message)
 		if pending then pending = false end
-		if typeof(reward) == "string" and screen.Enabled then reveal(reward) end
+		if typeof(reward) == "string" and screen.Enabled then
+			if playerGui:GetAttribute("Journey_skip") then selected = reward; dismiss(); refresh() else reveal(reward) end
+		end
 	end)
 end
 

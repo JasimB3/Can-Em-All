@@ -77,7 +77,7 @@ function HUD.start(gui: ScreenGui)
 	local combat = ReplicatedStorage:WaitForChild("FactoryCombat") :: RemoteEvent
 	local numberAt = -math.huge
 	combat.OnClientEvent:Connect(function(event, point, amount, critical)
-		if event ~= "damageNumber" or typeof(point) ~= "Vector3" or typeof(amount) ~= "number"
+		if playerGui:GetAttribute("Journey_damage") or event ~= "damageNumber" or typeof(point) ~= "Vector3" or typeof(amount) ~= "number"
 			or amount <= 0 or os.clock() - numberAt < 0.07 then return end
 		numberAt = os.clock()
 		local anchor = Instance.new("Attachment")

@@ -10,6 +10,7 @@ local Rules = require(script.Parent.BossBalance)
 local Survival = require(script.Parent.SurvivalService)
 local Visuals = require(script.Parent.SourcedVisuals)
 local Economy = require(script.Parent.PlayerEconomy)
+local Journey = require(script.Parent.ProgressionService)
 local Wallet = require(script.Parent.BossWallet)
 local Pets = require(script.Parent.PetService)
 local Index = require(script.Parent.CollectionIndex)
@@ -91,6 +92,7 @@ function Boss.join(player: Player, survival: Survival.Service): boolean
 	local fight = active
 	local character = player.Character
 	if not fight or fight.state ~= "Registration" or fight.seen[player.UserId] or not character
+		or (fight.boss.biome and not Journey.hasBiome(player, fight.boss.biome))
 		or not survival.humanoid or survival.humanoid.Health <= 0 then return false end
 	local tier = 1
 	for index, variant in PetCatalog.Tiers do if Upgrades.spawnWeights(player)[variant] then tier = index end end
@@ -159,6 +161,7 @@ local function finish(victory: boolean, forced: boolean?)
 				if Pets.grantCrates(player, fight.boss.crate, 1) then crates = 1 end
 				if resourceReward then resourceReward(player, fight.boss.variant, resources) end
 				discovery = Index.discover(player, "boss_" .. fight.id)
+				Journey.record(player, "boss")
 			end
 			remote:FireClient(player, "Result", { victory = victory, boss = fight.boss.name, damage = math.floor(member.score.damage),
 				money = money, tokens = tokens, crates = crates, resources = resources, discovery = discovery })
@@ -406,7 +409,8 @@ function Boss.publish()
 		remote:FireClient(player, "Boss", {
 			name = fight.boss.name, color = fight.boss.color, state = fight.state, ends = fight.untilTime,
 			health = fight.health, maximum = fight.maximum, phase = fight.phase, members = count,
-			joined = member ~= nil and member.present, canJoin = fight.state == "Registration" and not fight.seen[player.UserId],
+			joined = member ~= nil and member.present, canJoin = fight.state == "Registration" and not fight.seen[player.UserId]
+				and (not fight.boss.biome or Journey.hasBiome(player, fight.boss.biome)),
 			damage = if score then score.damage else 0, required = if score then score.required else 0,
 			cap = if score then score.cap else 0,
 			condition = if fight.shieldUntil > now then "Shielded" elseif fight.armor > 0 then "Break the armor"

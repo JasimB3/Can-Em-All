@@ -36,7 +36,7 @@ function Followers.start(gui: PlayerGui)
 			local keys = player:GetAttribute("EquippedPets")
 			if not root or not root:IsA("BasePart") or not health or health.Health <= 0
 				or typeof(keys) ~= "string" or keys == "" or (root.Position - camera.CFrame.Position).Magnitude > 85
-				or (player ~= localPlayer and gui:GetAttribute("HideOtherPets")) then
+				or (player ~= localPlayer and (gui:GetAttribute("HideOtherPets") or gui:GetAttribute("Journey_pets"))) then
 				clear(player)
 				continue
 			end

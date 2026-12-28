@@ -10,10 +10,10 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local card = Instance.new("Frame")
 	card.Name, card.Visible, card.Active = "PrestigePanel", false, true
 	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.new(0.9, 0, 0, 298), Color3.fromRGB(23, 39, 53), 12
+	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.fromScale(0.9, 0.8), Color3.fromRGB(23, 39, 53), 12
 	card.Parent = gui
 	local bounds = Instance.new("UISizeConstraint")
-	bounds.MaxSize, bounds.Parent = Vector2.new(480, 298), card
+	bounds.MaxSize, bounds.Parent = Vector2.new(480, 520), card
 
 	local function button(parent: Instance, caption: string): TextButton
 		local item = Instance.new("TextButton")
@@ -35,13 +35,19 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local close = button(card, "Close")
 	close.Size, close.Position, close.Modal = UDim2.new(1, -24, 0, 29), UDim2.new(0, 12, 1, -37), true
 	local perkButtons: { [string]: TextButton } = {}
-	local y = 120
-	for id, perk in Config.Perks do
-		local item = button(card, perk.name)
-		item.Size, item.Position, item.TextWrapped = UDim2.new(1, -24, 0, 41), UDim2.fromOffset(12, y), true
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name, scroll.BackgroundTransparency, scroll.BorderSizePixel = "Perks", 1, 0
+	scroll.Position, scroll.Size = UDim2.fromOffset(12, 116), UDim2.new(1, -24, 1, -204)
+	scroll.CanvasSize, scroll.AutomaticCanvasSize = UDim2.new(), Enum.AutomaticSize.Y
+	scroll.ScrollBarThickness, scroll.ZIndex, scroll.Parent = 5, 13, card
+	local layout = Instance.new("UIListLayout")
+	layout.Padding, layout.SortOrder, layout.Parent = UDim.new(0, 5), Enum.SortOrder.LayoutOrder, scroll
+	for index, id in Config.Order do
+		local perk = Config.Perks[id]
+		local item = button(scroll, perk.name)
+		item.Size, item.LayoutOrder, item.TextWrapped = UDim2.new(1, -8, 0, 55), index, true
 		item.Activated:Connect(function() if item.Active then remote:FireServer("perk", id) end end)
 		perkButtons[id] = item
-		y += 46
 	end
 	local confirmed, pending = false, false
 	local function refresh(message: string?)
@@ -57,9 +63,11 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			elseif confirmed then "Reset and rejoin" else "Review and confirm prestige"
 		for id, item in perkButtons do
 			local perk, owned = Config.Perks[id], player:GetAttribute("Prestige_" .. id)
-			item.Active = not owned and not pending and credits >= perk.cost
+			local missing = if count < (perk.prestige or 0) then "Prestige " .. tostring(perk.prestige)
+				elseif perk.requires and not player:GetAttribute("Prestige_" .. perk.requires) then Config.Perks[perk.requires].name else nil
+			item.Active = not owned and not pending and not missing and credits >= perk.cost
 			item.AutoButtonColor = item.Active
-			item.Text = string.format("%s · %s\n%s", perk.name, if owned then "Owned" else tostring(perk.cost) .. " credits", perk.description)
+			item.Text = string.format("%s · %s\n%s", perk.name, if owned then "Owned" else tostring(perk.cost) .. " credits", perk.description .. (if not owned and missing then " · Requires " .. missing else ""))
 		end
 	end
 	local function show(opened: boolean)

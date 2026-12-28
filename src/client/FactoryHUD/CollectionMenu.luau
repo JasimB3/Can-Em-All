@@ -67,50 +67,54 @@ function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 	local updates: { (number) -> () } = {}
 	local order = 0
 	local total = 0
-	for _, category in Catalog.Categories do
-		local heading = row(list, category.name, light)
-		order += 1
-		heading.LayoutOrder, heading.ZIndex = order, 10
-		for _, entry in category.entries do
-			total += 1
-			local item = row(list, "", muted)
+	local function buildRows()
+		for _, category in Catalog.Categories do
+			local heading = row(list, category.name, light)
 			order += 1
-			item.LayoutOrder, item.ZIndex = order, 10
-			local petId = entry.id:match("^pet_(.+)")
-			if petId then
-				local preview = Instance.new("TextButton")
-				preview.Size, preview.Text, preview.BackgroundTransparency, preview.ZIndex = UDim2.fromScale(1, 1), "", 1, 11
-				preview.Parent = item
-				preview.Activated:Connect(function() inspectPet(petId, folder:GetAttribute(entry.id) == true) end)
+			heading.LayoutOrder, heading.ZIndex = order, 10
+			for _, entry in category.entries do
+				total += 1
+				local item = row(list, "", muted)
+				order += 1
+				item.LayoutOrder, item.ZIndex = order, 10
+				local petId = entry.id:match("^pet_(.+)")
+				if petId then
+					local preview = Instance.new("TextButton")
+					preview.Size, preview.Text, preview.BackgroundTransparency, preview.ZIndex = UDim2.fromScale(1, 1), "", 1, 11
+					preview.Parent = item
+					preview.Activated:Connect(function() inspectPet(petId, folder:GetAttribute(entry.id) == true) end)
+				end
+				table.insert(updates, function()
+					local found = folder:GetAttribute(entry.id)
+					item.Text = if found then "●  " .. entry.name elseif petId then "◈  Undiscovered pet" elseif category.id == "bosses" then "◈  Undiscovered boss" elseif category.id:sub(1, 3) == "can" then "▮  Undiscovered can" elseif category.id:sub(1, 7) == "crystal" then "◈  Undiscovered crystal"
+						elseif category.id == "biomes" then "◈  Undiscovered facility"
+						elseif category.id == "achievements" then "◈  Locked achievement" else "●  Undiscovered slime"
+					item.TextColor3 = if found then entry.color:Lerp(light, 0.3) else muted
+				end)
 			end
 			table.insert(updates, function()
-				local found = folder:GetAttribute(entry.id)
-				item.Text = if found then "●  " .. entry.name elseif petId then "◈  Undiscovered pet" elseif category.id == "bosses" then "◈  Undiscovered boss" elseif category.id:sub(1, 3) == "can" then "▮  Undiscovered can" else "●  Undiscovered slime"
-				item.TextColor3 = if found then entry.color:Lerp(light, 0.3) else muted
+				local found = 0
+				for _, entry in category.entries do if folder:GetAttribute(entry.id) then found += 1 end end
+				heading.Text = string.format("%s   %d / %d", category.name, found, #category.entries)
 			end)
 		end
-		table.insert(updates, function()
-			local found = 0
-			for _, entry in category.entries do if folder:GetAttribute(entry.id) then found += 1 end end
-			heading.Text = string.format("%s   %d / %d", category.name, found, #category.entries)
-		end)
-	end
-	for _, reward in Catalog.Rewards do
-		local claim = Instance.new("TextButton")
-		claim.Size = UDim2.new(1, -12, 0, 34)
-		order += 1
-		claim.LayoutOrder, claim.ZIndex, claim.Parent = order, 10, list
-		claim.Activated:Connect(function()
-			if claim.Active then remote:FireServer(reward.id) end
-		end)
-		table.insert(updates, function(found)
-			local claimed = folder:GetAttribute(reward.id)
-			claim.Active = not claimed and found >= reward.count
-			claim.AutoButtonColor = claim.Active
-			claim.Text = if claimed then string.format("%d discoveries · Claimed", reward.count)
-				elseif claim.Active then string.format("Claim $%d", reward.money)
-				else string.format("Discover %d entries for $%d", reward.count, reward.money)
-		end)
+		for _, reward in Catalog.Rewards do
+			local claim = Instance.new("TextButton")
+			claim.Size = UDim2.new(1, -12, 0, 34)
+			order += 1
+			claim.LayoutOrder, claim.ZIndex, claim.Parent = order, 10, list
+			claim.Activated:Connect(function()
+				if claim.Active then remote:FireServer(reward.id) end
+			end)
+			table.insert(updates, function(found)
+				local claimed = folder:GetAttribute(reward.id)
+				claim.Active = not claimed and found >= reward.count
+				claim.AutoButtonColor = claim.Active
+				claim.Text = if claimed then string.format("%d discoveries · Claimed", reward.count)
+					elseif claim.Active then string.format("Claim $%d", reward.money)
+					else string.format("Discover %d entries for $%d", reward.count, reward.money)
+			end)
+		end
 	end
 	local function refresh()
 		local found = 0
@@ -122,6 +126,7 @@ function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 		card.Visible = visible
 		if visible then
 			MenuFocus.open(playerGui, "FactoryCollectionOpen")
+			if total == 0 then buildRows() end
 			refresh()
 		else
 			playerGui:SetAttribute("FactoryCollectionOpen", false)

@@ -7,7 +7,7 @@ local Survival = require(script.Parent.SurvivalService)
 
 type Strike = {
 	source: Part, target: BasePart, origin: Vector3, point: Vector3,
-	attack: Config.Attack, ready: number, shot: boolean, cue: Part,
+	attack: Config.Attack, ready: number, shot: boolean, cue: Part, trait: string?, expires: number?,
 }
 
 local Attacks = {}
@@ -30,7 +30,8 @@ local function cue(parent: Instance, position: Vector3, size: Vector3, shape: En
 end
 
 function Attacks.begin(self: Service, source: Part, variant: string, target: BasePart, now: number): number?
-	local attack: Config.Attack? = Config.Attacks[variant]
+	local trait = source:GetAttribute("BiomeTrait") :: string?
+	local attack: Config.Attack? = Config.Attacks[if trait == "blast" then "blast" else variant]
 	if not attack or #self.pending >= Config.MaxSimultaneousAttacks or now < self.nextStart then return nil end
 	local offset = target.Position - source.Position
 	if (offset * Vector3.new(1, 0, 1)).Magnitude > attack.reach
@@ -43,7 +44,7 @@ function Attacks.begin(self: Service, source: Part, variant: string, target: Bas
 	marker.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
 	source:SetAttribute("AttackUntil", workspace:GetServerTimeNow() + attack.windup)
 	table.insert(self.pending, { source = source, origin = source.Position, target = target, point = destination,
-		attack = attack, ready = now + attack.windup, shot = false, cue = marker })
+		trait = trait, attack = attack, ready = now + attack.windup, shot = false, cue = marker })
 	self.nextStart = now + Config.AttackSeparation
 	return now + attack.windup + attack.cooldown
 end
@@ -65,14 +66,32 @@ function Attacks.update(self: Service, target: BasePart?, now: number)
 				Debris:AddItem(projectile, duration)
 				strike.ready, strike.shot = now + duration, true
 			else
-				strike.cue:Destroy()
-				table.remove(self.pending, index)
+				if strike.trait == "blast" then
+					local burst = cue(self.parent, strike.point, Vector3.one, Enum.PartType.Ball, Color3.fromRGB(255, 139, 61))
+					TweenService:Create(burst, TweenInfo.new(0.24), { Size = Vector3.new(2 * attack.radius, 3, 2 * attack.radius), Transparency = 1 }):Play()
+					Debris:AddItem(burst, 0.25)
+				end
 				local offset = strike.target.Position - strike.point
 				if (offset * Vector3.new(1, 0, 1)).Magnitude <= attack.radius and math.abs(offset.Y) <= 4 then
 					if not strike.shot or self.survival:clear(strike.origin, strike.point) then
-						self.survival:damage(strike.target, attack.damage, strike.origin, attack.knockback)
+						local hazard = strike.trait == "burn" or strike.trait == "toxic"
+						if self.survival:damage(strike.target, if hazard then attack.damage * 0.5 else attack.damage,
+							strike.origin, attack.knockback) then
+							if strike.trait == "chill" or strike.trait == "gravity" then self.survival:slow(1.8) end
+						end
 					end
 				end
+				if strike.trait == "burn" or strike.trait == "toxic" then
+					local expiry = strike.expires or (now + 2.5)
+					strike.expires = expiry
+					if now + 0.65 < expiry then
+						strike.ready = now + 0.65
+						strike.cue.Color = if strike.trait == "toxic" then Color3.fromRGB(146, 238, 98) else Color3.fromRGB(244, 104, 55)
+						continue
+					end
+				end
+				strike.cue:Destroy()
+				table.remove(self.pending, index)
 			end
 		end
 	end

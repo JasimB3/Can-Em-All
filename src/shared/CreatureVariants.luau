@@ -1,7 +1,9 @@
 --!strict
 
+local Biomes = require(script.Parent.BiomeCatalog)
+
 export type Definition = {
-	name: string, weight: number, health: number?, speed: number?, fleeSpeed: number?,
+	name: string, weight: number, biome: string?, attack: string?, trait: string?, health: number?, speed: number?, fleeSpeed: number?,
 	fleeDuration: number?, size: Vector3?, color: Color3?, yield: number?,
 }
 
@@ -28,10 +30,40 @@ local variants: { [string]: Definition } = {
 		size = Vector3.new(2.4, 2.8, 2.4), color = Color3.fromRGB(250, 206, 56), yield = 12,
 	},
 }
+local starter = table.freeze({ "common", "fast", "heavy", "rare", "giant", "golden" })
+local all = table.clone(starter)
+local modes = { "common", "fast", "rare", "heavy", "giant" }
+local traits = {
+	frozen = { "chill", "chill", "chill", "shield", "chill" },
+	volcanic = { "burn", "burn", "blast", "shield", "blast" },
+	mutant = { "toxic", "split", "shield", "heal", "toxic" },
+	orbital = { "blink", "blink", "gravity", "shield", "gravity" },
+}
+local pools: { [string]: { string } } = {}
+for index, biome in Biomes.Order do
+	if biome == "factory" then continue end
+	local facility = Biomes.ById[biome]
+	local pool = {}
+	for role, name in facility.slate do
+		local original = variants[modes[role]]
+		local id = biome .. "_" .. role
+		local size = original.size or Vector3.new(2, 2, 2)
+		variants[id] = {
+			name = name, biome = biome, attack = modes[role], trait = traits[biome][role],
+			weight = ({ 50, 26, 15, 8, 3 })[role], health = (original.health or 30) + (index - 1) * 7,
+			size = size * (1 + (index - 1) * 0.045), speed = original.speed or 5,
+			color = facility.accent:Lerp(original.color or facility.frame, role * 0.10),
+			yield = (original.yield or 1) + index - 1,
+		}
+		table.insert(pool, id)
+		table.insert(all, id)
+	end
+	pools[biome] = table.freeze(pool)
+end
 for _, variant in variants do
 	table.freeze(variant)
 end
 return table.freeze({
 	ById = table.freeze(variants),
-	Order = table.freeze({ "common", "fast", "heavy", "rare", "giant", "golden" }),
+	Order = starter, AllOrder = table.freeze(all), Pools = table.freeze(pools),
 })

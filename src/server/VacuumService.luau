@@ -5,6 +5,8 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.FactoryShared.VacuumConfig)
 local Plot = require(ReplicatedStorage.FactoryShared.PlotConfig)
 local Access = require(script.Parent.PlotAccess)
+local Journey = require(script.Parent.ProgressionService)
+local Index = require(script.Parent.CollectionIndex)
 local Economy = require(script.Parent.PlayerEconomy)
 local Drops = require(script.Parent.ResourceDrops)
 local Variants = require(script.Parent.ResourceVariants)
@@ -137,6 +139,8 @@ function Vacuum.update(self: Service, dt: number)
 			elseif distance <= travel then
 				if not Workspace:Raycast(nozzle, flight.position - nozzle, self.sightParams)
 					and Economy.collect(player, capacity, flight.part:GetAttribute("ResourceVariant")) then
+					Journey.record(player, "collect")
+					Index.discover(player, "crystal_" .. tostring(flight.part:GetAttribute("ResourceVariant")))
 					flight.part:Destroy()
 				else
 					self.drops:add(flight.ground, 1, flight.part)

@@ -17,7 +17,7 @@ function Survival.new(owner: Player, center: Vector3)
 	return setmetatable({
 		owner = owner, center = center, sight = sight, encounterCenter = nil :: Vector3?,
 		character = nil :: Model?, humanoid = nil :: Humanoid?,
-		lastHit = -math.huge, protectedUntil = 0, nextDash = 0,
+		lastHit = -math.huge, protectedUntil = 0, nextDash = 0, slowUntil = 0,
 	}, Survival)
 end
 
@@ -25,7 +25,7 @@ export type Service = typeof(Survival.new(nil :: any, Vector3.zero))
 
 function Survival.spawn(self: Service, character: Model, humanoid: Humanoid)
 	self.character, self.humanoid = character, humanoid
-	self.lastHit, self.nextDash = -math.huge, 0
+	self.lastHit, self.nextDash, self.slowUntil = -math.huge, 0, 0
 	self.owner:SetAttribute("DodgeReadyAt", 0)
 	self.protectedUntil = os.clock() + Config.RespawnProtection
 	local maximum = Upgrades.stat(self.owner, "MaxHealth")
@@ -70,6 +70,10 @@ function Survival.damage(self: Service, root: BasePart, amount: number, origin: 
 	return true
 end
 
+function Survival.slow(self: Service, duration: number)
+	self.slowUntil = math.max(self.slowUntil, os.clock() + duration)
+end
+
 function Survival.update(self: Service, dt: number)
 	local humanoid = self.humanoid
 	if not humanoid or self.character ~= self.owner.Character or humanoid.Health <= 0 then return end
@@ -79,7 +83,7 @@ function Survival.update(self: Service, dt: number)
 		humanoid.MaxHealth = maximum
 		humanoid.Health = math.min(maximum, health)
 	end
-	local speed = Upgrades.stat(self.owner, "WalkSpeed")
+	local speed = Upgrades.stat(self.owner, "WalkSpeed") * (if os.clock() < self.slowUntil then 0.72 else 1)
 	if humanoid.WalkSpeed ~= speed then humanoid.WalkSpeed = speed end
 	if humanoid.Health < maximum and os.clock() - self.lastHit >= Config.RegenDelay then
 		humanoid.Health = math.min(maximum, humanoid.Health + Upgrades.stat(self.owner, "HealthRegen") * dt)

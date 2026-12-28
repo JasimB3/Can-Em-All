@@ -44,6 +44,7 @@ type Progress = {
 	bonuses: { [string]: number },
 	permanent: { [string]: number },
 	petBonuses: { [string]: number },
+	journeyBonuses: { [string]: number },
 	prestige: number,
 	weapons: { [string]: boolean },
 	machines: { [string]: boolean },
@@ -83,7 +84,7 @@ end
 
 function Upgrades.stat(player: Player?, key: string): number
 	local state = if player then players[player] else nil
-	return combined(key, if state then (state.bonuses[key] or 0) + (state.permanent[key] or 0) + (state.petBonuses[key] or 0) else 0)
+	return combined(key, if state then (state.bonuses[key] or 0) + (state.permanent[key] or 0) + (state.petBonuses[key] or 0) + (state.journeyBonuses[key] or 0) else 0)
 end
 
 function Upgrades.maximum(key: string): number
@@ -183,7 +184,7 @@ function Upgrades.load(player: Player, owned: { string })
 	local folder = Instance.new("Folder")
 	folder.Name = "PurchasedUpgrades"
 	local state: Progress = {
-		owned = {}, bonuses = {}, permanent = {}, petBonuses = {}, prestige = 0, weapons = {}, machines = {}, variants = {}, weightBonuses = {},
+		owned = {}, bonuses = {}, permanent = {}, petBonuses = {}, journeyBonuses = {}, prestige = 0, weapons = {}, machines = {}, variants = {}, weightBonuses = {},
 		folder = folder, nextPurchase = 0, spawnWeights = defaultWeights,
 	}
 	players[player] = state
@@ -215,6 +216,11 @@ function Upgrades.setPetBonuses(player: Player, effects: { [string]: number })
 	publishStats(player)
 end
 
+function Upgrades.setJourneyBonuses(player: Player, bonuses: { [string]: number })
+	assert(players[player]).journeyBonuses = table.clone(bonuses)
+	publishStats(player)
+end
+
 function Upgrades.snapshot(player: Player): { string }
 	local out = {}
 	for id in assert(players[player]).owned do
@@ -230,6 +236,12 @@ function Upgrades.remove(player: Player)
 		state.folder:Destroy()
 		players[player] = nil
 	end
+end
+
+local function meetsProgression(player: Player, state: Progress, node: Catalog.Node): boolean
+	return state.prestige >= (node.prestige or 0)
+		and (not node.biome or player:GetAttribute("FacilityUnlocked_" .. node.biome) == true)
+		and (player:GetAttribute("AscensionCount") :: number? or 0) >= (node.ascension or 0)
 end
 
 local function purchase(player: Player, id: unknown): (boolean?, string?)
@@ -250,7 +262,7 @@ local function purchase(player: Player, id: unknown): (boolean?, string?)
 	if not node or state.owned[id] then
 		return false, "Upgrade unavailable."
 	end
-	if state.prestige < (node.prestige or 0) then return false, "A higher prestige level is required." end
+	if not meetsProgression(player, state, node) then return false, "Meet the listed progression requirements first." end
 	for _, required in node.requires do
 		if not state.owned[required] then
 			return false, "Purchase the prerequisite upgrades first."
@@ -301,7 +313,7 @@ function Upgrades.start(remote: RemoteEvent, onUnlocked: ((Player, Catalog.Node)
 			end
 			local granted: { Catalog.Node } = {}
 			for _, node in nodes do
-				if not state.owned[node.id] and state.prestige >= (node.prestige or 0) then
+				if not state.owned[node.id] and meetsProgression(player, state, node) then
 					applyNode(state, node)
 					table.insert(granted, node)
 				end

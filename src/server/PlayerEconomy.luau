@@ -87,6 +87,16 @@ function Economy.withdraw(player: Player, limit: number): (number, Variants.Coun
 	return amount, Variants.take(balance.variants, amount)
 end
 
+function Economy.spendResource(player: Player, id: string, amount: number): boolean
+	local balance = balances[player]
+	if not balance or amount <= 0 or (balance.variants[id] or 0) < amount then return false end
+	local remaining = balance.variants[id] - amount
+	balance.variants[id] = if remaining > 0 then remaining else nil
+	balance.resources -= amount
+	player:SetAttribute("Resources", balance.resources)
+	return true
+end
+
 function Economy.trySpend(player: Player, amount: number): boolean
 	local balance = balances[player]
 	if not balance or not (amount >= 0 and amount < math.huge) then

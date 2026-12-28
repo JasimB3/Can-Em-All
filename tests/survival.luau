@@ -6,6 +6,7 @@ local function object(fields)
 	fields = fields or {}
 	fields.attributes = {}
 	function fields:SetAttribute(key, value) self.attributes[key] = value end
+	function fields:GetAttribute(key) return self.attributes[key] end
 	function fields:IsA(class) return self.class == class end
 	function fields:Destroy() self.Parent = nil end
 	return fields

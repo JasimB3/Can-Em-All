@@ -1,12 +1,13 @@
 --!strict
 
+local Biomes = require(script.Parent.BiomeCatalog)
 local Creatures = require(script.Parent.CreatureVariants)
 
 local Product = {}
 local prefix = "shiny_"
 local order = {}
 local bases: { [string]: string } = {}
-for _, variant in Creatures.Order do
+for _, variant in Creatures.AllOrder do
 	local shiny = prefix .. variant
 	table.insert(order, variant)
 	table.insert(order, shiny)
@@ -25,6 +26,11 @@ end
 
 function Product.base(id: string): string
 	return bases[id] or "common"
+end
+
+function Product.value(id: string): number
+	local variant = Creatures.ById[Product.base(id)]
+	return Biomes.ById[variant.biome or "factory"].productValue
 end
 
 function Product.valid(value: unknown): boolean

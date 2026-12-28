@@ -18,6 +18,8 @@ export type Node = {
 	unlock: Unlock?,
 	rank: Rank?,
 	prestige: number?,
+	biome: string?,
+	ascension: number?,
 }
 
 local branches = {
@@ -80,9 +82,9 @@ local stats: { [string]: Stat } = table.freeze({
 local list: { Node } = {}
 local byId: { [string]: Node } = {}
 local function add(branch: string, id: string, name: string, description: string, price: number,
-	x: number, y: number, requires: { string }, effects: { [string]: number }, unlock: Unlock?, rank: Rank?, prestige: number?)
+	x: number, y: number, requires: { string }, effects: { [string]: number }, unlock: Unlock?, rank: Rank?, prestige: number?, biome: string?, ascension: number?)
 	local node = table.freeze({
-		branch = branch, id = id, name = name, description = description, price = price, rank = rank, prestige = prestige,
+		branch = branch, id = id, name = name, description = description, price = price, rank = rank, prestige = prestige, biome = biome, ascension = ascension,
 		position = Vector2.new(x, y), requires = table.freeze(requires), effects = table.freeze(effects), unlock = if unlock then table.freeze(unlock) else nil,
 	})
 	assert(not byId[id], "Duplicate upgrade " .. id)
@@ -156,6 +158,12 @@ add("Bosses", "boss_training", "Boss Training", "Deal more boss damage within yo
 add("Bosses", "boss_guard", "Boss Guard", "Reduce damage taken from boss abilities.", 220, 338, 1950, { "boss_training", "durability_1" }, { BossResistance = 12 })
 add("Bosses", "boss_salvage", "Boss Salvage", "Earn extra crystals for qualifying victories.", 240, 338, 2040, { "boss_training" }, { BossResources = 4 })
 add("Bosses", "boss_contract", "Boss Contract", "Earn one more token for qualifying victories.", 385, 556, 1990, { "boss_guard", "boss_salvage" }, { BossTokens = 1 })
+
+add("Combat", "cryogenic_temper", "Cryogenic Temper", "Improve weapon damage with Frozen Facility research.", 620, 3194, 130, { "finishing_cut" }, { WeaponPower = 12 }, nil, nil, nil, "frozen")
+add("Factory", "foundry_press", "Foundry Press", "Process and buffer more materials on the manual line.", 900, 1210, 790, { "production_line" }, { ProcessRate = 2, QueueCapacity = 20 }, nil, nil, nil, "volcanic")
+add("Vacuum", "lab_intake", "Lab Intake", "Collect samples from farther away and carry a larger load.", 1200, 3194, 350, { "field_vacuum" }, { VacuumRange = 4, StorageCapacity = 12 }, nil, nil, nil, "mutant")
+add("Automation", "orbital_dispatch", "Orbital Dispatch", "Speed up parcel transport and automated belts.", 1700, 1430, 1230, { "auto_press_tuning" }, { TransportSpeed = 8, TransportRate = 1, AutoBeltSpeed = 3 }, nil, nil, nil, "orbital")
+add("Economy", "ascended_exports", "Ascended Exports", "Increase revenue from all sold cans.", 2400, 3194, 1010, { "market_leader" }, { SaleBonus = 18 }, nil, nil, nil, nil, 1)
 
 for _, series in RankSeries do
 	for level = 1, series.ranks do

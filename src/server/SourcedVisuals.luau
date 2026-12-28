@@ -128,7 +128,7 @@ local canTemplates: { [string]: string } = {
 function SourcedVisuals.attachCan(root: BasePart, offset: CFrame, variant: string?): MeshPart?
 	local id = variant or "common"
 	local label = canTemplates[Product.base(id)]
-	local mesh = if findMesh(label) then SourcedVisuals.attach(label, root, root.Size, offset, root.Color, Enum.Material.Metal, true)
+	local mesh = if label and findMesh(label) then SourcedVisuals.attach(label, root, root.Size, offset, root.Color, Enum.Material.Metal, true)
 		else SourcedVisuals.attach("SourcedCan", root, root.Size, offset, root.Color, Enum.Material.Metal)
 	if Product.isShiny(id) then
 		local highlight = Instance.new("Highlight")
