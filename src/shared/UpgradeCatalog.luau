@@ -112,11 +112,11 @@ add("Vacuum", "fast_impeller", "Fast Impeller", "Pull resources toward the nozzl
 add("Vacuum", "dual_intake", "Dual Intake", "Start collecting more drops per second.", 80, 556, 305, { "large_tank" }, { CollectionRate = 4 })
 add("Vacuum", "field_vacuum", "Field Vacuum", "Extend pickup range and storage.", 150, 774, 350, { "dual_intake", "fast_impeller" }, { VacuumRange = 4, StorageCapacity = 18 })
 
-add("Creatures", "lure", "Creature Lure", "Refill your arena faster.", 20, 120, 570, {}, { SpawnRate = 1 })
-add("Creatures", "habitat", "Expanded Habitat", "Allow more creatures in your arena.", 45, 338, 525, { "lure" }, { Population = 12 })
+add("Creatures", "lure", "Creature Lure", "Refill your arena faster.", 20, 120, 570, {}, { SpawnRate = 0.5 })
+add("Creatures", "habitat", "Expanded Habitat", "Allow more creatures in your arena.", 45, 338, 525, { "lure" }, { Population = 4 })
 add("Creatures", "rich_drops", "Rich Drops", "Creatures you defeat drop extra resources.", 55, 338, 615, { "lure" }, { DropUnits = 1 })
-add("Creatures", "strong_lure", "Strong Lure", "Increase your arena refill rate again.", 90, 556, 525, { "habitat" }, { SpawnRate = 2 })
-add("Creatures", "thriving_arena", "Thriving Arena", "Increase your plot cap and drop yield.", 175, 774, 570, { "strong_lure", "rich_drops" }, { Population = 18, DropUnits = 1 })
+add("Creatures", "strong_lure", "Strong Lure", "Increase your arena refill rate again.", 90, 556, 525, { "habitat" }, { SpawnRate = 1 })
+add("Creatures", "thriving_arena", "Thriving Arena", "Increase your plot cap and drop yield.", 175, 774, 570, { "strong_lure", "rich_drops" }, { Population = 6, DropUnits = 1 })
 
 add("Creatures", "fast_sightings", "Fast Sightings", "Add fast creatures to your plot.", 30, 990, 525, { "lure" }, {}, { variant = "fast" })
 add("Creatures", "heavy_sightings", "Heavy Sightings", "Add heavy creatures to your plot.", 55, 1208, 525, { "fast_sightings", "habitat" }, {}, { variant = "heavy" })
