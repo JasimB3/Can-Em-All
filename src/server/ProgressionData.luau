@@ -4,16 +4,18 @@ local Shared = game:GetService("ReplicatedStorage").FactoryShared
 local Biomes = require(Shared.BiomeCatalog)
 local Config = require(Shared.EndgameCatalog)
 
+local Operations = require(script.Parent.OperationsData)
+
 export type Data = {
 	biome: string, unlocked: { [string]: boolean }, ascensions: number, credits: number, perks: { [string]: boolean },
 	research: { [string]: boolean }, path: string, progress: { [string]: number }, claimed: { [string]: boolean },
-	tutorial: number, settings: { [string]: number },
+	operations: Operations.Data, tutorial: number, settings: { [string]: number },
 }
 
 local Data = {}
 function Data.new(): Data
 	return { biome = "factory", unlocked = { factory = true }, ascensions = 0, credits = 0, perks = {},
-		research = {}, path = "balanced", progress = {}, claimed = {}, tutorial = 0, settings = {} }
+		operations = Operations.new(), research = {}, path = "balanced", progress = {}, claimed = {}, tutorial = 0, settings = {} }
 end
 
 local function count(value: any, max: number): boolean
@@ -39,6 +41,8 @@ function Data.read(raw: any): Data?
 	local unlocked, perks = flags(raw.unlocked, Biomes.ById), flags(raw.perks, Config.Perks)
 	local research, claimed = flags(raw.research, Config.Research), flags(raw.claimed, Config.Contracts)
 	if not unlocked or not unlocked[raw.biome] or not perks or not research or not claimed then return nil end
+	local operations = Operations.read(raw.operations)
+	if not operations then return nil end
 	local progress, settings = {}, {}
 	for id, value in raw.progress do
 		local goal = Config.Contracts[id]
@@ -51,7 +55,7 @@ function Data.read(raw: any): Data?
 		settings[id] = value
 	end
 	return { biome = raw.biome, unlocked = unlocked, ascensions = raw.ascensions, credits = raw.credits, perks = perks,
-		research = research, path = raw.path, progress = progress, claimed = claimed, tutorial = raw.tutorial, settings = settings }
+		operations = operations, research = research, path = raw.path, progress = progress, claimed = claimed, tutorial = raw.tutorial, settings = settings }
 end
 
 return Data

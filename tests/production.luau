@@ -10,7 +10,7 @@ end
 local libs = { Config = {}, SourcedVisuals = {}, ProductionStats = {
 	addPlayer = function() end, record = function() end,
 } }
-libs.ProgressionService = { record = function() end }
+libs.ProgressionService = { record = function() end, routeCan = function() return false end, masteryBonus = function() return 0 end }
 local function loadScript(path, extras, returnOverride)
 	local text = fs.readFile(path)
 	if returnOverride then text = text:gsub("return %w+%s*$", returnOverride) end
@@ -45,6 +45,9 @@ libs.ResourceVariants = V
 menu.FactoryShared.PetCatalog = loadScript("src/shared/PetCatalog.luau", { script = { Parent = menu.FactoryShared } })
 libs.PetData = server("PetData")
 menu.FactoryShared.EndgameCatalog = loadScript("src/shared/EndgameCatalog.luau")
+menu.FactoryShared.OperationsCatalog = loadScript("src/shared/OperationsCatalog.luau")
+menu.FactoryShared.AbilityCatalog = loadScript("src/shared/AbilityCatalog.luau")
+libs.OperationsData = server("OperationsData")
 libs.ProgressionData = server("ProgressionData")
 local Schema = server("ProfileSchema")
 local legacy = Schema.new()
@@ -255,7 +258,7 @@ print("Prestige transaction passed: committed retry, disconnect fence, collectio
 local function shared(name)
 	return loadScript("src/shared/" .. name .. ".luau", { script = { Parent = menu.FactoryShared } })
 end
-for _, module in { "UpgradeRanks", "UpgradeCatalog", "CombatConfig", "WeaponCatalog", "AutomationCatalog", "VacuumConfig" } do
+for _, module in { "AbilityCatalog", "UpgradeRanks", "UpgradeCatalog", "CombatConfig", "WeaponCatalog", "AutomationCatalog", "VacuumConfig" } do
 	menu.FactoryShared[module] = shared(module)
 end
 libs.Config.UpgradeRules = server("Config/UpgradeRules")
@@ -351,6 +354,7 @@ print("Pets passed: encounter timer, earned crate redemption, equipment buffs, p
 
 libs.UpgradeService = upgrades
 libs.ProfileService = profiles
+libs.PetService = Pets
 local Journey = server("ProgressionService", {
 	game = { GetService = function(_, name)
 		return if name == "ReplicatedStorage" then menu else { JSONEncode = function() return "journey" end }
@@ -446,3 +450,27 @@ assert(player:GetAttribute("PrestigeAtLimit") and player:GetAttribute("PrestigeC
 prestige.maxForTesting(player)
 assert(prestige.snapshot(player).credits == maxed.credits)
 print("Max prestige passed: level, credits, preserved inventory and repeat safety")
+
+assert(Journey.travel(player, "factory"))
+assert(Journey.action(player, "AcceptOrder", "premium") == "Order unavailable.")
+assert(Journey.action(player, "AcceptOrder", "standard") == "Updated.")
+assert(not Journey.routeCan(player, "heavy"))
+local beforeShipment = Economy.snapshot(player)
+for _ = 1, 4 do assert(Journey.routeCan(player, "common")) end
+assert(not Journey.routeCan(player, "common") and Economy.snapshot(player) == beforeShipment)
+for _ = 1, 3 do assert(Journey.routeCan(player, "fast")) end
+assert(not Journey.routeCan(player, "fast") and Economy.snapshot(player) > beforeShipment)
+assert(Journey.masteryBonus(player) == 0.02)
+Journey.awardExpedition(player, "factory", 1, 4)
+assert(Journey.snapshot(player).operations.expeditions.factory == nil)
+Journey.awardExpedition(player, "factory", 1, 16, 30.2)
+Journey.awardExpedition(player, "factory", 2, 18, 29.2)
+local progress = Journey.snapshot(player).operations
+assert(progress.tokens == 38 and progress.expeditions.factory.rank == 2)
+assert(progress.expeditions.factory.best == 30 and progress.expeditions.factory.turns == 2)
+local operationsSave = Schema.new()
+operationsSave.journey = Journey.snapshot(player)
+assert(Schema.read({version = Schema.Version, data = operationsSave}).data.journey.operations.mastery.factory == 1)
+operationsSave.journey.operations.tokens = -1
+assert(not Schema.read({version = Schema.Version, data = operationsSave}))
+print("Operations passed: exact order routing, overflow sales, partial and full expedition ledger, mastery and save validation")

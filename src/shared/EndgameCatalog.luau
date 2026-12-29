@@ -7,6 +7,8 @@ local perks: { [string]: Perk } = {
 	resilience = { name = "Resilience", cost = 1, effects = { MaxHealth = 14, HealthRegen = 1 }, startingMoney = 0 },
 	dispatch = { name = "Orbital Dispatch", cost = 2, effects = { SaleBonus = 12, BeltSpeed = 2 }, startingMoney = 0, requires = "expedition" },
 	engineering = { name = "Engineering", cost = 2, effects = { AutoProcessRate = 0.35, HopperCapacity = 6 }, startingMoney = 0, requires = "dispatch" },
+	field_surgeon = { name = "Field Surgeon", cost = 2, effects = { Resistance = 8, DashCooldown = -0.20 }, startingMoney = 0, requires = "resilience" },
+	logistics_legacy = { name = "Logistics Legacy", cost = 2, effects = { AutoVacuumRange = 5, AutoQueueCapacity = 14, AutoBeltSpeed = 2 }, startingMoney = 0, requires = "engineering" },
 	prism = { name = "Prismatic Legacy", cost = 2, effects = { ShinyChance = 1.5, ShinyProcess = 20 }, startingMoney = 0, requires = "armory" },
 }
 export type Research = { name: string, description: string, resource: string, amount: number, biome: string, requires: string?, effects: { [string]: number } }

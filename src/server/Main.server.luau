@@ -22,6 +22,8 @@ local Upgrades = require(script.Parent.UpgradeService)
 local WeaponInventory = require(script.Parent.WeaponInventory)
 local SwordVisual = require(script.Parent.SwordVisual)
 local Profiles = require(script.Parent.ProfileService)
+local Abilities = require(script.Parent.ActiveAbilities)
+local Expedition = require(script.Parent.ExpeditionService)
 local Plots = require(script.Parent.FactoryPlots)
 local Access = require(script.Parent.PlotAccess)
 local Stats = require(script.Parent.ProductionStats)
@@ -59,7 +61,7 @@ local encounters = ReplicatedStorage:WaitForChild("FactoryEncounters") :: Remote
 Events.init({
 	spawn = function(player, serial, variant, count)
 		local plot = activePlot(player)
-		return if plot and plot.survival:target() then plot.creatures:spawnEventWave(serial, variant, count) else 0
+		return if plot and not Expedition.active(player) and plot.survival:target() then plot.creatures:spawnEventWave(serial, variant, count) else 0
 	end,
 	clear = function(player, serial)
 		local entry = entries[player]
@@ -114,6 +116,24 @@ end, {
 		plot.drops:add(plot.spawn.Position + Vector3.new(6, 0, 0), amount, nil, variant)
 		return "Test crystals dropped beside your spawn."
 	end,
+	testelite = function(player, args)
+		local plot = activePlot(player)
+		return if plot and plot.creatures:spawnForTesting(args[2] or "common", 1, args[3] or "Armored") then "Elite spawned." else "Use !testelite <variant> <Modifier>."
+	end,
+	testexpedition = function(player, args)
+		local plot = activePlot(player)
+		return if plot and not plot.survival.encounterCenter then Expedition.start(player, plot, args[2] or "normal") else "Expedition unavailable."
+	end,
+	testability = function(player, args)
+		local plot = activePlot(player)
+		return if plot and not Expedition.active(player) then Abilities.equip(player, plot, args[2] or "", tonumber(args[3] or "1") or 0) else "Ability testing unavailable."
+	end,
+	testorder = function(player, args) return Journey.action(player, "AcceptOrder", args[2] or "standard") or "Order unavailable." end,
+	testchallenge = function(player, args)
+		local difficulty = tonumber(args[3] or "2")
+		if not difficulty or difficulty % 1 ~= 0 or difficulty < 1 or difficulty > 3 then return "Use !testchallenge <boss> <1–3>." end
+		return if Events.startBoss(args[2] or "slimeking", difficulty, true) then "Challenge registration opened." else "Encounter unavailable."
+	end,
 	resettutorial = function(player)
 		return if Journey.resetTutorial(player) then "Training restarted." else "Journey unavailable."
 	end,
@@ -126,7 +146,7 @@ encounters.OnServerEvent:Connect(function(player: Player, action: unknown)
 	local now = os.clock()
 	if now < (nextEncounterRequest[player] or 0) then return end
 	nextEncounterRequest[player] = now + 0.4
-	if action == "Join" then Boss.join(player, plot.survival)
+	if action == "Join" and not Expedition.active(player) then Boss.join(player, plot.survival)
 	elseif action == "Leave" then Boss.leave(player)
 	elseif action == "EventToggle" then Events.toggle(player)
 	elseif action == "ExchangeMoney" then
@@ -146,7 +166,29 @@ journeyRemote.OnServerEvent:Connect(function(player: Player, action: unknown, id
 	if now < (nextJourney[player] or 0) then return end
 	nextJourney[player] = now + 0.28
 	local message
-	if action == "Travel" then
+	if action == "BossChallenge" and typeof(value) == "number" and value % 1 == 0 and value >= 1 and value <= 3 then
+		local boss = EncounterConfig.Bosses[id]
+		local profile = Journey.snapshot(player)
+		local rank = if profile then profile.operations.bossRank[id] or 0 else 0
+		if not boss or Expedition.active(player) or not plot.survival.humanoid or plot.survival.humanoid.Health <= 0
+			or (boss.biome and not Journey.hasBiome(player, boss.biome)) or rank < value - 1 then
+			message = "Challenge locked. Clear the preceding difficulty first."
+		else
+			message = if Events.startBoss(id, value) then "Boss registration opened." else "A server encounter is already active."
+		end
+	elseif action == "AbilityEquip" and typeof(value) == "number" then
+		message = if Expedition.active(player) then "Leave the expedition first." else Abilities.equip(player, plot, id, value)
+	elseif action == "AbilityUse" and (id == "1" or id == "2") then
+		Abilities.activate(player, plot, Expedition.creatures(player) or plot.creatures, if id == "1" then 1 else 2)
+	elseif action == "ExpeditionJoin" and typeof(value) == "number" then
+		message = Expedition.join(player, plot, value)
+	elseif action == "ExpeditionStart" then
+		message = if plot.survival.encounterCenter ~= nil then "Leave the boss encounter first." else Expedition.start(player, plot, id)
+	elseif action == "ExpeditionLeave" then
+		Expedition.leave(player)
+	elseif Expedition.active(player) and (action == "Travel" or action == "Ascend") then
+		message = "Leave the expedition first."
+	elseif action == "Travel" then
 		message = if Plots.travel(plot, player, id) then "Facility entered." else "Visit your terminal and check the facility requirements."
 	elseif action == "Ascend" then
 		message = Journey.ascend(player, value, function() return Plots.snapshot(player, plot) end, function(saved)
@@ -218,7 +260,7 @@ end)
 
 combat.OnServerEvent:Connect(function(player: Player, action: unknown, direction: unknown)
 	local plot = activePlot(player)
-	if plot then plot.weapons:handle(player, action, direction) end
+	if plot and not Expedition.handle(player, action, direction) then plot.weapons:handle(player, action, direction) end
 end)
 vacuum.OnServerEvent:Connect(function(player: Player, held: unknown)
 	local plot = activePlot(player)
@@ -237,6 +279,8 @@ local function disconnect(connections: { RBXScriptConnection })
 end
 
 local function remove(player: Player, reason: string?)
+	Expedition.leave(player, false)
+	Abilities.remove(player)
 	local entry = entries[player]
 	if not entry then
 		return
@@ -308,6 +352,7 @@ local function join(player: Player)
 		Upgrades.load(player, data.upgrades)
 		Prestige.load(player, data.prestige)
 		Journey.load(player, data.journey)
+		Abilities.load(player)
 		Wallet.load(player, data.bossTokens)
 		Pets.load(player, data.pets)
 		local plot = Plots.create(player, slot, data, combat, deposit)
@@ -387,8 +432,12 @@ RunService.Heartbeat:Connect(function(dt)
 		local plot = activePlot(player)
 		if not plot then continue end
 		plot.survival:update(dt)
-		plot.creatures:update(dt)
-		plot.weapons:update(dt)
+		if Expedition.active(player) then
+			Expedition.update(player, dt)
+		else
+			plot.creatures:update(dt)
+			plot.weapons:update(dt)
+		end
 		if factoryStep then
 			if not PlotConfig.AllowVisitors then
 				for otherPlayer, entry in entries do

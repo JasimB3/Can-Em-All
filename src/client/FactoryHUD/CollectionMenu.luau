@@ -1,5 +1,7 @@
 --!strict
 
+local Theme = require(script.Parent.FactoryTheme)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Catalog = require(ReplicatedStorage.FactoryShared.CollectionCatalog)
 
@@ -24,11 +26,13 @@ function Menu.mount(gui: ScreenGui, folder: Folder, playerGui: PlayerGui)
 	open.Name, open.Text, open.Size = "OpenCollection", "Collection", UDim2.fromOffset(103, 28)
 	open.Position, open.BackgroundColor3 = UDim2.new(0, 16, 1, -182), Color3.fromRGB(29, 54, 71)
 	open.TextColor3, open.Font, open.TextSize, open.Parent = light, Enum.Font.GothamBold, 14, gui
+	Theme.button(open)
 	local card = Instance.new("Frame")
 	card.Name, card.Visible, card.Active = "Collection", false, true
 	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.fromScale(0.87, 0.83), Color3.fromRGB(23, 39, 53), 8
 	card.Parent = gui
+	Theme.panel(card)
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize, bounds.Parent = Vector2.new(580, 680), card
 	local title = row(card, "Collection", light)

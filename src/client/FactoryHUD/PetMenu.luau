@@ -1,5 +1,7 @@
 --!strict
 
+local Theme = require(script.Parent.FactoryTheme)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local Debris = game:GetService("Debris")
@@ -37,6 +39,7 @@ local function petCard(parent: Instance, key: string, width: number, height: num
 	local data = Catalog.Rarities[rarity]
 	local card = Instance.new("Frame")
 	card.Size, card.BackgroundColor3, card.Parent = UDim2.fromOffset(width, height), navy:Lerp(data.color, 0.26), parent
+	Theme.panel(card)
 	local border = Instance.new("UIStroke")
 	border.Color, border.Thickness, border.Parent = data.color, if rarity >= 5 then 3 else 1, card
 	local renderArea = Instance.new("Frame")

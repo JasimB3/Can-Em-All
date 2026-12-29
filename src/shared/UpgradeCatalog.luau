@@ -1,10 +1,11 @@
 --!strict
 
+local Abilities = require(script.Parent.AbilityCatalog)
 local RankSeries = require(script.Parent.UpgradeRanks)
 
 export type Rank = { family: string, level: number, maximum: number }
 
-export type Unlock = { weapon: string?, variant: string?, machine: string?, weights: { [string]: number }? }
+export type Unlock = { weapon: string?, variant: string?, machine: string?, ability: string?, milestone: { attribute: string, minimum: number, label: string }?, weights: { [string]: number }? }
 
 export type Node = {
 	id: string,
@@ -23,6 +24,8 @@ export type Node = {
 }
 
 local branches = {
+	{ id = "Expeditions", color = Color3.fromRGB(145, 134, 245) },
+	{ id = "Mutations", color = Color3.fromRGB(235, 111, 204) },
 	{ id = "Bosses", color = Color3.fromRGB(229, 157, 83) },
 	{ id = "Survival", color = Color3.fromRGB(156, 217, 139) },
 	{ id = "Combat", color = Color3.fromRGB(226, 117, 109) },
@@ -164,6 +167,39 @@ add("Factory", "foundry_press", "Foundry Press", "Process and buffer more materi
 add("Vacuum", "lab_intake", "Lab Intake", "Collect samples from farther away and carry a larger load.", 1200, 3194, 350, { "field_vacuum" }, { VacuumRange = 4, StorageCapacity = 12 }, nil, nil, nil, "mutant")
 add("Automation", "orbital_dispatch", "Orbital Dispatch", "Speed up parcel transport and automated belts.", 1700, 1430, 1230, { "auto_press_tuning" }, { TransportSpeed = 8, TransportRate = 1, AutoBeltSpeed = 3 }, nil, nil, nil, "orbital")
 add("Economy", "ascended_exports", "Ascended Exports", "Increase revenue from all sold cans.", 2400, 3194, 1010, { "market_leader" }, { SaleBonus = 18 }, nil, nil, nil, nil, 1)
+
+local abilityCoordinates = {
+	phase_dash = Vector2.new(3650, 1765), energy_shield = Vector2.new(3870, 1765), nano_repair = Vector2.new(4090, 1765),
+	overdrive = Vector2.new(3650, 85), shockwave = Vector2.new(3870, 85), gravity_bomb = Vector2.new(4090, 85),
+	time_distortion = Vector2.new(4310, 85), emergency_collection = Vector2.new(3650, 350),
+	factory_overclock = Vector2.new(3650, 790), turret_barrage = Vector2.new(3650, 1230),
+}
+for id, ability in Abilities do
+	local position = abilityCoordinates[id]
+	local key = "ability_" .. id
+	add(ability.branch, key, ability.name, "Unlock and equip this active ability from the Facility Console.", 320,
+		position.X, position.Y, { ability.prerequisite }, {}, { ability = id })
+	add(ability.branch, key .. "_tuning", ability.name .. " Tuning", "Reduce this ability's cooldown by 20%.", 620,
+		position.X, position.Y + 84, { key }, {}, { ability = id })
+end
+add("Survival", "ability_second_slot", "Second Ability Slot", "Equip an additional active ability.", 900, 4310, 1765,
+	{ "ability_phase_dash", "ability_overdrive" }, {}, { ability = "second_slot" }, nil, 1)
+
+add("Expeditions", "expedition_field_kit", "Field Kit", "Improve weapon reach and health recovery after your first expedition.", 450,
+	120, 2240, { "ability_phase_dash" }, { MeleeRange = 1.5, HealthRegen = 0.5 },
+	{ milestone = { attribute = "ExpeditionRank", minimum = 1, label = "Clear a Normal expedition" } })
+add("Expeditions", "expedition_hardened", "Hardened Explorer", "Increase resistance after a Hard clear.", 850,
+	338, 2240, { "expedition_field_kit" }, { Resistance = 7 },
+	{ milestone = { attribute = "ExpeditionRank", minimum = 2, label = "Clear a Hard expedition" } })
+add("Bosses", "challenge_specialist", "Challenge Specialist", "Earn more boss tokens after completing a Hard boss challenge.", 1100,
+	775, 1990, { "boss_contract" }, { BossTokens = 1, BossResistance = 6 },
+	{ milestone = { attribute = "BossChallengeRank", minimum = 2, label = "Clear a Hard boss challenge" } })
+add("Economy", "shipment_foreman", "Shipment Foreman", "Increase your sale bonus after finishing five shipments at the current facility.", 850,
+	3650, 1010, { "market_leader" }, { SaleBonus = 7 },
+	{ milestone = { attribute = "FactoryMastery", minimum = 5, label = "Complete five shipments at this facility" } })
+add("Mutations", "reactive_vessel", "Reactive Vessel", "Strengthen your health and resource capacity after researching Reactive Plating.", 680,
+	120, 2440, { "durability_1", "large_tank" }, { MaxHealth = 9, StorageCapacity = 7 },
+	{ milestone = { attribute = "MutationResearchComplete", minimum = 1, label = "Research Reactive Plating" } })
 
 for _, series in RankSeries do
 	for level = 1, series.ranks do

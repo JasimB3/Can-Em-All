@@ -24,6 +24,28 @@ local bossTiers: { [number]: { name: string, specialty: number, variant: string?
 local tiers = table.clone(Slimes.Order)
 for _, id in { "slimeking", "crystal", "toxic", "goldentitan", "frozen_3", "volcanic_3", "mutant_4", "orbital_2",
 	"frozen", "magma", "mutant", "cosmic" } do table.insert(tiers, id) end
+local expeditionTiers: { [string]: number } = {}
+for _, reward in {
+	{ "factory", "Sorting Scout", "common", 2 }, { "frozen", "Glacier Scout", "frozen_2", 5 },
+	{ "volcanic", "Foundry Scout", "volcanic_2", 1 }, { "mutant", "Mutation Scout", "mutant_2", 6 },
+	{ "orbital", "Orbital Scout", "orbital_2", 4 },
+} do
+	local tier = #tiers + 1
+	table.insert(tiers, "expedition_" .. reward[1])
+	expeditionTiers[reward[1] :: string] = tier
+	bossTiers[tier] = { name = reward[2] :: string, variant = reward[3] :: string, specialty = reward[4] :: number }
+end
+local nightmareTiers: { [number]: number } = {}
+local nightmareVariants = { [7] = "common", [8] = "heavy", [9] = "fast", [10] = "golden" }
+for _, original in { 7, 8, 9, 10, 15, 16, 17, 18 } do
+	local source = bossTiers[original]
+	local tier = #tiers + 1
+	table.insert(tiers, "nightmare_" .. tiers[original])
+	nightmareTiers[original] = tier
+	bossTiers[tier] = { name = "Nightmare " .. source.name, variant = source.variant or nightmareVariants[original], specialty = source.specialty }
+end
+Catalog.ExpeditionTiers = table.freeze(expeditionTiers)
+Catalog.NightmareTiers = table.freeze(nightmareTiers)
 Catalog.RegionalTiers = table.freeze(regionalTiers)
 Catalog.Tiers = table.freeze(tiers)
 

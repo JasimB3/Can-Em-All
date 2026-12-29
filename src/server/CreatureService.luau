@@ -12,6 +12,8 @@ local Upgrades = require(script.Parent.UpgradeService)
 local Definitions = require(ReplicatedStorage.FactoryShared.CreatureVariants)
 local FactoryConfig = require(script.Parent.Config.Factory)
 local Survival = require(script.Parent.SurvivalService)
+local Elites: { [string]: { color: Color3, fragments: number } } = require(script.Parent.Config.EliteSlimes)
+local Cast = require(script.Parent.CombatCast)
 local Kits = require(script.Parent.Config.CombatKits)
 local Attacks = require(script.Parent.SlimeAttacks)
 local Combat = require(script.Parent.Config.Survival)
@@ -47,6 +49,7 @@ for id, definition in Definitions.ById do
 end
 
 type Creature = {
+	elite: string?, secondaryElite: string?, armor: number, boss: boolean, slowUntil: number,
 	part: Part,
 	variant: Variant,
 	productId: string,
@@ -63,10 +66,17 @@ type Creature = {
 	lungeTarget: Vector3?,
 }
 
+local elitePools = {
+	factory = { "Armored", "Berserker", "Volatile" },
+	frozen = { "Armored", "Stormbound", "Shielding", "Juggernaut" },
+	volcanic = { "Berserker", "Volatile", "Juggernaut", "Commanding" },
+	mutant = { "Vampiric", "Linked", "Replicating", "Shielding" },
+	orbital = { "Phasewalking", "Reflective", "Stormbound", "Commanding" },
+}
 local CreatureService = {}
 CreatureService.__index = CreatureService
 
-function CreatureService.new(folder: Folder, center: Vector3, owner: Player, survival: Survival.Service, onDeath: ((Vector3, Player?, number, string) -> ())?)
+function CreatureService.new(folder: Folder, center: Vector3, owner: Player, survival: Survival.Service, onDeath: ((Vector3, Player?, number, string, number?) -> ())?)
 	assert(Config.SpawnInterval > 0 and Config.SimulationStep > 0, "Intervals must be positive")
 	assert(Config.MaxSimulationDelta >= Config.SimulationStep, "Simulation delta must cover a step")
 	assert(Config.MaxPopulation >= 0 and Config.MaxPopulation % 1 == 0, "Population must be a nonnegative integer")
@@ -77,7 +87,7 @@ function CreatureService.new(folder: Folder, center: Vector3, owner: Player, sur
 	return setmetatable({
 		folder = folder, center = center, owner = owner,
 		onDeath = onDeath, survival = survival, attacks = Attacks.new(survival, folder.Parent or folder),
-		biome = "factory",
+		biome = "factory", expedition = false, expeditionAllies = {} :: { [Player]: boolean }, eliteCasts = {} :: { Cast.State },
 		weights = nil :: { [string]: number }?,
 		spawnTable = {} :: { { variant: Variant, threshold: number } },
 		totalWeight = 0,
@@ -127,7 +137,7 @@ function CreatureService.queryFolder(self: Service): Folder
 	return self.folder
 end
 
-local function spawnCreature(self: Service, encounterTier: number, eventVariant: string?, eventId: number?, splitChild: boolean?)
+local function spawnCreature(self: Service, encounterTier: number, eventVariant: string?, eventId: number?, splitChild: boolean?, modifier: string?, boss: boolean?, second: string?)
 	local golden, shinyBonus = Events.spawnBonuses()
 	local variant = if encounterTier > 0 then Variants[PetCatalog.Tiers[encounterTier]]
 		elseif eventVariant then Variants[eventVariant]
@@ -146,6 +156,18 @@ local function spawnCreature(self: Service, encounterTier: number, eventVariant:
 		small.trait, small.size, small.health, small.yield = nil, variant.size * 0.60, variant.health * 0.32, 0
 		variant = small
 	end
+	local pool = elitePools[self.biome]
+	if not modifier and not self.expedition and not splitChild and not eventId and encounterTier == 0 and pool
+		and self.random:NextNumber() < 0.065 then modifier = pool[self.random:NextInteger(1, #pool)] end
+	if not second and modifier and not self.expedition and not eventVariant and pool and self.biome ~= "factory"
+		and (modifier == "Armored" or modifier == "Phasewalking") and self.random:NextNumber() < 0.22 then second = "Stormbound" end
+	local elite = if modifier then Elites[modifier] else nil
+	if elite then
+		local stronger = table.clone(variant)
+		stronger.health = math.floor(variant.health * (if boss then 4 else 1.55))
+		stronger.yield = math.floor(variant.yield * (if boss then 3 else 1.6)) + 1
+		variant = stronger
+	end
 	local position = randomPosition(self, variant)
 	local shiny = self.random:NextNumber() < math.min(100, Upgrades.stat(self.owner, "ShinyChance") + shinyBonus) / 100
 	local productId = if shiny then Product.shiny(variant.id) else variant.id
@@ -162,6 +184,15 @@ local function spawnCreature(self: Service, encounterTier: number, eventVariant:
 	part.CastShadow = false
 	part:SetAttribute("Health", variant.health)
 	part:SetAttribute("Variant", variant.id)
+	if elite and modifier then
+		part.Name = (if boss then "Expedition Guardian · " else "") .. modifier .. " " .. variant.name
+		part:SetAttribute("EliteModifier", modifier)
+		if second then part.Name ..= " + " .. second; part:SetAttribute("EliteSecondary", second) end
+		local outline = Instance.new("Highlight")
+		outline.Name, outline.Adornee, outline.Parent = "EliteOutline", part, part
+		outline.FillColor, outline.OutlineColor, outline.FillTransparency = elite.color, elite.color, 0.85
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+	end
 	part:SetAttribute("BiomeTrait", variant.trait)
 	part:SetAttribute("FactoryEventId", eventId)
 	part:SetAttribute("Shiny", shiny or encounterTier > 0)
@@ -175,7 +206,7 @@ local function spawnCreature(self: Service, encounterTier: number, eventVariant:
 	local creature = {
 		part = part,
 		variant = variant, productId = productId, encounterTier = if encounterTier > 0 then encounterTier else nil,
-		health = variant.health,
+		health = variant.health, slowUntil = 0, elite = modifier, secondaryElite = second, armor = if modifier == "Armored" then variant.health * 0.28 else 0, boss = boss == true,
 		index = #self.live + 1,
 		position = position,
 		destination = randomPosition(self, variant),
@@ -211,7 +242,7 @@ function CreatureService.contains(self: Service, part: BasePart): boolean
 end
 
 function CreatureService.damage(self: Service, part: BasePart, amount: number, origin: Vector3, killer: Player?): (number?, number?)
-	if killer ~= self.owner then
+	if killer ~= self.owner and not (killer and self.expeditionAllies[killer]) then
 		return nil, nil
 	end
 	local creature = self.byPart[part]
@@ -220,9 +251,34 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 	end
 
 	if (creature.variant.trait == "shield" or Kits.Slimes[creature.variant.id].effect == "guard") and os.clock() < creature.windupUntil then amount *= 0.52 end
+	if creature.armor > 0 then
+		local absorbed = math.min(creature.armor, amount)
+		creature.armor -= absorbed
+		amount -= absorbed
+		part:SetAttribute("EliteArmor", creature.armor)
+	end
+	do
+		for _, other in self.live do
+			if other ~= creature and (other.position - creature.position).Magnitude <= 9 then
+				if creature.elite == "Linked" or (other.elite == "Shielding" and os.clock() < other.windupUntil) then amount *= 0.72; break end
+			end
+		end
+		if creature.elite == "Reflective" and amount > 0 and os.clock() < creature.windupUntil then
+			local target = self.survival:target()
+			if target then self.survival:damage(target, math.min(8, amount * 0.24), creature.position, 0) end
+			amount *= 0.6
+		end
+	end
 	creature.health -= amount
 	if creature.health > 0 then
 		part:SetAttribute("Health", creature.health)
+		if creature.boss and creature.health <= creature.variant.health * 0.5 and part:GetAttribute("GuardianPhase") ~= 2 then
+			part:SetAttribute("GuardianPhase", 2)
+			local origin = Vector3.new(creature.position.X, self.center.Y + 0.10, creature.position.Z)
+			table.insert(self.eliteCasts, Cast.start(self.folder, "Guardian Shockwave", "ring", origin, origin, 12, 1.3, 16,
+				Color3.fromRGB(255, 172, 70), os.clock()))
+			creature.nextAttack = math.max(creature.nextAttack, os.clock() + 2.6)
+		end
 		if creature.variant.id == "golden" and creature.variant.fleeDuration > 0 then
 			local away = creature.position - origin
 			local heading = Vector3.new(away.X, 0, away.Z)
@@ -253,14 +309,20 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 		Pets.award(self.owner, creature.encounterTier)
 		PetRemote:FireClient(self.owner, "Pet crate earned.")
 	end
-	if creature.variant.trait == "split" and not part:GetAttribute("FactoryEventId") then
+	if creature.elite == "Volatile" then
+		local position = Vector3.new(creature.position.X, self.center.Y + 0.1, creature.position.Z)
+		table.insert(self.eliteCasts, Cast.start(self.folder, "Volatile Burst", "circle", position, position, 4, 0.9, 14,
+			Color3.fromRGB(255, 120, 60), os.clock()))
+	end
+	if not self.expedition and (creature.variant.trait == "split" or creature.elite == "Replicating") and not part:GetAttribute("FactoryEventId") then
 		for _ = 1, math.min(2, math.max(0, Upgrades.stat(self.owner, "Population") - #self.live)) do
 			spawnCreature(self, 0, creature.variant.id, nil, true)
 		end
 	end
 	if killer then Events.kill(killer, creature.productId, part:GetAttribute("FactoryEventId") :: number?) end
 	if self.onDeath then
-		self.onDeath(creature.position, killer, creature.variant.yield, creature.productId)
+		self.onDeath(creature.position, killer, creature.variant.yield, creature.productId,
+			if creature.elite then Elites[creature.elite].fragments + (if creature.secondaryElite then Elites[creature.secondaryElite].fragments else 0) else nil)
 	end
 	return 0, creature.variant.health
 end
@@ -341,13 +403,22 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 	end
 	creature.lungeTarget = nil
 	local attack = Kits.Slimes[variant.id]
+	local elite = creature.elite
+	local berserk = elite == "Berserker" and creature.health <= variant.health * 0.4
 	if not attack then return false end
 	if now >= creature.nextAttack then
-		local nextAttack = self.attacks:begin(creature.part, variant.id, target, now)
+		local nextAttack = self.attacks:begin(creature.part, variant.id, target, now, creature.secondaryElite or elite)
+		if nextAttack and elite == "Commanding" then
+			for _, nearby in self.live do
+				if nearby ~= creature and (nearby.position - creature.position).Magnitude <= 11 then
+					nearby.nextAttack = math.min(nearby.nextAttack, now + 0.9)
+				end
+			end
+		end
 		if nextAttack then
-			creature.nextAttack, creature.windupUntil = nextAttack, now + attack.windup
+			creature.nextAttack, creature.windupUntil = nextAttack - (if berserk then 0.55 else 0), now + attack.windup
 			if attack.kind == "charge" or attack.kind == "jump" then creature.lungeTarget = target.Position end
-			if variant.trait == "blink" then
+			if variant.trait == "blink" or elite == "Phasewalking" then
 				creature.position = randomPosition(self, variant)
 			elseif variant.trait == "heal" then
 				local healed = 0
@@ -367,7 +438,7 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 
 	-- The creature field has no interior obstacles. Clamp every chase step to
 	-- its arena bounds and resume wandering when the owner leaves the field.
-	local travel = math.min(distance, variant.speed * dt)
+	local travel = math.min(distance, variant.speed * dt * (if berserk then 1.55 else 1) * (if now < creature.slowUntil then 0.42 else 1))
 	local nextPosition = creature.position + offset.Unit * travel - self.center
 	creature.position = self.center + Vector3.new(math.clamp(nextPosition.X, -variant.halfX, variant.halfX),
 		nextPosition.Y, math.clamp(nextPosition.Z, -variant.halfZ, variant.halfZ))
@@ -406,10 +477,10 @@ function CreatureService.clearEvent(self: Service, serial: number)
 	end
 end
 
-function CreatureService.spawnForTesting(self: Service, variant: string, count: number): boolean
-	if not Variants[variant] or count < 1 or count > 12 or count % 1 ~= 0 then return false end
+function CreatureService.spawnForTesting(self: Service, variant: string, count: number, modifier: string?): boolean
+	if not Variants[variant] or (modifier and not Elites[modifier]) or count < 1 or count > 12 or count % 1 ~= 0 then return false end
 	if #self.live + count > Upgrades.stat(self.owner, "Population") + 12 then return false end
-	for _ = 1, count do spawnCreature(self, 0, variant) end
+	for _ = 1, count do spawnCreature(self, 0, variant, nil, false, modifier) end
 	return true
 end
 
@@ -427,9 +498,48 @@ function CreatureService.spawnRareEncounter(self: Service): boolean
 	return true
 end
 
+function CreatureService.applyAbility(self: Service, id: string, center: Vector3, duration: number)
+	for index = #self.live, 1, -1 do
+		local creature = self.live[index]
+		local delta = (creature.position - center) * Vector3.new(1, 0, 1)
+		if creature.boss or delta.Magnitude > 13 or not self.survival:clear(center, creature.position) then continue end
+		if id == "time_distortion" then
+			creature.slowUntil = os.clock() + duration
+			creature.nextAttack = math.max(creature.nextAttack, os.clock() + 1.5)
+		elseif delta.Magnitude > 0.1 and creature.elite ~= "Juggernaut" then
+			local offset = delta.Unit * (if id == "gravity_bomb" then -math.min(6, delta.Magnitude) else 5)
+			local radius = creature.variant
+			local p = creature.position + offset - self.center
+			creature.position = self.center + Vector3.new(math.clamp(p.X, -radius.halfX, radius.halfX),
+				p.Y, math.clamp(p.Z, -radius.halfZ, radius.halfZ))
+		end
+		if id == "shockwave" then self:damage(creature.part, 22, center, self.owner) end
+	end
+end
+
+function CreatureService.spawnExpedition(self: Service, variant: string, modifier: string?, boss: boolean?, second: string?)
+	assert(self.expedition and Variants[variant])
+	spawnCreature(self, 0, variant, nil, false, modifier, boss, second)
+end
+
+function CreatureService.clearExpedition(self: Service)
+	assert(self.expedition)
+	for _, creature in self.live do creature.part:Destroy() end
+	table.clear(self.live)
+	table.clear(self.byPart)
+	for _, strike in self.attacks.pending do Cast.clear(strike.cast) end
+	table.clear(self.attacks.pending)
+	for _, cast in self.eliteCasts do Cast.clear(cast) end
+	table.clear(self.eliteCasts)
+end
+
+function CreatureService.remaining(self: Service): number
+	return #self.live
+end
+
 function CreatureService.update(self: Service, dt: number)
 	local openSlots = Upgrades.stat(self.owner, "Population") - #self.live
-	if openSlots > 0 then
+	if openSlots > 0 and not self.expedition then
 		local interval = 1 / Upgrades.stat(self.owner, "SpawnRate")
 		self.spawnElapsed += dt
 		local spawnCount = math.min(openSlots, math.floor(self.spawnElapsed / interval))
@@ -453,10 +563,21 @@ function CreatureService.update(self: Service, dt: number)
 	table.clear(self.moveFrames)
 	local target, now = self.survival:target(), os.clock()
 	self.attacks:update(target, now)
-	if target and not self.encounter and Pets.advance(self.owner, elapsed) then
+	for index = #self.eliteCasts, 1, -1 do
+		if Cast.update(self.eliteCasts[index], now, if target then { target } else {}, self.center.Y, function(root, damage, origin)
+			self.survival:damage(root, damage, origin + Vector3.yAxis, 10)
+		end) then table.remove(self.eliteCasts, index) end
+	end
+	if not self.expedition and target and not self.encounter and Pets.advance(self.owner, elapsed) then
 		self:spawnRareEncounter()
 	end
 	for _, creature in self.live do
+		local heal = creature.part:GetAttribute("EliteHeal")
+		if typeof(heal) == "number" then
+			creature.part:SetAttribute("EliteHeal", nil)
+			creature.health = math.min(creature.variant.health, creature.health + heal)
+			creature.part:SetAttribute("Health", creature.health)
+		end
 		if creature.fleeRemaining > 0 then
 			moveFleeing(self, creature, elapsed)
 		elseif not (target and moveCombat(self, creature, target, elapsed, now)) and not moveWandering(self, creature, elapsed) then

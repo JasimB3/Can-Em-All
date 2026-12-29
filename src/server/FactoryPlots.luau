@@ -68,10 +68,11 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 		Environment.build(root, center)
 		local drops = ResourceDrops.new(root, center.Y)
 		local survival = Survival.new(player, center)
-		local creatures = CreatureService.new(creatureFolder, center, player, survival, function(position, killer, creatureYield, variant)
+		local creatures = CreatureService.new(creatureFolder, center, player, survival, function(position, killer, creatureYield, variant, fragments)
 			if killer then
 				CollectionIndex.discover(killer, "slime_" .. variant)
 				Journey.record(killer, "kill")
+				if fragments then Journey.awardElite(killer, fragments) end
 			end
 			local bonus = Upgrades.stat(killer, "DropUnits") - FactoryConfig.UnitsPerCreature
 			drops:add(position, creatureYield + bonus, nil, variant)
@@ -82,6 +83,17 @@ function Plots.create(player: Player, slot: number, data: Schema.Data, combat: R
 		automation:activate(player)
 		automation:restore(data.hopper, data.autoWork, data.hopperVariants, data.autoVariants)
 		local scene = BiomeVisual.mount(root, center, player, journeyRemote)
+		local terminal = scene.terminal:Clone()
+		terminal:ClearAllChildren()
+		terminal.Name = "Expedition Terminal"
+		terminal.CFrame *= CFrame.new(5, 0, 0)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText, prompt.ObjectText = "Open", "Expedition Terminal"
+		prompt.Parent = terminal
+		prompt.Triggered:Connect(function(visitor)
+			if visitor == player then journeyRemote:FireClient(player, "OpenExpeditions") end
+		end)
+		terminal.Parent = root
 		local biome = if data.journey then data.journey.biome else "factory"
 		BiomeVisual.apply(scene, biome)
 		creatures:setBiome(biome)

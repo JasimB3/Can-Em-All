@@ -32,6 +32,7 @@ card.Size = UDim2.fromOffset(205, 108)
 card.BackgroundColor3 = Color3.fromRGB(23, 30, 41)
 card.BorderSizePixel = 0
 card.Parent = gui
+require(script.FactoryTheme).panel(card)
 
 local panelId = Presentation.id("HUDPanel")
 if panelId then

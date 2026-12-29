@@ -1,5 +1,7 @@
 --!strict
 
+local Theme = require(script.Parent.FactoryTheme)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.FactoryShared.PrestigeCatalog)
 local MenuFocus = require(script.Parent.MenuFocus)
@@ -12,6 +14,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.fromScale(0.9, 0.8), Color3.fromRGB(23, 39, 53), 12
 	card.Parent = gui
+	Theme.panel(card)
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize, bounds.Parent = Vector2.new(480, 520), card
 
@@ -20,6 +23,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		item.Text, item.Font, item.TextSize = caption, Enum.Font.GothamBold, 14
 		item.TextColor3, item.BackgroundColor3 = Color3.fromRGB(252, 237, 197), Color3.fromRGB(52, 82, 101)
 		item.ZIndex, item.Parent = 13, parent
+		Theme.button(item)
 		return item
 	end
 

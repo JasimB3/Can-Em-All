@@ -57,6 +57,18 @@ type Progress = {
 local players: { [Player]: Progress } = {}
 local defaultWeights: { [string]: number } = table.freeze({ common = Variants.ById.common.weight })
 local Upgrades = {}
+local activeBuffs: { [Player]: { [string]: { untilTime: number, effects: { [string]: number } } } } = {}
+
+function Upgrades.owns(player: Player, id: string): boolean
+	local state = players[player]
+	return state ~= nil and state.owned[id] == true
+end
+
+function Upgrades.setTimedBonus(player: Player, id: string, duration: number, effects: { [string]: number })
+	local bonuses = activeBuffs[player] or {}
+	activeBuffs[player] = bonuses
+	bonuses[id] = { untilTime = os.clock() + duration, effects = effects }
+end
 
 function Upgrades.canUseWeapon(player: Player, id: string): boolean
 	local weapon = Weapons.ById[id]
@@ -84,7 +96,13 @@ end
 
 function Upgrades.stat(player: Player?, key: string): number
 	local state = if player then players[player] else nil
-	return combined(key, if state then (state.bonuses[key] or 0) + (state.permanent[key] or 0) + (state.petBonuses[key] or 0) + (state.journeyBonuses[key] or 0) else 0)
+	local extra = 0
+	if player and activeBuffs[player] then
+		for id, buff in activeBuffs[player] do
+			if os.clock() >= buff.untilTime then activeBuffs[player][id] = nil else extra += buff.effects[key] or 0 end
+		end
+	end
+	return combined(key, extra + (if state then (state.bonuses[key] or 0) + (state.permanent[key] or 0) + (state.petBonuses[key] or 0) + (state.journeyBonuses[key] or 0) else 0))
 end
 
 function Upgrades.maximum(key: string): number
@@ -231,6 +249,7 @@ function Upgrades.snapshot(player: Player): { string }
 end
 
 function Upgrades.remove(player: Player)
+	activeBuffs[player] = nil
 	local state = players[player]
 	if state then
 		state.folder:Destroy()
@@ -239,6 +258,12 @@ function Upgrades.remove(player: Player)
 end
 
 local function meetsProgression(player: Player, state: Progress, node: Catalog.Node): boolean
+	local milestone = node.unlock and node.unlock.milestone
+	if milestone then
+		local progress = player:GetAttribute(milestone.attribute)
+		local value = if typeof(progress) == "number" then progress elseif progress == true then 1 else 0
+		if value < milestone.minimum then return false end
+	end
 	return state.prestige >= (node.prestige or 0)
 		and (not node.biome or player:GetAttribute("FacilityUnlocked_" .. node.biome) == true)
 		and (player:GetAttribute("AscensionCount") :: number? or 0) >= (node.ascension or 0)

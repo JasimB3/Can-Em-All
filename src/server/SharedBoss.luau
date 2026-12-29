@@ -24,7 +24,7 @@ type Add = { part: Part, health: number, nextHit: number }
 type Warning = { position: Vector3, marker: Part, ability: Config.Ability, at: number, source: Part? }
 type Motion = { origin: Vector3, target: Vector3, start: number, finish: number, height: number }
 type Fight = {
-	id: string, boss: Config.Boss, members: { [Player]: Member }, seen: { [number]: boolean },
+	id: string, difficulty: number, challengeTest: boolean, boss: Config.Boss, members: { [Player]: Member }, seen: { [number]: boolean },
 	state: string, untilTime: number, started: number, nextAbility: number, cursor: number, phase: number,
 	room: Folder, body: Part?, core: Part?, health: number, maximum: number, armor: number, shieldUntil: number, weakUntil: number,
 	casts: { Cast.State }, motion: Motion?, phaseAt: number, warnings: { Warning }, adds: { [Part]: Add },
@@ -67,12 +67,12 @@ end
 
 function Boss.active(): boolean return active ~= nil end
 
-function Boss.start(id: string): boolean
+function Boss.start(id: string, difficulty: number?, challengeTest: boolean?): boolean
 	local definition = Config.Bosses[id]
 	if active or not definition then return false end
 	local now = workspace:GetServerTimeNow()
 	active = {
-		id = id, boss = definition, members = {}, seen = {}, room = makeArena(),
+		id = id, difficulty = difficulty or 1, challengeTest = challengeTest == true, boss = definition, members = {}, seen = {}, room = makeArena(),
 		state = "Registration", untilTime = now + Config.Registration, started = now,
 		nextAbility = 0, cursor = 0, phase = 1, health = 0, maximum = 0,
 		casts = {}, phaseAt = now, armor = 0, shieldUntil = 0, weakUntil = 0, warnings = {}, adds = {},
@@ -95,6 +95,7 @@ function Boss.join(player: Player, survival: Survival.Service): boolean
 	local character = player.Character
 	if not fight or fight.state ~= "Registration" or fight.seen[player.UserId] or not character
 		or (fight.boss.biome and not Journey.hasBiome(player, fight.boss.biome))
+		or (fight.difficulty > 1 and not fight.challengeTest and Journey.bossRank(player, fight.id) < fight.difficulty - 1)
 		or not survival.humanoid or survival.humanoid.Health <= 0 then return false end
 	local tier = 1
 	for index, variant in PetCatalog.Tiers do if Upgrades.spawnWeights(player)[variant] then tier = index end end
@@ -158,14 +159,16 @@ local function finish(victory: boolean, forced: boolean?)
 			local discovery = false
 			if victory and Profiles.active(player) and (forced or member.score.damage >= member.score.required) then
 				money = math.floor(fight.boss.reward * member.score.rewardScale)
-				tokens = fight.boss.tokens + math.floor(member.score.rewardScale - 1) + member.tokenBonus
+				tokens = fight.boss.tokens + (fight.difficulty - 1) * 3 + math.floor(member.score.rewardScale - 1) + member.tokenBonus
 				resources = fight.boss.tier * 3 + 5 + member.resourceBonus
 				Economy.creditMoney(player, money)
 				Wallet.credit(player, tokens)
-				if Pets.grantCrates(player, fight.boss.crate, 1) then crates = 1 end
+				local crate = if fight.difficulty == 3 then PetCatalog.NightmareTiers[fight.boss.crate] else fight.boss.crate
+				if Pets.grantCrates(player, crate, 1) then crates = 1 end
 				if resourceReward then resourceReward(player, fight.boss.variant, resources) end
 				discovery = Index.discover(player, "boss_" .. fight.id)
 				Journey.record(player, "boss")
+				if Journey.recordBossRank then Journey.recordBossRank(player, fight.id, fight.difficulty) end
 			end
 			remote:FireClient(player, "Result", { victory = victory, boss = fight.boss.name, damage = math.floor(member.score.damage),
 				money = money, tokens = tokens, crates = crates, resources = resources, discovery = discovery })
@@ -367,7 +370,7 @@ local function castAbility(fight: Fight, ability: Kits.Move, root: BasePart, now
 		beginWarning(fight, { kind = kind, damage = ability.damage, radius = ability.radius, windup = ability.windup }, root, now)
 	else
 		local origin, target = ground(body.Position), ground(root.Position)
-		local warning = ability.windup * (if fight.phase == 3 then 0.90 else 1)
+		local warning = math.max(0.74, ability.windup * (if fight.phase == 3 then 0.90 else 1) * (1 - (fight.difficulty - 1) * 0.08))
 		if kind == "jump" or kind == "charge" then
 			local floorHeight = body.Size.Y / 2 - 0.1
 			fight.motion = {
@@ -388,7 +391,12 @@ local function castAbility(fight: Fight, ability: Kits.Move, root: BasePart, now
 				4, warning + 2.65, ability.damage * 0.65, fight.boss.color, now))
 		end
 	end
-	fight.nextAbility = now + ability.windup + (if fight.phase == 3 then 1.4 else 2.0)
+	if fight.difficulty == 3 and fight.phase > 1 and (kind == "meteors" or kind == "cross") then
+		local origin = ground(body.Position)
+		table.insert(fight.casts, Cast.start(fight.room, ability.name .. " · Rebound", "ring", origin, origin,
+			13, ability.windup + 2.4, ability.damage * 0.65, fight.boss.color, now))
+	end
+	fight.nextAbility = now + ability.windup + (if fight.phase == 3 then 1.4 else 2.0) - (fight.difficulty - 1) * 0.28
 end
 
 local function clearAttacks(fight: Fight)
@@ -482,7 +490,7 @@ function Boss.update(dt: number, now: number)
 	fight.cursor += 1
 	local sequence = Kits.Phases[fight.id][phase]
 	local ability = Kits.Bosses[fight.id][sequence[(fight.cursor - 1) % #sequence + 1]]
-	castAbility(fight, ability, targets[(fight.cursor - 1) % #targets + 1], now, phase == 3)
+	castAbility(fight, ability, targets[(fight.cursor - 1) % #targets + 1], now, phase == 3 or (fight.difficulty >= 2 and phase >= 2))
 end
 
 function Boss.publish()
@@ -495,10 +503,11 @@ function Boss.publish()
 		local score = member and member.score
 		local now = workspace:GetServerTimeNow()
 		remote:FireClient(player, "Boss", {
-			name = fight.boss.name, color = fight.boss.color, state = fight.state, ends = fight.untilTime,
+			name = fight.boss.name .. (if fight.difficulty == 3 then " · Nightmare" elseif fight.difficulty == 2 then " · Hard" else ""), color = fight.boss.color, state = fight.state, ends = fight.untilTime,
 			health = fight.health, maximum = fight.maximum, phase = fight.phase, members = count,
 			joined = member ~= nil and member.present, canJoin = fight.state == "Registration" and not fight.seen[player.UserId]
-				and (not fight.boss.biome or Journey.hasBiome(player, fight.boss.biome)),
+				and (not fight.boss.biome or Journey.hasBiome(player, fight.boss.biome))
+				and (fight.difficulty == 1 or fight.challengeTest or Journey.bossRank(player, fight.id) >= fight.difficulty - 1),
 			damage = if score then score.damage else 0, required = if score then score.required else 0,
 			cap = if score then score.cap else 0,
 			condition = if fight.shieldUntil > now then "Shielded" elseif fight.armor > 0 then "Break the armor"

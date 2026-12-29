@@ -1,7 +1,14 @@
 --!strict
 
+local Theme = require(script.Parent.FactoryTheme)
+
 local Http = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContextActionService = game:GetService("ContextActionService")
+local RunService = game:GetService("RunService")
+local Operations = require(ReplicatedStorage.FactoryShared.OperationsCatalog)
+local Abilities = require(ReplicatedStorage.FactoryShared.AbilityCatalog)
+local Bosses = require(ReplicatedStorage.FactoryShared.EncounterCatalog)
 local SoundService = game:GetService("SoundService")
 local Config = require(ReplicatedStorage.FactoryShared.EndgameCatalog)
 local Biomes = require(ReplicatedStorage.FactoryShared.BiomeCatalog)
@@ -9,8 +16,8 @@ local Variants = require(ReplicatedStorage.FactoryShared.CreatureVariants)
 local Focus = require(script.Parent.MenuFocus)
 
 local Menu = {}
-local navy = Color3.fromRGB(24, 44, 63)
-local cream = Color3.fromRGB(245, 229, 190)
+local navy = Theme.Panel
+local cream = Theme.Ink
 local accent = Color3.fromRGB(249, 184, 89)
 local instructions = {
 	"Equip Sword, enter the slime court and defeat one slime.",
@@ -34,9 +41,10 @@ end
 local function button(parent: Instance, caption: string, callback: () -> ()): TextButton
 	local row = Instance.new("TextButton")
 	row.Size, row.Text, row.TextWrapped = UDim2.new(1, -8, 0, 43), caption, true
-	row.BackgroundColor3, row.TextColor3, row.Font, row.TextSize = Color3.fromRGB(49, 78, 104), cream, Enum.Font.GothamBold, 13
+	row.BackgroundColor3, row.TextColor3, row.Font, row.TextSize = Theme.Button, cream, Enum.Font.GothamBold, 13
 	row.Parent = parent
 	row.Activated:Connect(callback)
+	Theme.button(row)
 	return row
 end
 
@@ -55,18 +63,19 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local panel = Instance.new("Frame")
 	panel.Size, panel.AnchorPoint, panel.Position = UDim2.fromScale(0.92, 0.86), Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	panel.BackgroundColor3, panel.Parent = navy, screen
+	Theme.panel(panel)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize, limit.Parent = Vector2.new(680, 665), panel
 
 	local active = "Facilities"
 	local confirmed = false
 	local tabs = Instance.new("Frame")
-	tabs.Size, tabs.BackgroundTransparency, tabs.Parent = UDim2.new(1, -16, 0, 77), 1, panel
+	tabs.Size, tabs.BackgroundTransparency, tabs.Parent = UDim2.new(1, -16, 0, 115), 1, panel
 	tabs.Position = UDim2.fromOffset(8, 8)
 	local tabLayout = Instance.new("UIGridLayout")
 	tabLayout.CellSize, tabLayout.CellPadding, tabLayout.Parent = UDim2.new(0.25, -4, 0, 34), UDim2.fromOffset(4, 4), tabs
 	local list = Instance.new("ScrollingFrame")
-	list.Size, list.Position = UDim2.new(1, -20, 1, -142), UDim2.fromOffset(10, 87)
+	list.Size, list.Position = UDim2.new(1, -20, 1, -180), UDim2.fromOffset(10, 125)
 	list.BackgroundTransparency, list.BorderSizePixel, list.AutomaticCanvasSize = 1, 0, Enum.AutomaticSize.Y
 	list.CanvasSize, list.Parent = UDim2.fromOffset(0, 0), panel
 	local layout = Instance.new("UIListLayout")
@@ -120,7 +129,73 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 				local row = button(list, caption, function() if allowed and state.biome ~= id then send("Travel", id) end end)
 				row.Active = allowed and state.biome ~= id
 			end
+		elseif active == "Orders" then
+			local operations = state.operations or { mastery = {}, orders = {} }
+			local order = operations.orders[state.biome]
+			local mastery = operations.mastery[state.biome] or 0
+			text(list, "Completed shipments · " .. mastery .. "\nMatching finished cans go directly to the accepted order.", 54)
+			for _, id in Operations.OrderKeys do
+				local item = Operations.Orders[state.biome][id]
+				local parts = {}
+				for variant, needed in item.needs do
+					local count = if order and order.id == id then order.counts[variant] or 0 else 0
+					table.insert(parts, variant:gsub("_", " ") .. " " .. count .. "/" .. needed)
+				end
+				table.sort(parts)
+				text(list, item.customer .. " · " .. item.name .. " · $" .. item.reward .. "\n" .. table.concat(parts, "   "), 55)
+				button(list, if order and order.id == id then "Delivering" elseif mastery < item.mastery then "Requires " .. item.mastery .. " shipments" else "Accept shipment",
+					function() if not order and mastery >= item.mastery then send("AcceptOrder", id) end end)
+			end
+		elseif active == "Expeditions" then
+			local operations = state.operations or { tokens = 0, expeditions = {} }
+			local record = operations.expeditions[state.biome]
+			text(list, (player:GetAttribute("ExpeditionStatus") :: string? or "Start at your Expedition Terminal") .. "\n"
+				.. operations.tokens .. " expedition tokens" .. (if record then " · " .. record.turns .. " clears · best " .. record.best .. "s" else ""), 62)
+			if player:GetAttribute("ExpeditionActive") then
+				button(list, "Withdraw for partial rewards", function() send("ExpeditionLeave", "") end)
+			else
+				for _, id in Operations.DifficultyOrder do
+					local item = Operations.Difficulties[id]
+					button(list, item.label .. " · " .. item.rooms .. " rooms", function()
+						send("ExpeditionStart", id)
+						playerGui:SetAttribute("FactoryJourneyOpen", false)
+					end)
+				end
+			end
+			if not player:GetAttribute("ExpeditionActive") then
+				local host = Instance.new("TextBox")
+				host.PlaceholderText, host.Text, host.ClearTextOnFocus = "Host Roblox User ID", "", false
+				host.Size, host.TextColor3, host.BackgroundColor3, host.Parent = UDim2.new(1, -8, 0, 35), cream, navy, list
+				button(list, "Join host's expedition", function()
+					local id = tonumber(host.Text)
+					if id then send("ExpeditionJoin", "", id); playerGui:SetAttribute("FactoryJourneyOpen", false) end
+				end)
+			end
+			button(list, "Exchange 20 tokens for a regional Scout crate", function() send("ExpeditionExchange", "") end)
+		elseif active == "Abilities" then
+			text(list, "Unlock abilities in the skill tree and equip them outside the arena. Use Z and X or press the controller sticks.", 55)
+			for id, ability in Abilities do
+				text(list, ability.name .. " · " .. ability.cooldown .. "s cooldown", 35)
+				button(list, "Equip in slot 1", function() send("AbilityEquip", id, 1) end)
+				button(list, "Equip in slot 2", function() send("AbilityEquip", id, 2) end)
+			end
+		elseif active == "Bosses" then
+			local ranks = if state.operations then state.operations.bossRank else {}
+			for _, id in Bosses.BossOrder do
+				local boss = Bosses.Bosses[id]
+				text(list, boss.name, 32)
+				for level, difficulty in { "Normal", "Hard", "Nightmare" } do
+					local available = (ranks[id] or 0) >= level - 1
+					button(list, difficulty .. (if available then "" else " · Clear previous difficulty"), function()
+						if available then send("BossChallenge", id, level) end
+					end)
+				end
+			end
 		elseif active == "Research" then
+			local operations = state.operations or { fragments = 0, research = false }
+			text(list, operations.fragments .. " mutation fragments", 36)
+			button(list, if operations.research then "Reactive Plating researched" else "Reactive Plating · 15 fragments · +6% resistance",
+				function() if not operations.research then send("MutationResearch", "") end end)
 			text(list, "Spend exact crystal variants at your own terminal. Research survives regular prestige.", 45)
 			for id, item in Config.Research do
 				local cost = Variants.ById[item.resource].name .. " crystals ×" .. item.amount
@@ -170,7 +245,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		end
 	end
 
-	for _, name in { "Facilities", "Research", "Contracts", "Specialize", "Ascension", "Settings", "Tutorial", "Close" } do
+	for _, name in { "Facilities", "Research", "Orders", "Expeditions", "Abilities", "Bosses", "Contracts", "Specialize", "Ascension", "Settings", "Tutorial", "Close" } do
 		button(tabs, name, function()
 			if name == "Close" then playerGui:SetAttribute("FactoryJourneyOpen", false); return end
 			active, confirmed = name, false
@@ -192,9 +267,46 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	end)
 	remote.OnClientEvent:Connect(function(kind, value)
 		if kind == "Open" then open()
+		elseif kind == "OpenExpeditions" then active = "Expeditions"; open()
 		elseif kind == "Notice" and typeof(value) == "string" then status.Text = value end
 	end)
 	player:GetAttributeChangedSignal("FactoryJourney"):Connect(refresh)
+	local expeditionHud = text(gui, "", 36)
+	expeditionHud.Position, expeditionHud.Size = UDim2.new(0.5, -145, 0, 48), UDim2.fromOffset(290, 36)
+	expeditionHud.BackgroundTransparency, expeditionHud.BackgroundColor3 = 0.22, navy
+	local function expeditionStatus()
+		expeditionHud.Text = player:GetAttribute("ExpeditionStatus") :: string? or ""
+		expeditionHud.Visible = player:GetAttribute("ExpeditionActive") == true
+		if screen.Enabled then refresh() end
+	end
+	player:GetAttributeChangedSignal("ExpeditionStatus"):Connect(expeditionStatus)
+	player:GetAttributeChangedSignal("ExpeditionActive"):Connect(expeditionStatus)
+	expeditionStatus()
+	local slots = {}
+	for index, key in { Enum.KeyCode.Z, Enum.KeyCode.X } do
+		local input = if index == 1 then Enum.KeyCode.ButtonL3 else Enum.KeyCode.ButtonR3
+		local row = button(gui, "", function() if not screen.Enabled then send("AbilityUse", tostring(index)) end end)
+		row.Position, row.Size = UDim2.new(1, -165, 1, -170 + (index - 1) * 37), UDim2.fromOffset(150, 34)
+		slots[index] = row
+		ContextActionService:BindAction("FactoryAbility" .. index, function(_, phase)
+			if phase ~= Enum.UserInputState.Begin or screen.Enabled or not row.Visible then return Enum.ContextActionResult.Pass end
+			send("AbilityUse", tostring(index))
+			return Enum.ContextActionResult.Sink
+		end, false, key, input)
+	end
+	local nextHud = 0
+	RunService.Heartbeat:Connect(function()
+		local now = workspace:GetServerTimeNow()
+		if now < nextHud then return end
+		nextHud = now + 0.1
+		for index, row in slots do
+			local id = player:GetAttribute("AbilitySlot" .. index)
+			local ability = if typeof(id) == "string" then Abilities[id] else nil
+			local cooldown = math.max(0, math.ceil((player:GetAttribute("AbilityReady" .. index) :: number? or 0) - now))
+			row.Visible = ability ~= nil and not screen.Enabled
+			if ability then row.Text = (if index == 1 then "Z · " else "X · ") .. ability.name .. (if cooldown > 0 then " · " .. cooldown .. "s" else "") end
+		end
+	end)
 	read()
 end
 

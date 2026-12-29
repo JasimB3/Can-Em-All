@@ -10,6 +10,8 @@ local perks: { [string]: Perk } = {
 	press_operator = { name = "Press Operator", cost = 2, description = "+0.4 manual cans per second.", startingMoney = 0, requires = "starting_funds", prestige = 2, effects = { ProcessRate = 0.4 } },
 	dispatch_tech = { name = "Dispatch Tech", cost = 2, description = "Faster automated transport and processing.", startingMoney = 0, requires = "press_operator", prestige = 3, effects = { TransportRate = 0.5, AutoProcessRate = 0.4 } },
 	prism_license = { name = "Prism License", cost = 2, description = "Improve shiny odds and shiny production speed.", startingMoney = 0, requires = "sale_dividend", prestige = 3, effects = { ShinyChance = 1, ShinyProcess = 18 } },
+	contingency = { name = "Contingency Stock", cost = 2, description = "Begin future factories with an additional $320 and a larger processor queue.", startingMoney = 320, requires = "starting_funds", prestige = 3, effects = { QueueCapacity = 25 } },
+	freight_buffer = { name = "Freight Buffer", cost = 2, description = "Store more hopper stock and buffer more work on automatic lines.", startingMoney = 0, requires = "dispatch_tech", prestige = 4, effects = { HopperCapacity = 12, AutoQueueCapacity = 10 } },
 	boss_certification = { name = "Boss Certification", cost = 2, description = "+8% boss damage and +8% boss resistance.", startingMoney = 0, requires = "veteran_armory", prestige = 2, effects = { BossDamage = 8, BossResistance = 8 } },
 }
 for _, perk in perks do if not table.isfrozen(perk) then table.freeze(perk) end end
@@ -19,6 +21,6 @@ return table.freeze({
 	RequirementGrowth = 1.6,
 	Reward = 1,
 	MaxPrestiges = 30,
-	Order = table.freeze({ "starting_funds", "sale_dividend", "veteran_armory", "recovery", "field_storage", "press_operator", "dispatch_tech", "prism_license", "boss_certification" }),
+	Order = table.freeze({ "starting_funds", "sale_dividend", "veteran_armory", "recovery", "field_storage", "press_operator", "dispatch_tech", "prism_license", "boss_certification", "contingency", "freight_buffer" }),
 	Perks = table.freeze(perks),
 })

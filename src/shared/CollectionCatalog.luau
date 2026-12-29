@@ -64,6 +64,12 @@ local achievements: { Entry } = {
 	{ id = "achievement_factory_shift", name = "First Factory Shift", color = Color3.fromRGB(121, 220, 170) },
 	{ id = "achievement_ascension", name = "First Ascension", color = Color3.fromRGB(134, 208, 251) },
 }
+table.insert(achievements, { id = "achievement_elite", name = "Defeated an Elite", color = Color3.fromRGB(241, 139, 255) })
+for _, id in Biomes.Order do
+	local biome = Biomes.ById[id]
+	table.insert(achievements, { id = "expedition_" .. id, name = biome.name .. " Expedition Clear", color = biome.accent })
+	table.insert(achievements, { id = "factory_order_" .. id, name = biome.name .. " First Shipment", color = biome.accent })
+end
 for _, entry in achievements do known[entry.id] = true end
 table.insert(categories, { id = "achievements", name = "Achievements", entries = achievements })
 

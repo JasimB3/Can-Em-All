@@ -374,8 +374,10 @@ function Line.update(self: Service, dt: number)
 		if can.distance >= self.saleDistance then
 			local reward = Upgrades.stat(can.owner, "CanValue") * (1 + Upgrades.stat(can.owner, "SaleBonus") / 100)
 			local multiplier = if Product.isShiny(can.variant) then Config.ShinySaleMultiplier else 1
-			Economy.sell(can.owner, math.floor(reward * multiplier * Product.value(can.variant) + 0.5))
-			Journey.record(can.owner, "sell")
+			if not Journey.routeCan(can.owner, can.variant) then
+				Economy.sell(can.owner, math.floor(reward * multiplier * Product.value(can.variant) * (1 + Journey.masteryBonus(can.owner)) + 0.5))
+				Journey.record(can.owner, "sell")
+			end
 			local sound = Presentation.sound(self.sellZone, "Sale", 0.18)
 			if sound then sound:Play() end
 			Presentation.burst(self.sellZone, "SaleSprite", self.sellZone.Color)

@@ -1,3 +1,12 @@
+## Expeditions, production orders, elite slimes, and active abilities
+
+- Added solo and up-to-four-player expeditions with five, six, and eight sequential rooms, regional encounters, timed survival, hazard crossings, elite hunts, minibosses, and extraction. Rooms reuse one staging arena per run. Floor and walls use the current facility palette. Party entry closes after the first room, and the host leads extraction. Completed rooms pay partial tokens on withdrawal or failure.
+- Added saved expedition records, tokens, fragments, challenge clears, shipment mastery, and equipped abilities inside the existing journey save. Existing saves receive defaults. Factory orders consume exact can variants at dispatch on either production lane, pay once, and leave overflow for normal sales.
+- Added twelve elite modifiers with visible names and outlines, fragment rewards, and bounded Armored or Phasewalking combinations with Stormbound. Added ten active abilities, one cooldown upgrade per ability, a second slot, four permanent perks, and skill nodes gated by expedition, challenge, research, and shipment progress.
+- Shared bosses support three difficulties. Hard uses shorter timing and earlier combinations. Nightmare adds follow-up patterns. Per-boss clears gate entry and Nightmare earns separate crates. Added expedition Scout crate families and a guaranteed token exchange.
+- Facility Console now includes expedition, order, ability, and boss screens. The regular tree has search, branch navigation, state-colored connections, and purchase feedback. Common panel styling was applied to several HUD menus.
+- Remaining scope includes bespoke room geometries, encounter layouts for larger groups, broader prestige and ascension trees, full UI redesign coverage, and Studio multiplayer and device verification. Time Distortion currently affects eligible slimes instead of projectiles. Expedition guardians reuse elite slime behavior with a phase attack. Final economy tuning remains open.
+
 ## Slime imports and combat overhaul
 
 - Preserved all four supplied Blender files. Added single-mesh textured FBXs for Common, Fast, Heavy, and Rare. Rare retains the wings and star, with a 9,658 triangle export. Studio import and asset assignment remain required.

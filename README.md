@@ -177,3 +177,13 @@ The [CF-04 asset guide](assets/README.md) covers the editable Blender source, Ro
 | `default.project.json` | First-person camera lock and Roblox instance mappings |
 
 See [GAME_DESIGN.md](GAME_DESIGN.md) for milestone scope, [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) for contributor guidance, and [PROGRESS.md](PROGRESS.md) for verification status.
+
+## Expeditions, orders, abilities, and boss challenges
+
+- Use the **Expedition Terminal** beside the Facility Terminal. Normal, Hard, and Nightmare have five, six, and eight rooms. Clear each difficulty in the current biome to unlock the next. Start solo or share your Roblox User ID so up to three qualified players can join from their terminals before the first room clears. The host leads extraction. Defeat, withdrawal, and timeout pay tokens for rooms already cleared. Extraction adds tokens, regional crystals, fragments, and a regional Scout crate on the first clear.
+- In **Facility Console → Orders**, accept one shipment per biome. Matching cans are diverted at dispatch, including automated production. Extra cans sell normally. Finished orders pay once and increase mastery, which improves sale value and unlocks larger orders.
+- In **Facility Console → Abilities**, equip purchased abilities outside the arena. Use **Z / X**, the controller stick buttons, or the ability buttons on the HUD. The second slot is a skill-tree unlock.
+- In **Facility Console → Bosses**, request a Normal, Hard, or Nightmare shared encounter. Higher modes require a clear at the preceding difficulty and wait until the current server encounter ends. Hard pays bonus tokens and fragments. Nightmare awards its own boss crate.
+- In Studio or an authorized test place, use `!testexpedition normal`, `!testelite common Armored`, `!testorder standard`, `!testability phase_dash 1`, and `!testchallenge slimeking 2`. Ability testing uses the normal skill unlock. Expedition testing starts at the terminal.
+
+For multiplayer verification, join a host from a second client in the first room. Check that both players can damage the same expedition enemies, hazards hit eligible participants, each reward is paid once, and each factory's queues still process. Repeat with a guest disconnect, a host disconnect, and a boss challenge already running.

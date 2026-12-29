@@ -37,7 +37,7 @@ function Events.init(callbacks: Adapter)
 	nextBoss, nextEvent = now + Config.BossInterval, now + Config.EventInterval
 end
 
-function Events.startBoss(id: string): boolean
+function Events.startBoss(id: string, difficulty: number?, challengeTest: boolean?): boolean
 	if current or Boss.active() then return false end
 	local name = id
 	if id == "random" then
@@ -47,7 +47,7 @@ function Events.startBoss(id: string): boolean
 		end
 		name = options[random:NextInteger(1, #options)]
 	end
-	return Boss.start(name)
+	return Boss.start(name, difficulty, challengeTest)
 end
 
 function Events.start(id: string): boolean

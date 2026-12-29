@@ -237,6 +237,14 @@ local function fire(self: Runtime, player: Player, tool: Tool, id: string, head:
 	end
 end
 
+function Service.reset(self: Runtime)
+	for _, shot in self.projectiles do
+		emit(self, shot.owner, shot.id, "expire", shot.start, shot.position, false, shot.serial)
+	end
+	table.clear(self.projectiles)
+	table.clear(self.states)
+end
+
 function Service.handle(self: Runtime, player: Player, action: unknown, direction: unknown)
 	if player ~= self.owner then return end
 	local state = self.states[player]

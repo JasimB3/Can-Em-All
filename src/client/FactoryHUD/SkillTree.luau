@@ -3,6 +3,7 @@
 local Presentation = require(game:GetService("ReplicatedStorage"):WaitForChild("FactoryShared"):WaitForChild("PresentationAssets") :: ModuleScript)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Catalog = require(ReplicatedStorage:WaitForChild("FactoryShared"):WaitForChild("UpgradeCatalog") :: ModuleScript)
@@ -15,7 +16,7 @@ local MenuFocus = require(script.Parent.MenuFocus)
 local Tree = {}
 
 local palette = {
-	background = Color3.fromRGB(19, 25, 36),
+	background = Color3.fromRGB(13, 24, 43),
 	panel = Color3.fromRGB(29, 40, 54),
 	button = Color3.fromRGB(55, 74, 98),
 	text = Color3.fromRGB(242, 247, 252),
@@ -137,7 +138,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	buy.Size = UDim2.new(1, -24, 0, 32)
 
 	local controls = frame(menu, "ZoomControls", palette.panel)
-	controls.Size = UDim2.fromOffset(106, 37)
+	controls.Size = UDim2.fromOffset(340, 37)
 	local zoomOut = button(controls, "−")
 	zoomOut.Size = UDim2.fromOffset(32, 31)
 	zoomOut.Position = UDim2.fromOffset(3, 3)
@@ -148,8 +149,16 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	zoomIn.Size = UDim2.fromOffset(32, 31)
 	zoomIn.Position = UDim2.fromOffset(71, 3)
 
+	local branchFinder = button(controls, "Next branch")
+	branchFinder.Size, branchFinder.Position = UDim2.fromOffset(102, 31), UDim2.fromOffset(106, 3)
+	local search = Instance.new("TextBox")
+	search.PlaceholderText, search.Text, search.ClearTextOnFocus = "Find upgrade", "", false
+	search.BackgroundColor3, search.TextColor3, search.Font, search.TextSize = palette.background, palette.text, Enum.Font.GothamMedium, 14
+	search.Size, search.Position, search.Parent = UDim2.fromOffset(116, 31), UDim2.fromOffset(214, 3), controls
+
 	local selected: Catalog.Node? = nil
 	local requesting = false
+	local pendingNode: string? = nil
 	local requestNumber = 0
 	local playerGui = assert(gui.Parent)
 	local zoom, offset = 1, Vector2.zero
@@ -160,6 +169,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	local branchColors: { [string]: Color3 } = {}
 	local buttons: { [string]: TextButton } = {}
 	local outlines: { [string]: UIStroke } = {}
+	local connections: { { line: Frame, first: string, last: string } } = {}
 	local captions: { [string]: TextLabel } = {}
 
 	for _, node in Catalog.List do
@@ -178,6 +188,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			line.Position = UDim2.fromOffset(mid.X, mid.Y)
 			line.Size = UDim2.fromOffset(delta.Magnitude, 3)
 			line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
+			table.insert(connections, { line = line, first = prerequisite, last = node.id })
 		end
 	end
 
@@ -208,6 +219,12 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	local function state(node: Catalog.Node, balance: number): (string, Color3)
 		if owned:GetAttribute(node.id) then
 			return if node.rank and node.rank.level == node.rank.maximum then "Maxed" else "Purchased", palette.purchased
+		end
+		local milestone = node.unlock and node.unlock.milestone
+		if milestone then
+			local progress = player:GetAttribute(milestone.attribute)
+			local value = if typeof(progress) == "number" then progress elseif progress == true then 1 else 0
+			if value < milestone.minimum then return "Locked", palette.locked end
 		end
 		if node.biome and player:GetAttribute("FacilityUnlocked_" .. node.biome) ~= true then return "Locked", palette.locked end
 		if (player:GetAttribute("AscensionCount") :: number? or 0) < (node.ascension or 0) then return "Locked", palette.locked end
@@ -254,6 +271,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		end
 		table.sort(changes)
 		local required = {}
+		if node.unlock and node.unlock.milestone then table.insert(required, node.unlock.milestone.label) end
 		if node.prestige then table.insert(required, "Prestige " .. node.prestige) end
 		if node.biome then table.insert(required, Biomes.ById[node.biome].name) end
 		if node.ascension then table.insert(required, "Ascension " .. node.ascension) end
@@ -298,7 +316,15 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			nodeButton.BackgroundColor3 = color
 			captions[id].Text = if current == "Purchased" or current == "Maxed" then current
 				else string.format("%s  ·  $%d", current, Catalog.ById[id].price)
-			outlines[id].Enabled = selected ~= nil and selected.id == id
+			local chosen = selected ~= nil and selected.id == id
+			outlines[id].Enabled = chosen or current == "Available" or current == "Purchased" or current == "Maxed"
+			outlines[id].Thickness = if chosen then 3 else 1.5
+			outlines[id].Transparency = if chosen then 0 else 0.34
+		end
+		for _, connection in connections do
+			local finished = owned:GetAttribute(connection.first) and owned:GetAttribute(connection.last)
+			connection.line.BackgroundColor3 = if finished then branchColors[Catalog.ById[connection.last].branch] else palette.edge
+			connection.line.BackgroundTransparency = if finished then 0 else 0.5
 		end
 		for branch, maxButton in maxButtons do
 			local unfinished = remaining[branch] == true
@@ -372,6 +398,9 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		nodeButton.Position = UDim2.fromOffset(node.position.X, node.position.Y)
 		nodeButton.Size = UDim2.fromOffset(nodeSize.X, nodeSize.Y)
 		nodeButton.ZIndex = 2
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0, if node.unlock then 16 else 8)
+		round.Parent = nodeButton
 
 		local caption = label(nodeButton, node.name, 16, palette.text)
 		caption.Position = UDim2.fromOffset(8, 5)
@@ -428,6 +457,33 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		offset = (size - bounds * zoom) / 2 - graphMin * zoom
 		applyView()
 	end
+
+	local function focusNode(node: Catalog.Node)
+		selected = node
+		zoom = math.max(0.62, zoom)
+		offset = viewport.AbsoluteSize / 2 - node.position * zoom
+		applyView()
+		details.CanvasPosition = Vector2.zero
+		refresh()
+	end
+	local branchIndex = 0
+	branchFinder.Activated:Connect(function()
+		branchIndex = branchIndex % #Catalog.Branches + 1
+		local branch = Catalog.Branches[branchIndex].id
+		branchFinder.Text = branch
+		for _, node in Catalog.List do
+			if node.branch == branch then focusNode(node); break end
+		end
+	end)
+	search.FocusLost:Connect(function(enter)
+		if not enter then return end
+		local query = search.Text:lower()
+		if #query == 0 then return end
+		for _, node in Catalog.List do
+			if node.name:lower():find(query, 1, true) then focusNode(node); return end
+		end
+		status.Text = "No upgrade matched."
+	end)
 
 	local function layout()
 		local narrow = menu.AbsoluteSize.X < 680
@@ -524,6 +580,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			return
 		end
 		requesting = true
+		pendingNode = node.id
 		requestNumber += 1
 		local sent = requestNumber
 		status.Text = ""
@@ -532,6 +589,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		task.delay(3, function()
 			if requesting and sent == requestNumber then
 				requesting = false
+				pendingNode = nil
 				status.Text = "No response. Try again."
 				status.TextColor3 = palette.subtle
 				refresh()
@@ -539,7 +597,16 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		end)
 	end)
 	remote.OnClientEvent:Connect(function(ok: boolean, message: string)
+		local node = pendingNode and buttons[pendingNode]
+		pendingNode = nil
 		requesting = false
+		if ok and node and playerGui:GetAttribute("Journey_reduced") ~= true then
+			local scale = Instance.new("UIScale")
+			scale.Scale, scale.Parent = 1.10, node
+			local animation = TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Quad), { Scale = 1 })
+			animation.Completed:Once(function() scale:Destroy() end)
+			animation:Play()
+		end
 		status.Text = message
 		status.TextColor3 = if ok then Color3.fromRGB(156, 237, 183) else Color3.fromRGB(255, 185, 141)
 		refresh()
@@ -551,7 +618,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		if menu.Visible then refresh() end
 	end)
 	player.AttributeChanged:Connect(function(name)
-		if menu.Visible and (name == "AscensionCount" or name == "PrestigeCount" or name:sub(1, 17) == "FacilityUnlocked_") then refresh() end
+		if menu.Visible and (name == "FactoryMastery" or name == "ExpeditionRank" or name == "BossChallengeRank" or name == "MutationResearchComplete" or name == "AscensionCount" or name == "PrestigeCount" or name:sub(1, 17) == "FacilityUnlocked_") then refresh() end
 	end)
 	local refreshPending = false
 	owned.AttributeChanged:Connect(function()

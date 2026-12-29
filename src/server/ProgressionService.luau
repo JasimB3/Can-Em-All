@@ -3,12 +3,15 @@
 local Http = game:GetService("HttpService")
 local Shared = game:GetService("ReplicatedStorage").FactoryShared
 local Biomes = require(Shared.BiomeCatalog)
+local Operations = require(Shared.OperationsCatalog)
 local Config = require(Shared.EndgameCatalog)
 local Data = require(script.Parent.ProgressionData)
 local Profiles = require(script.Parent.ProfileService)
 local Schema = require(script.Parent.ProfileSchema)
 local Economy = require(script.Parent.PlayerEconomy)
 local Upgrades = require(script.Parent.UpgradeService)
+local PetCatalog = require(Shared.PetCatalog)
+local Pets = require(script.Parent.PetService)
 local Index = require(script.Parent.CollectionIndex)
 
 local Service = {}
@@ -24,7 +27,15 @@ local tutorial = { "kill", "collect", "deposit", "can", "sell", "upgrade", "auto
 local function publish(player: Player, state: Data.Data)
 	player:SetAttribute("FactoryJourney", Http:JSONEncode(state))
 	player:SetAttribute("FactoryBiome", state.biome)
+	player:SetAttribute("FactoryMastery", state.operations.mastery[state.biome] or 0)
 	player:SetAttribute("AscensionCount", state.ascensions)
+	local operations = state.operations
+	local expedition, boss = 0, 0
+	for _, record in operations.expeditions do expedition = math.max(expedition, record.rank) end
+	for _, rank in operations.bossRank do boss = math.max(boss, rank) end
+	player:SetAttribute("ExpeditionRank", expedition)
+	player:SetAttribute("BossChallengeRank", boss)
+	player:SetAttribute("MutationResearchComplete", operations.research)
 	for id in state.unlocked do player:SetAttribute("FacilityUnlocked_" .. id, true) end
 end
 
@@ -37,7 +48,85 @@ local function effects(player: Player, state: Data.Data)
 	for id in state.perks do
 		for stat, amount in Config.Perks[id].effects do totals[stat] = (totals[stat] or 0) + amount end
 	end
+	if state.operations.research then totals.Resistance = (totals.Resistance or 0) + 6 end
 	Upgrades.setJourneyBonuses(player, totals)
+end
+
+function Service.storeAbilities(player: Player, slots: { [number]: string })
+	local state = profiles[player]
+	if not state then return end
+	state.operations.equipped = {}
+	for slot, id in slots do state.operations.equipped[tostring(slot)] = id end
+end
+
+function Service.masteryBonus(player: Player): number
+	local state = profiles[player]
+	return if state then math.min(Operations.MasteredOrders, state.operations.mastery[state.biome] or 0) * 0.02 else 0
+end
+
+function Service.routeCan(player: Player, variant: string): boolean
+	local state = profiles[player]
+	if not state or not Profiles.active(player) then return false end
+	local operations = state.operations
+	local order = operations.orders[state.biome]
+	if not order then return false end
+	local definition = Operations.Orders[state.biome][order.id]
+	local need = definition.needs[variant]
+	local count = order.counts[variant] or 0
+	if not need or count >= need then return false end
+	order.counts[variant] = count + 1
+	for id, amount in definition.needs do
+		if (order.counts[id] or 0) < amount then publish(player, state); return true end
+	end
+	operations.orders[state.biome] = nil
+	operations.mastery[state.biome] = math.min(1000000, (operations.mastery[state.biome] or 0) + 1)
+	Economy.creditMoney(player, definition.reward)
+	Index.discover(player, "factory_order_" .. state.biome)
+	publish(player, state)
+	return true
+end
+
+function Service.bossRank(player: Player, id: string): number
+	local state = profiles[player]
+	return if state then state.operations.bossRank[id] or 0 else 0
+end
+
+function Service.recordBossRank(player: Player, id: string, level: number)
+	local state = profiles[player]
+	if not state or not Profiles.active(player) then return end
+	state.operations.bossRank[id] = math.max(state.operations.bossRank[id] or 0, level)
+	if level > 1 then state.operations.fragments = math.min(1000000, state.operations.fragments + level * 3) end
+	publish(player, state)
+end
+
+function Service.awardElite(player: Player, fragments: number)
+	local state = profiles[player]
+	if not state or not Profiles.active(player) then return end
+	state.operations.elites = math.min(1000000, state.operations.elites + 1)
+	state.operations.fragments = math.min(1000000, state.operations.fragments + fragments)
+	Index.discover(player, "achievement_elite")
+	publish(player, state)
+end
+
+function Service.awardExpedition(player: Player, biome: string, rank: number, tokens: number, elapsed: number?)
+	local state = profiles[player]
+	if not state or not Profiles.active(player) then return end
+	local operations = state.operations
+	operations.tokens = math.min(1000000, operations.tokens + tokens)
+	if elapsed then
+		local record = operations.expeditions[biome] or { turns = 0, rank = 0, best = 0 }
+		local first = record.turns == 0
+		record.turns = math.min(1000000, record.turns + 1)
+		record.rank = math.max(record.rank, rank)
+		local seconds = math.max(1, math.ceil(elapsed))
+		record.best = if record.best == 0 then seconds else math.min(record.best, seconds)
+		operations.expeditions[biome] = record
+		operations.bosses = math.min(1000000, operations.bosses + 1)
+		operations.fragments = math.min(1000000, operations.fragments + rank * 3)
+		Index.discover(player, "expedition_" .. biome)
+		if first then Pets.grantCrates(player, PetCatalog.ExpeditionTiers[biome], 1) end
+	end
+	publish(player, state)
 end
 
 function Service.load(player: Player, saved: Data.Data?)
@@ -100,7 +189,21 @@ end
 function Service.action(player: Player, action: string, id: string, value: unknown): string?
 	local state = profiles[player]
 	if not state or not Profiles.active(player) then return nil end
-	if action == "Research" then
+	if action == "AcceptOrder" then
+		local board = Operations.Orders[state.biome]
+		local definition = board[id]
+		if not definition or state.operations.orders[state.biome]
+			or (state.operations.mastery[state.biome] or 0) < definition.mastery then return "Order unavailable." end
+		state.operations.orders[state.biome] = { id = id, counts = {} }
+	elseif action == "ExpeditionExchange" then
+		if state.operations.tokens < 20 or not Pets.grantCrates(player, PetCatalog.ExpeditionTiers[state.biome], 1) then return "You need 20 expedition tokens and room for a crate." end
+		state.operations.tokens -= 20
+	elseif action == "MutationResearch" then
+		if state.operations.research or state.operations.fragments < 15 then return "Research requires 15 mutation fragments." end
+		state.operations.fragments -= 15
+		state.operations.research = true
+		effects(player, state)
+	elseif action == "Research" then
 		local definition = Config.Research[id]
 		if not definition or state.research[id] or not state.unlocked[definition.biome]
 			or (definition.requires and not state.research[definition.requires]) then return "Research locked." end

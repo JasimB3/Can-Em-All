@@ -17,7 +17,7 @@ function Survival.new(owner: Player, center: Vector3)
 	return setmetatable({
 		owner = owner, center = center, sight = sight, encounterCenter = nil :: Vector3?,
 		character = nil :: Model?, humanoid = nil :: Humanoid?,
-		lastHit = -math.huge, protectedUntil = 0, nextDash = 0, slowUntil = 0,
+		shieldUntil = 0, shield = 0, lastHit = -math.huge, protectedUntil = 0, nextDash = 0, slowUntil = 0,
 	}, Survival)
 end
 
@@ -25,6 +25,7 @@ export type Service = typeof(Survival.new(nil :: any, Vector3.zero))
 
 function Survival.spawn(self: Service, character: Model, humanoid: Humanoid)
 	self.character, self.humanoid = character, humanoid
+	self.shield, self.shieldUntil = 0, 0
 	self.lastHit, self.nextDash, self.slowUntil = -math.huge, 0, 0
 	self.owner:SetAttribute("DodgeReadyAt", 0)
 	self.protectedUntil = os.clock() + Config.RespawnProtection
@@ -60,7 +61,14 @@ function Survival.damage(self: Service, root: BasePart, amount: number, origin: 
 	if now < self.protectedUntil or self:target(encounterCenter) ~= root or not self:clear(origin, root.Position) then return false end
 	local humanoid = assert(self.humanoid)
 	local before = humanoid.Health
-	humanoid:TakeDamage(amount * (1 - math.clamp(Upgrades.stat(self.owner, "Resistance"), 0, 75) / 100))
+	amount *= 1 - math.clamp(Upgrades.stat(self.owner, "Resistance"), 0, 75) / 100
+	if now < self.shieldUntil and self.shield > 0 then
+		local blocked = math.min(self.shield, amount)
+		self.shield -= blocked
+		amount -= blocked
+	end
+	if amount <= 0 then return false end
+	humanoid:TakeDamage(amount)
 	if humanoid.Health >= before then return false end
 	self.lastHit = now
 	self.protectedUntil = now + Config.HitProtection
@@ -91,18 +99,19 @@ function Survival.update(self: Service, dt: number)
 	end
 end
 
-function Survival.dash(self: Service)
+function Survival.dash(self: Service, protection: number?): boolean
 	local now = os.clock()
 	local root = self:target(self.encounterCenter)
-	if not root or now < self.nextDash then return end
+	if not root or now < self.nextDash then return false end
 	local direction = root.CFrame.LookVector * Vector3.new(1, 0, 1)
-	if direction.Magnitude < 0.01 then return end
+	if direction.Magnitude < 0.01 then return false end
 	local cooldown = math.max(Config.MinimumDashCooldown, Upgrades.stat(self.owner, "DashCooldown"))
 	self.nextDash = now + cooldown
 	self.owner:SetAttribute("DodgeReadyAt", Workspace:GetServerTimeNow() + cooldown)
-	self.protectedUntil = math.max(self.protectedUntil, now + Config.DashProtection)
+	self.protectedUntil = math.max(self.protectedUntil, now + (protection or Config.DashProtection))
 	local speed = root.AssemblyLinearVelocity
 	root.AssemblyLinearVelocity = direction.Unit * Config.DashSpeed + Vector3.yAxis * speed.Y
+	return true
 end
 
 return Survival
