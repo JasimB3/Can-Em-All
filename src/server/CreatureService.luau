@@ -12,6 +12,7 @@ local Upgrades = require(script.Parent.UpgradeService)
 local Definitions = require(ReplicatedStorage.FactoryShared.CreatureVariants)
 local FactoryConfig = require(script.Parent.Config.Factory)
 local Survival = require(script.Parent.SurvivalService)
+local Kits = require(script.Parent.Config.CombatKits)
 local Attacks = require(script.Parent.SlimeAttacks)
 local Combat = require(script.Parent.Config.Survival)
 local Pets = require(script.Parent.PetService)
@@ -23,14 +24,14 @@ local Product = require(ReplicatedStorage.FactoryShared.ProductVariants)
 local Variants = {}
 
 type Variant = {
-	id: string, name: string, attack: string, trait: string?, health: number, speed: number, fleeSpeed: number, fleeDuration: number,
+	id: string, name: string, trait: string?, health: number, speed: number, fleeSpeed: number, fleeDuration: number,
 	size: Vector3, color: Color3, yield: number, halfX: number, halfZ: number,
 }
 
 for id, definition in Definitions.ById do
 	local size = definition.size or Config.Size
 	local item: Variant = {
-		id = id, name = definition.name, attack = definition.attack or id, trait = definition.trait,
+		id = id, name = definition.name, trait = definition.trait,
 		health = definition.health or Config.MaxHealth,
 		speed = definition.speed or Config.MoveSpeed,
 		fleeSpeed = definition.fleeSpeed or Config.FleeSpeed,
@@ -218,7 +219,7 @@ function CreatureService.damage(self: Service, part: BasePart, amount: number, o
 		return nil, nil
 	end
 
-	if creature.variant.trait == "shield" and os.clock() < creature.windupUntil then amount *= 0.52 end
+	if (creature.variant.trait == "shield" or Kits.Slimes[creature.variant.id].effect == "guard") and os.clock() < creature.windupUntil then amount *= 0.52 end
 	creature.health -= amount
 	if creature.health > 0 then
 		part:SetAttribute("Health", creature.health)
@@ -318,7 +319,7 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 	local distance = offset.Magnitude
 	if distance > Combat.AggroRange then return false end
 	if distance < 0.05 then offset, distance = Vector3.xAxis * 0.05, 0.05 end
-	if variant.id == "golden" then
+	if variant.id == "golden" and now >= creature.windupUntil and now < creature.nextAttack then
 		if distance > Combat.EvadeRange then return false end
 		creature.fleeDirection = -offset.Unit
 		creature.fleeRemaining = 0.25
@@ -339,13 +340,13 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 		return true
 	end
 	creature.lungeTarget = nil
-	local attack = Combat.Attacks[if variant.trait == "blast" then "blast" else variant.attack]
+	local attack = Kits.Slimes[variant.id]
 	if not attack then return false end
 	if now >= creature.nextAttack then
-		local nextAttack = self.attacks:begin(creature.part, variant.attack, target, now)
+		local nextAttack = self.attacks:begin(creature.part, variant.id, target, now)
 		if nextAttack then
 			creature.nextAttack, creature.windupUntil = nextAttack, now + attack.windup
-			if attack.kind == "lunge" then creature.lungeTarget = target.Position end
+			if attack.kind == "charge" or attack.kind == "jump" then creature.lungeTarget = target.Position end
 			if variant.trait == "blink" then
 				creature.position = randomPosition(self, variant)
 			elseif variant.trait == "heal" then
@@ -362,7 +363,7 @@ local function moveCombat(self: Service, creature: Creature, target: BasePart, d
 			return true
 		end
 	end
-	if distance <= attack.reach * 0.72 then return true end
+	if now < creature.nextAttack - attack.recovery * 0.5 or distance <= attack.reach * 0.72 then return true end
 
 	-- The creature field has no interior obstacles. Clamp every chase step to
 	-- its arena bounds and resume wandering when the owner leaves the field.
@@ -403,6 +404,13 @@ function CreatureService.clearEvent(self: Service, serial: number)
 			creature.part:Destroy()
 		end
 	end
+end
+
+function CreatureService.spawnForTesting(self: Service, variant: string, count: number): boolean
+	if not Variants[variant] or count < 1 or count > 12 or count % 1 ~= 0 then return false end
+	if #self.live + count > Upgrades.stat(self.owner, "Population") + 12 then return false end
+	for _ = 1, count do spawnCreature(self, 0, variant) end
+	return true
 end
 
 function CreatureService.spawnRareEncounter(self: Service): boolean

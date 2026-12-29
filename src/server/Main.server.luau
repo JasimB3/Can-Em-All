@@ -82,6 +82,22 @@ end, {
 		return string.format("Facility %s · Prestige %d (%d credits) · Ascension %d (%d credits) · Training %d/8",
 			state.biome, prestige.count, prestige.credits, state.ascensions, state.credits, state.tutorial)
 	end,
+	testslime = function(player, args)
+		local plot = activePlot(player)
+		return if plot and plot.creatures:spawnForTesting(args[2] or "", tonumber(args[3] or "1") or 0)
+			then "Slimes spawned." else "Use !testslime <variant ID> [1–12]."
+	end,
+	bossmove = function(player, args)
+		return if Boss.testMove(player, tonumber(args[2] or "") or 0) then "Attack started." else "Join a fight and use !bossmove <ability number>."
+	end,
+	bossphase = function(player, args)
+		return if Boss.testPhase(player, tonumber(args[2] or "") or 0) then "Phase set." else "Join a fight and use !bossphase <1–3>."
+	end,
+	combatgod = function(player)
+		local enabled = player:GetAttribute("CombatTestInvulnerable") ~= true
+		player:SetAttribute("CombatTestInvulnerable", enabled)
+		return if enabled then "Combat invulnerability enabled." else "Combat invulnerability disabled."
+	end,
 	maxprestige = function(player) return Prestige.maxForTesting(player) end,
 	testcash = function(player, args)
 		local amount = tonumber(args[2] or "")

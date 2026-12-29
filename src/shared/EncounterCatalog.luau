@@ -1,46 +1,19 @@
 --!strict
 
-export type Ability = { kind: string, radius: number, damage: number, windup: number, duration: number? }
-export type Boss = { name: string, color: Color3, variant: string, healthScale: number, reward: number, tokens: number, tier: number, crate: number, abilities: { Ability }, biome: string? }
+export type Ability = { kind: string, radius: number, damage: number, windup: number }
+export type Boss = { name: string, color: Color3, variant: string, healthScale: number, reward: number, tokens: number, tier: number, crate: number, biome: string? }
 export type Event = { name: string, description: string, mode: string, weight: number, duration: number, cooldown: number, announcement: number, minimumPlayers: number, biome: string?, variant: string?, waves: number?, perWave: number?, reward: number }
 
 local bosses: { [string]: Boss } = {
-	slimeking = { name = "Slime King", color = Color3.fromRGB(89, 218, 116), variant = "common", healthScale = 1, reward = 125, tokens = 3, tier = 1, crate = 7, abilities = {
-		{ kind = "melee", radius = 9, damage = 10, windup = 1 },
-		{ kind = "jump", radius = 10, damage = 17, windup = 1.3 },
-		{ kind = "shockwave", radius = 16, damage = 14, windup = 1.5 },
-		{ kind = "summon", radius = 4, damage = 9, windup = 1.35 },
-	} },
-	crystal = { name = "Crystal Behemoth", color = Color3.fromRGB(174, 115, 249), variant = "heavy", healthScale = 1.13, reward = 160, tokens = 4, tier = 3, crate = 8, abilities = {
-		{ kind = "volley", radius = 5, damage = 15, windup = 1.2 },
-		{ kind = "slam", radius = 13, damage = 19, windup = 1.45 },
-		{ kind = "armor", radius = 0, damage = 0, windup = 1, duration = 5 },
-	} },
-	toxic = { name = "Toxic Mutant", color = Color3.fromRGB(183, 246, 64), variant = "fast", healthScale = 1.08, reward = 145, tokens = 4, tier = 2, crate = 9, abilities = {
-		{ kind = "hazard", radius = 7, damage = 9, windup = 1.25, duration = 5 },
-		{ kind = "volley", radius = 5, damage = 13, windup = 1.2 },
-		{ kind = "shield", radius = 0, damage = 0, windup = 1, duration = 3 },
-		{ kind = "summon", radius = 4, damage = 9, windup = 1.4 },
-	} },
-	golden = { name = "Golden Titan", color = Color3.fromRGB(255, 196, 66), variant = "golden", healthScale = 1.22, reward = 185, tokens = 6, tier = 6, crate = 10, abilities = {
-		{ kind = "charge", radius = 4, damage = 18, windup = 1.35 },
-		{ kind = "volley", radius = 5, damage = 16, windup = 1.2 },
-		{ kind = "shockwave", radius = 20, damage = 20, windup = 1.55 },
-		{ kind = "summon", radius = 4, damage = 12, windup = 1.4 },
-	} },
+	slimeking = { name = "Slime King", color = Color3.fromRGB(89, 218, 116), variant = "common", healthScale = 1, reward = 125, tokens = 3, tier = 1, crate = 7 },
+	crystal = { name = "Crystal Behemoth", color = Color3.fromRGB(174, 115, 249), variant = "heavy", healthScale = 1.13, reward = 160, tokens = 4, tier = 3, crate = 8 },
+	toxic = { name = "Toxic Mutant", color = Color3.fromRGB(183, 246, 64), variant = "fast", healthScale = 1.08, reward = 145, tokens = 4, tier = 2, crate = 9 },
+	golden = { name = "Golden Titan", color = Color3.fromRGB(255, 196, 66), variant = "golden", healthScale = 1.22, reward = 185, tokens = 6, tier = 6, crate = 10 },
 }
-bosses.frozen = { name = "Frozen Colossus", color = Color3.fromRGB(115, 209, 250), variant = "frozen_5", biome = "frozen", healthScale = 1.18, reward = 215, tokens = 6, tier = 3, crate = 15, abilities = {
-	{ kind = "volley", radius = 6, damage = 15, windup = 1.15 }, { kind = "hazard", radius = 8, damage = 10, windup = 1.45, duration = 4 }, { kind = "jump", radius = 13, damage = 18, windup = 1.4 },
-} }
-bosses.magma = { name = "Magma Overlord", color = Color3.fromRGB(252, 137, 64), variant = "volcanic_5", biome = "volcanic", healthScale = 1.22, reward = 255, tokens = 7, tier = 4, crate = 16, abilities = {
-	{ kind = "hazard", radius = 8, damage = 10, windup = 1.25, duration = 5 }, { kind = "charge", radius = 5, damage = 19, windup = 1.5 }, { kind = "shockwave", radius = 18, damage = 19, windup = 1.55 },
-} }
-bosses.mutant = { name = "Mutant Abomination", color = Color3.fromRGB(165, 239, 67), variant = "mutant_5", biome = "mutant", healthScale = 1.28, reward = 295, tokens = 8, tier = 5, crate = 17, abilities = {
-	{ kind = "summon", radius = 4, damage = 12, windup = 1.25 }, { kind = "shield", radius = 0, damage = 0, windup = 1, duration = 3 }, { kind = "hazard", radius = 8, damage = 11, windup = 1.3, duration = 5 },
-} }
-bosses.cosmic = { name = "Cosmic Leviathan", color = Color3.fromRGB(133, 126, 249), variant = "orbital_5", biome = "orbital", healthScale = 1.34, reward = 340, tokens = 9, tier = 6, crate = 18, abilities = {
-	{ kind = "charge", radius = 5, damage = 20, windup = 1.3 }, { kind = "volley", radius = 7, damage = 18, windup = 1.4 }, { kind = "shockwave", radius = 20, damage = 22, windup = 1.65 },
-} }
+bosses.frozen = { name = "Frozen Colossus", color = Color3.fromRGB(115, 209, 250), variant = "frozen_5", biome = "frozen", healthScale = 1.18, reward = 215, tokens = 6, tier = 3, crate = 15 }
+bosses.magma = { name = "Magma Overlord", color = Color3.fromRGB(252, 137, 64), variant = "volcanic_5", biome = "volcanic", healthScale = 1.22, reward = 255, tokens = 7, tier = 4, crate = 16 }
+bosses.mutant = { name = "Mutant Abomination", color = Color3.fromRGB(165, 239, 67), variant = "mutant_5", biome = "mutant", healthScale = 1.28, reward = 295, tokens = 8, tier = 5, crate = 17 }
+bosses.cosmic = { name = "Cosmic Leviathan", color = Color3.fromRGB(133, 126, 249), variant = "orbital_5", biome = "orbital", healthScale = 1.34, reward = 340, tokens = 9, tier = 6, crate = 18 }
 local events: { [string]: Event } = {
 	breach = { name = "Containment Breach", description = "Clear escalating waves in your own arena.", mode = "waves", weight = 20, duration = 150, cooldown = 600, announcement = 8, minimumPlayers = 1, waves = 3, perWave = 3, reward = 100 },
 	golden = { name = "Golden Rush", description = "Golden slimes enter every arena. Defeat one to qualify.", mode = "golden", weight = 13, duration = 100, cooldown = 600, announcement = 8, minimumPlayers = 1, reward = 80 },

@@ -1,3 +1,9 @@
+## Slime imports and combat overhaul
+
+- Preserved all four supplied Blender files. Added single-mesh textured FBXs for Common, Fast, Heavy, and Rare. Rare retains the wings and star, with a 9,658 triangle export. Studio import and asset assignment remain required.
+- Added signature attacks for all 26 slimes and phase kits for all eight bosses. Warnings and damage use shared server geometry. Preserved contribution, reward, and damage budget logic. Added authorized encounter testing commands.
+- The [combat catalog](COMBAT_CATALOG.md) documents every attack, Studio setup, and the manual multiplayer and performance checks.
+
 ## Max prestige testing command
 
 Added `!maxprestige` and `/maxprestige` through the existing authorized test-command handlers. Sets the caller to the configured maximum and awards only the credits for skipped levels. Repeated calls grant no extra credits. Existing factory state and purchased perks persist. Requires Studio or an allowlisted test place. Production and encounter fixtures and Rojo build passed. Live Studio chat verification remains open.

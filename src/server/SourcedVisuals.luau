@@ -72,7 +72,12 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 	local custom = if customName then findMesh(customName) else nil
 	local template, problem = custom, nil :: string?
 	if not template then template, problem = findMesh(name) end
-	if custom then preservePaint = true end
+	if custom then
+		preservePaint = true
+		local fit = size / custom.Size
+		size = custom.Size * math.min(fit.X, fit.Y, fit.Z)
+		offset *= CFrame.new(0, -(root.Size.Y - size.Y) / 2, 0)
+	end
 	if not template then
 		report(name, problem)
 		return nil
@@ -126,7 +131,7 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 			weldTo(visual, eye)
 		end
 	end
-	report(name)
+	report(if custom then customName :: string else name)
 	return visual
 end
 

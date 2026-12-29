@@ -55,6 +55,7 @@ function Survival.clear(self: Service, from: Vector3, toward: Vector3): boolean
 end
 
 function Survival.damage(self: Service, root: BasePart, amount: number, origin: Vector3, knockback: number, encounterCenter: Vector3?): boolean
+	if self.owner:GetAttribute("CombatTestInvulnerable") == true then return false end
 	local now = os.clock()
 	if now < self.protectedUntil or self:target(encounterCenter) ~= root or not self:clear(origin, root.Position) then return false end
 	local humanoid = assert(self.humanoid)

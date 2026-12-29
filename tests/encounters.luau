@@ -4,6 +4,14 @@ local now = 0
 local instances = {}
 local function object(class)
 	local instance = { ClassName = class, attributes = {} }
+	function instance:GetChildren()
+		local children = {}
+		for _, child in instances do if child.Parent == self then table.insert(children, child) end end
+		return children
+	end
+	function instance:IsA(kind) return self.ClassName == kind or (self.ClassName == "Part" and kind == "BasePart") end
+	function instance:ClearAllChildren() end
+	function instance:FindFirstChild() return nil end
 	function instance:Destroy() self.destroyed = true; self.Parent = nil end
 	function instance:SetAttribute(name, value) self.attributes[name] = value end
 	function instance:GetAttribute(name) return self.attributes[name] end
@@ -24,6 +32,7 @@ end
 local world = { GetServerTimeNow = function() return now end }
 local players = {}
 services.Players = players
+services.ServerStorage = object("Folder")
 services.ReplicatedStorage = { FactoryShared = shared, WaitForChild = function() return remote end }
 services.TweenService = { Create = function() return { Play = function() end } end }
 local function load(path, parent, more)
@@ -83,6 +92,8 @@ local owner, visitor = player(101), player(202)
 function players:GetPlayers() return { owner, visitor } end
 function players:GetPlayerByUserId(id) return if id == 101 then owner elseif id == 202 then visitor else nil end
 players.PlayerAdded, players.PlayerRemoving = signal(), signal()
+modules.Config.CombatKits = server("Config/CombatKits")
+for _, name in { "CombatPatterns", "CombatEffects", "CombatCast" } do modules[name] = server(name) end
 local Boss = server("SharedBoss")
 modules.SharedBoss = Boss
 Boss.setResourceReward(function(player, _, count) resources[player] = count end)
@@ -100,7 +111,7 @@ assert(target and Boss.contains(target))
 local original = target.attributes.Health
 assert(Boss.damage(visitor, target, 999) == nil)
 assert(Boss.damage(owner, target, 999) < original and target.attributes.Health > original - 60)
-for _ = 1, 42 do
+for _ = 1, 65 do
 	now += 1
 	Boss.update(1, now)
 	Boss.damage(owner, target, 999)

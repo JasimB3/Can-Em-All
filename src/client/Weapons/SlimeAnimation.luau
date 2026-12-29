@@ -115,8 +115,9 @@ local function pose(entry: Entry, visual: Visual, now: number)
 	local death = if entry.deathAt then math.clamp((now - entry.deathAt) / DEATH_TIME, 0, 1) else 0
 	local attackUntil = root:GetAttribute("AttackUntil")
 	local windingUp = typeof(attackUntil) == "number" and attackUntil > workspace:GetServerTimeNow()
+	local hovering = windingUp and root:GetAttribute("AttackStyle") == "stars"
 	local vertical = math.max(0.04, (1 + breathing * (1 - moving * 0.6)
-		+ moving * (takeoff * 0.12 - landing * profile.compress) - hit * 0.20 - (if windingUp then 0.19 else 0)) * (1 - death)^2)
+		+ moving * (takeoff * 0.12 - landing * profile.compress) - hit * 0.20 - (if windingUp and not hovering then 0.19 else 0)) * (1 - death)^2)
 	local lateral = (1 + (1 - math.min(vertical, 1.2)) * 0.30) * (1 - death * 0.95)
 	local scale = Vector3.new(lateral, vertical, lateral)
 	local size = visual.body.size * scale
@@ -124,6 +125,7 @@ local function pose(entry: Entry, visual: Visual, now: number)
 	local extent = (math.abs(rotation.XVector.Y) * size.X + math.abs(rotation.YVector.Y) * size.Y
 		+ math.abs(rotation.ZVector.Y) * size.Z) / 2
 	local hop = moving * takeoff^2 * root.Size.Y * profile.hop * (1 - death)
+	if hovering then hop += root.Size.Y * (0.34 + math.sin(now * 8) * 0.05) end
 	local ground = position.Y - root.Size.Y / 2
 	local center = Vector3.new(position.X, ground + extent + hop, position.Z)
 		- entry.facing.LookVector * (hit * (1 - hit) * 0.22)
