@@ -127,6 +127,37 @@ now += shared.EncounterCatalog.Registration
 Boss.update(0.1, now)
 local paid = money[owner]
 assert(Boss.stop() and money[owner] == paid)
+
+assert(Boss.start("slimeking") and Boss.join(owner, survival))
+now += shared.EncounterCatalog.Registration
+Boss.update(0.1, now)
+local jumpBody
+for _, instance in instances do
+	if instance.Name == "Slime King" and Boss.contains(instance) then jumpBody = instance; break end
+end
+assert(jumpBody)
+root.Position = shared.EncounterCatalog.ArenaCenter + rb.Vector3.new(7, 2, 0)
+assert(Boss.testMove(owner, 1))
+now += 0.75
+Boss.update(0.1, now)
+assert(jumpBody.Position.Y > 4, "Boss jump did not rise during the warning")
+assert(Boss.testMove(owner, 3))
+assert(jumpBody.Position.Y == 3, "Replacing a jump left the boss airborne")
+now += 1.35
+Boss.update(0.1, now)
+local add
+for _, instance in instances do
+	if instance.Name == "Boss Minion" and instance.Parent then add = instance; break end
+end
+assert(add, "Summon warning did not spawn a minion")
+local previous = add.Position.X
+root.Position = shared.EncounterCatalog.ArenaCenter + rb.Vector3.new(18, 2, 0)
+assert(Boss.testMove(owner, 2))
+now += 0.25
+Boss.update(0.25, now)
+assert(add.Position.X > previous, "Minion stopped pursuing during a boss cast")
+assert(Boss.stop())
+
 assert(Boss.start("golden") and Boss.join(owner, survival))
 now += shared.EncounterCatalog.Registration
 Boss.update(0.1, now)
