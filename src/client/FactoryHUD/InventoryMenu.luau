@@ -250,8 +250,11 @@ function Menu.mount(gui: ScreenGui, player: Player, owned: Folder)
 	close.Activated:Connect(toggle)
 	playerGui:GetAttributeChangedSignal("FactoryInventoryOpen"):Connect(function()
 		panel.Visible = playerGui:GetAttribute("FactoryInventoryOpen") == true
-		bar.Visible = not panel.Visible
+		bar.Visible = not panel.Visible and not playerGui:GetAttribute("FactorySkillTreeOpen")
 		render()
+	end)
+	playerGui:GetAttributeChangedSignal("FactorySkillTreeOpen"):Connect(function()
+		bar.Visible = not panel.Visible and not playerGui:GetAttribute("FactorySkillTreeOpen")
 	end)
 	local function watchCharacter(character: Model)
 		lastCharacter = character
@@ -272,7 +275,7 @@ function Menu.mount(gui: ScreenGui, player: Player, owned: Folder)
 	for slot, key in { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three } do
 		local pad = ({ Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadRight, Enum.KeyCode.DPadDown })[slot]
 		CAS:BindAction("FactoryWeapon" .. slot, function(_, state)
-			if state ~= Enum.UserInputState.Begin or Input:GetFocusedTextBox() or panel.Visible then return Enum.ContextActionResult.Pass end
+			if state ~= Enum.UserInputState.Begin or Input:GetFocusedTextBox() or panel.Visible or playerGui:GetAttribute("FactorySkillTreeOpen") then return Enum.ContextActionResult.Pass end
 			remote:FireServer("WeaponSelect", tostring(slot))
 			return Enum.ContextActionResult.Sink
 		end, false, key, pad)

@@ -11,11 +11,11 @@ local function sharedModule(name)
 		require = function(module) return module end, Vector2 = roblox.Vector2, Color3 = roblox.Color3 })
 end
 for _, name in { "AbilityCatalog", "AbilityPaths", "UpgradeRanks", "UpgradeCatalog", "SkillGraphLayout" } do sharedModule(name) end
-local points, regions = shared.SkillGraphLayout()
+local points, regions, subtrees = shared.SkillGraphLayout.layout()
 local occupied = {}
 local count = 0
 for _, node in shared.UpgradeCatalog.List do
-	local point, region = points[node.id], regions[node.branch]
+	local point, region = points[node.id], regions[shared.SkillGraphLayout.branchOf(node)]
 	assert(point and region, "Unplaced node " .. node.id)
 	assert(point.X - 67 >= region.start.X and point.X + 67 <= region.start.X + region.size.X)
 	assert(point.Y - 39 >= region.start.Y and point.Y + 77 <= region.start.Y + region.size.Y + 5)
@@ -24,6 +24,28 @@ for _, node in shared.UpgradeCatalog.List do
 	end
 	table.insert(occupied, point)
 	count += 1
+end
+-- Abilities should have their own individually bounded paths and category.
+for id in shared.AbilityCatalog do
+	local subtree = assert(subtrees[id])
+	for _, node in shared.UpgradeCatalog.List do
+		if node.unlock and node.unlock.ability == id then
+			local point = points[node.id]
+			assert(point.X - 67 >= subtree.start.X and point.X + 67 <= subtree.start.X + subtree.size.X)
+			assert(point.Y - 36 >= subtree.start.Y and point.Y + 73 <= subtree.start.Y + subtree.size.Y)
+		end
+	end
+end
+for _, group in shared.SkillGraphLayout.groups do
+	local column, bottom = nil, 0
+	for _, id in group.branches do
+		local region = regions[id]
+		if region then
+			assert(not column or column == region.start.X, "A category left its group")
+			assert(region.start.Y >= bottom, "Category panels overlap")
+			column, bottom = region.start.X, region.start.Y + region.size.Y
+		end
+	end
 end
 print("Skill layout passed for " .. count .. " nodes")
 

@@ -5,6 +5,7 @@ local Theme = require(script.Parent.FactoryTheme)
 local Http = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContextActionService = game:GetService("ContextActionService")
+local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local Operations = require(ReplicatedStorage.FactoryShared.OperationsCatalog)
 local Abilities = require(ReplicatedStorage.FactoryShared.AbilityCatalog)
@@ -67,19 +68,41 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize, limit.Parent = Vector2.new(680, 665), panel
 
-	local active = "Facilities"
+	local active = "Home"
 	local confirmed = false
-	local tabs = Instance.new("Frame")
-	tabs.Size, tabs.BackgroundTransparency, tabs.Parent = UDim2.new(1, -16, 0, 115), 1, panel
-	tabs.Position = UDim2.fromOffset(8, 8)
-	local tabLayout = Instance.new("UIGridLayout")
-	tabLayout.CellSize, tabLayout.CellPadding, tabLayout.Parent = UDim2.new(0.25, -4, 0, 34), UDim2.fromOffset(4, 4), tabs
+	local groups = {
+		{ name = "Factory operations", icon = "▦", color = Theme.Accents.Factory, pages = { "Facilities", "Orders", "Research", "Specialize" } },
+		{ name = "Combat and challenges", icon = "✦", color = Theme.Accents.Combat, pages = { "Bosses", "Expeditions", "Contracts", "Abilities" } },
+		{ name = "Permanent progression", icon = "◆", color = Theme.Accents.Prestige, pages = { "Prestige", "Ascension" } },
+		{ name = "System", icon = "⚙", color = Theme.Accents.System, pages = { "Settings", "Tutorial" } },
+	}
+	local features = {
+		Facilities = { "▥", "Facilities", "Travel to unlocked facilities." },
+		Orders = { "▣", "Production orders", "Accept shipments and track deliveries." },
+		Research = { "✣", "Research", "Spend crystals and mutation fragments." },
+		Specialize = { "⚙", "Specializations", "Choose how your factory operates." },
+		Bosses = { "▲", "Boss challenges", "Register for shared encounters." },
+		Expeditions = { "➤", "Expeditions", "Clear rooms and extract for rewards." },
+		Contracts = { "▤", "Contracts", "Claim rewards for completed objectives." },
+		Abilities = { "ϟ", "Abilities", "Equip your unlocked active abilities." },
+		Prestige = { "◆", "Prestige", "Review your reset and spend credits." },
+		Ascension = { "✧", "Ascension", "Review requirements and permanent perks." },
+		Settings = { "⚙", "Settings", "Adjust audio, visuals, and preferences." },
+		Tutorial = { "?", "Tutorial", "Review the next training objective." },
+	}
+	local heading = text(panel, "Facility Console", 50)
+	heading.TextSize, heading.Font = 23, Enum.Font.GothamBold
+	heading.Size, heading.Position = UDim2.new(1, -145, 0, 50), UDim2.fromOffset(74, 4)
+	local back = button(panel, "‹ Back", function() end)
+	back.Size, back.Position = UDim2.fromOffset(65, 32), UDim2.fromOffset(8, 12)
+	local close = button(panel, "Close", function() playerGui:SetAttribute("FactoryJourneyOpen", false) end)
+	close.Size, close.Position, close.Modal = UDim2.fromOffset(61, 32), UDim2.new(1, -69, 0, 12), true
 	local list = Instance.new("ScrollingFrame")
-	list.Size, list.Position = UDim2.new(1, -20, 1, -180), UDim2.fromOffset(10, 125)
+	list.Size, list.Position = UDim2.new(1, -20, 1, -112), UDim2.fromOffset(10, 58)
 	list.BackgroundTransparency, list.BorderSizePixel, list.AutomaticCanvasSize = 1, 0, Enum.AutomaticSize.Y
 	list.CanvasSize, list.Parent = UDim2.fromOffset(0, 0), panel
 	local layout = Instance.new("UIListLayout")
-	layout.Padding, layout.Parent = UDim.new(0, 6), list
+	layout.Padding, layout.SortOrder, layout.Parent = UDim.new(0, 9), Enum.SortOrder.LayoutOrder, list
 	local status = text(panel, "", 46)
 	status.Position = UDim2.new(0, 5, 1, -51)
 	local objective = text(gui, "", 48)
@@ -113,21 +136,81 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		if music and music:IsA("SoundGroup") then music.Volume = (state.settings.master or 100) * (state.settings.music or 100) / 10000 end
 	end
 
+	local transition: Tween? = nil
+	local function animatePage()
+		if transition then transition:Cancel(); transition = nil end
+		list.Position = UDim2.fromOffset(10, 58)
+		if playerGui:GetAttribute("Journey_reduced") then return end
+		list.Position = UDim2.fromOffset(16, 58)
+		transition = TweenService:Create(list, TweenInfo.new(0.17, Enum.EasingStyle.Quad), { Position = UDim2.fromOffset(10, 58) })
+		transition:Play()
+	end
+
+	local function addCard(name: string, note: string, color: Color3, action: string?, callback: (() -> ())?, enabled: boolean?, height: number?)
+		local card = Theme.card(list, name, note, color, height or (if action then 112 else 76))
+		card.LayoutOrder = #list:GetChildren()
+		if action then
+			local control = button(card, action, callback or function() end)
+			control.Size, control.Position = UDim2.new(1, -20, 0, 30), UDim2.new(0, 10, 1, -37)
+			control.Active, control.AutoButtonColor = enabled ~= false, enabled ~= false
+			control.BackgroundColor3 = Theme.Button:Lerp(color, if enabled == false then 0.10 else 0.29)
+		end
+		return card
+	end
+
 	local function refresh()
 		read()
 		if not screen.Enabled then return end
 		for _, child in list:GetChildren() do if child ~= layout then child:Destroy() end end
-		if active == "Facilities" then
+		heading.Text = if active == "Home" then "Facility Console" else features[active][2]
+		back.Visible = active ~= "Home" or playerGui:GetAttribute("FactoryJourneyReturn") == "Tree"
+		if active == "Home" then
+			local ops = state.operations or { tokens = 0, fragments = 0, mastery = {} }
+			local progress = {
+				Facilities = Biomes.ById[state.biome].name, Orders = (ops.mastery[state.biome] or 0) .. " shipments completed",
+				Research = ops.fragments .. " mutation fragments", Expeditions = ops.tokens .. " expedition tokens",
+				Prestige = "Prestige " .. tostring(player:GetAttribute("PrestigeCount") or 0),
+				Ascension = state.credits .. " ascension credits", Tutorial = "Training " .. state.tutorial .. "/" .. #instructions,
+			}
+			for _, group in groups do
+				local section = text(list, group.icon .. "  " .. group.name, 29)
+				section.LayoutOrder, section.TextXAlignment, section.TextColor3 = #list:GetChildren(), Enum.TextXAlignment.Left, group.color
+				local tiles = Instance.new("Frame")
+				tiles.LayoutOrder, tiles.BackgroundTransparency = #list:GetChildren() + 1, 1
+				tiles.Size, tiles.Parent = UDim2.new(1, -6, 0, math.ceil(#group.pages / 2) * 107), list
+				local grid = Instance.new("UIGridLayout")
+				grid.CellPadding, grid.CellSize, grid.Parent = UDim2.fromOffset(7, 7), UDim2.new(0.5, -4, 0, 100), tiles
+				for index, page in group.pages do
+					local feature = features[page]
+					local card = Theme.card(tiles, feature[1] .. "  " .. feature[2], feature[3]
+						.. (if progress[page] then "\n" .. progress[page] else ""), group.color, 100)
+					card.LayoutOrder = index
+					local hit = button(card, "", function()
+						if page == "Prestige" then
+							playerGui:SetAttribute("FactoryJourneyOpen", false)
+							playerGui:SetAttribute("FactoryPrestigeReturn", "Console")
+							Focus.open(playerGui, "FactoryPrestigeOpen")
+						else
+							active, confirmed = page, false
+							list.CanvasPosition = Vector2.zero
+							refresh()
+							animatePage()
+						end
+					end)
+					hit.Size, hit.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+				end
+			end
+		elseif active == "Facilities" then
 			text(list, "Use your plot’s Facility Terminal to travel. Stored crystals and queued cans go with you.", 40)
 			for _, id in Biomes.Order do
 				local facility = Biomes.ById[id]
 				local prestige = player:GetAttribute("PrestigeCount") :: number? or 0
 				local allowed = Biomes.allowed(id, prestige, state.ascensions, state.unlocked)
-				text(list, facility.name .. "\n" .. facility.description, 43).TextColor3 = facility.accent
+
 				local caption = if state.biome == id then "Current facility" elseif allowed then "Travel"
 					else string.format("Locked · Prestige %d%s", facility.prestige, if facility.ascension > 0 then " + Ascension " .. facility.ascension else "")
-				local row = button(list, caption, function() if allowed and state.biome ~= id then send("Travel", id) end end)
-				row.Active = allowed and state.biome ~= id
+				addCard("▥  " .. facility.name, facility.description .. "\nPrestige " .. facility.prestige, facility.accent, caption,
+					function() if allowed and state.biome ~= id then send("Travel", id) end end, allowed and state.biome ~= id, 124)
 			end
 		elseif active == "Orders" then
 			local operations = state.operations or { mastery = {}, orders = {} }
@@ -140,15 +223,17 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			for _, id in Operations.OrderKeys do
 				local item = Operations.Orders[state.biome][id]
 				local order = if primary and primary.id == id then primary elseif parallel and parallel.id == id then parallel else nil
-				local parts = {}
+				local parts, delivered, total = {}, 0, 0
 				for variant, needed in item.needs do
 					local count = if order and order.id == id then order.counts[variant] or 0 else 0
 					table.insert(parts, variant:gsub("_", " ") .. " " .. count .. "/" .. needed)
+					delivered += count
+					total += needed
 				end
 				table.sort(parts)
-				text(list, item.customer .. " · " .. item.name .. " · $" .. item.reward .. "\n" .. table.concat(parts, "   "), 55)
-				button(list, if order and order.id == id then "Delivering" elseif mastery < item.mastery then "Requires " .. item.mastery .. " shipments" else "Accept shipment",
-					function() if not order and (not primary or allowSecond and not parallel) and mastery >= item.mastery then send("AcceptOrder", id) end end)
+				local shipment = addCard("▣  " .. item.name .. " · $" .. item.reward, item.customer .. "\n" .. table.concat(parts, "   "), Theme.Accents.Factory, if order and order.id == id then "Delivering" elseif mastery < item.mastery then "Requires " .. item.mastery .. " shipments" else "Accept shipment",
+					function() if not order and (not primary or allowSecond and not parallel) and mastery >= item.mastery then send("AcceptOrder", id) end end, not order and (not primary or allowSecond and not parallel) and mastery >= item.mastery, 130)
+				Theme.meter(shipment, delivered / math.max(1, total), Theme.Accents.Factory).Position = UDim2.new(0, 10, 1, -48)
 			end
 		elseif active == "Expeditions" then
 			local operations = state.operations or { tokens = 0, expeditions = {} }
@@ -160,10 +245,10 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			else
 				for _, id in Operations.DifficultyOrder do
 					local item = Operations.Difficulties[id]
-					button(list, item.label .. " · " .. item.rooms .. " rooms", function()
+					addCard("➤  " .. item.label, item.rooms .. " rooms  ·  " .. (if item.rank > 1 then "Clear previous difficulty to unlock" else "Open to this facility"), Theme.Accents.Expeditions, "Start expedition", function()
 						send("ExpeditionStart", id)
 						playerGui:SetAttribute("FactoryJourneyOpen", false)
-					end)
+					end, (if record then record.rank else 0) >= item.rank - 1)
 				end
 			end
 			if not player:GetAttribute("ExpeditionActive") then
@@ -179,70 +264,101 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		elseif active == "Abilities" then
 			text(list, "Unlock abilities in the skill tree and equip them outside the arena. Use Z, X, and C or press the controller sticks.", 55)
 			for id, ability in Abilities do
-				text(list, ability.name .. " · " .. ability.cooldown .. "s cooldown", 35)
-				button(list, "Equip in slot 1", function() send("AbilityEquip", id, 1) end)
-				button(list, "Equip in slot 2", function() send("AbilityEquip", id, 2) end)
-				button(list, "Equip in slot 3", function() send("AbilityEquip", id, 3) end)
+				local card = addCard("ϟ  " .. ability.name, ability.cooldown .. "s base cooldown", Theme.Accents.Abilities, nil, nil, nil, 111)
+				local first = button(card, "Slot 1", function() send("AbilityEquip", id, 1) end)
+				local second = button(card, "Slot 2", function() send("AbilityEquip", id, 2) end)
+				local third = button(card, "Slot 3", function() send("AbilityEquip", id, 3) end)
+				for index, control in { first, second, third } do
+					control.Size, control.Position = UDim2.new(1/3, -12, 0, 29), UDim2.new((index - 1)/3, 7, 1, -34)
+				end
 			end
 		elseif active == "Bosses" then
 			local ranks = if state.operations then state.operations.bossRank else {}
 			for _, id in Bosses.BossOrder do
 				local boss = Bosses.Bosses[id]
-				text(list, boss.name, 32)
+				local cards = addCard("▲  " .. boss.name, "Highest clear  ·  " .. (({ "Normal", "Hard", "Nightmare" })[ranks[id] or 0] or "None"), boss.color, nil, nil, nil, 110)
 				for level, difficulty in { "Normal", "Hard", "Nightmare" } do
 					local available = (ranks[id] or 0) >= level - 1
-					button(list, difficulty .. (if available then "" else " · Clear previous difficulty"), function()
+					local option = button(cards, difficulty .. (if available then "" else " · Locked"), function()
 						if available then send("BossChallenge", id, level) end
 					end)
+					option.Size, option.Position, option.Active = UDim2.new(1/3, -12, 0, 31), UDim2.new((level - 1)/3, 7, 1, -37), available
 				end
 			end
 		elseif active == "Research" then
 			local operations = state.operations or { fragments = 0, research = false }
 			text(list, operations.fragments .. " mutation fragments", 36)
-			button(list, if operations.research then "Reactive Plating researched" else "Reactive Plating · 15 fragments · +6% resistance",
-				function() if not operations.research then send("MutationResearch", "") end end)
+			addCard("✣  Reactive Plating", "+6% resistance  ·  15 mutation fragments", Theme.Accents.Mutations,
+				if operations.research then "Completed" else "Start research",
+				function() if not operations.research then send("MutationResearch", "") end end,
+				not operations.research and operations.fragments >= 15)
 			text(list, "Spend exact crystal variants at your own terminal. Research survives regular prestige.", 45)
 			for id, item in Config.Research do
-				local cost = Variants.ById[item.resource].name .. " crystals ×" .. item.amount
+				local shiny = item.resource:sub(1, 6) == "shiny_"
+				local cost = (if shiny then "Shiny " else "") .. Variants.ById[if shiny then item.resource:sub(7) else item.resource].name .. " crystals ×" .. item.amount
 				local requirement = (if item.requires then " · Requires " .. Config.Research[item.requires].name else "")
-				text(list, item.name .. " · " .. cost .. requirement .. "\n" .. item.description, 52)
-				button(list, if state.research[id] then "Completed" else "Research " .. item.name, function() send("Research", id) end)
+				addCard("✣  " .. item.name, item.description .. "\n" .. cost .. requirement, Theme.Accents.Research,
+					if state.research[id] then "Completed" else "Start research", function() send("Research", id) end, not state.research[id], 135)
 			end
 		elseif active == "Contracts" then
 			for id, item in Config.Contracts do
 				local progress = state.progress[id] or 0
-				text(list, string.format("%s   %d / %d", item.name, progress, item.amount), 31)
-				button(list, if state.claimed[id] then "Claimed" elseif progress >= item.amount then "Claim $" .. item.money else "In progress",
-					function() if progress >= item.amount and not state.claimed[id] then send("Claim", id) end end)
+				addCard("▤  " .. item.name, string.format("Progress   %d / %d", progress, item.amount), Theme.Accents.Vacuum, if state.claimed[id] then "Claimed" elseif progress >= item.amount then "Claim $" .. item.money else "In progress",
+					function() if progress >= item.amount and not state.claimed[id] then send("Claim", id) end end, progress >= item.amount and not state.claimed[id])
 			end
 		elseif active == "Specialize" then
 			text(list, string.format("Switching costs $%d. Effects apply immediately.", Config.SwitchCost), 36)
 			for id, item in Config.Paths do
-				text(list, item.name .. "\n" .. item.description .. "\n" .. statList(item.effects), 62)
-				button(list, if state.path == id then "Active" else "Switch to " .. item.name, function() send("Specialize", id) end)
+				addCard("⚙  " .. item.name, item.description .. "\n" .. statList(item.effects), Theme.Accents.Factory,
+					if state.path == id then "Active" else "Switch specialization", function() send("Specialize", id) end, state.path ~= id, 138)
 			end
 		elseif active == "Ascension" then
 			local rule = Config.Ascension
-			text(list, string.format("Ascension %d · %d credits\nRequires Prestige %d, %s access, %d regular upgrades, %d prestige perks and %d boss discovery.",
-				state.ascensions, state.credits, rule.Prestige, Biomes.ById[rule.Biome].name, rule.Upgrades, rule.Perks, rule.Bosses), 66)
-			text(list, "Resets money, factory queues and storage, weapons, regular upgrades, prestige, research and specialization. Keeps pets, collections, tokens, unlocked facilities, contracts, settings and ascension perks.", 86)
-			button(list, if confirmed then "Confirm ascension and rejoin" else "Review ascension reset", function()
-				if confirmed then send("Ascend", "", state.ascensions) else confirmed = true; task.defer(refresh) end
-			end)
+			local upgrades = player:FindFirstChild("PurchasedUpgrades")
+			local collection = player:FindFirstChild("FactoryCollection")
+			local upgradeCount, perks, bosses = 0, 0, 0
+			for _, value in (if upgrades then upgrades:GetAttributes() else {}) do if value == true then upgradeCount += 1 end end
+			for key, value in player:GetAttributes() do if key:match("^Prestige_") and value == true then perks += 1 end end
+			for key, value in (if collection then collection:GetAttributes() else {}) do
+				if key:match("^boss_") and value == true then bosses += 1 end
+			end
+			addCard("✧  Ascension " .. state.ascensions, state.credits .. " available credits", Theme.Accents.Ascension)
+			local requirements = {
+				{ "Prestige", player:GetAttribute("PrestigeCount") or 0, rule.Prestige },
+				{ Biomes.ById[rule.Biome].name .. " access", if state.unlocked[rule.Biome] then 1 else 0, 1 },
+				{ "Regular upgrades", upgradeCount, rule.Upgrades }, { "Prestige perks", perks, rule.Perks },
+				{ "Boss discoveries", bosses, rule.Bosses },
+			}
+			local eligible = true
+			for _, item in requirements do
+				local current, target = item[2] :: number, item[3] :: number
+				if current < target then eligible = false end
+				local requirement = addCard(item[1] :: string, string.format("%d / %d", current, target),
+					if current >= target then Theme.Accents.Survival else Theme.Accents.Ascension, nil, nil, nil, 72)
+				Theme.meter(requirement, current / math.max(1, target), Theme.Accents.Ascension).Position = UDim2.new(0, 10, 1, -13)
+			end
+			addCard("Ascension reset", "Resets money, factory queues and storage, weapons, regular upgrades, prestige, research and specialization. Keeps pets, collections, tokens, facilities, contracts, settings and ascension perks.",
+				Theme.Accents.Ascension, if confirmed then "Confirm ascension and rejoin" else "Review ascension reset", function()
+					if not eligible then return end
+					if confirmed then send("Ascend", "", state.ascensions) else confirmed = true; task.defer(refresh) end
+				end, eligible, 162)
 			for id, perk in Config.Perks do
-				text(list, perk.name .. " · " .. perk.cost .. " credits\n"
+				addCard("✧  " .. perk.name .. " · " .. perk.cost .. " credits", ""
 					.. (if perk.startingMoney > 0 then "Starting cash $" .. perk.startingMoney else perk.description or statList(perk.effects))
-					.. (if perk.requires then " · Requires " .. Config.Perks[perk.requires].name else ""), 52)
-				button(list, if state.perks[id] then "Owned" else "Buy " .. perk.name, function() send("AscensionPerk", id) end)
+					.. (if perk.requires then "\nRequires " .. Config.Perks[perk.requires].name else ""), Theme.Accents.Ascension,
+					if state.perks[id] then "Owned" else "Purchase perk", function() send("AscensionPerk", id) end,
+					not state.perks[id] and state.credits >= perk.cost and (not perk.requires or state.perks[perk.requires] == true), 130)
 			end
 		elseif active == "Settings" then
 			for _, item in { {"master","Master volume"}, {"music","Music volume"}, {"effects","Effects volume"} } do
 				local volume = state.settings[item[1]] or 100
-				button(list, item[2] .. " · " .. volume .. "% (tap to cycle)", function() send("Setting", item[1], if volume == 0 then 100 else math.max(0, volume - 25)) end)
+				addCard(item[2], "Audio level", Theme.Accents.System, volume .. "%  ·  Adjust",
+					function() send("Setting", item[1], if volume == 0 then 100 else math.max(0, volume - 25)) end)
 			end
 			for _, item in { {"damage","Hide damage numbers"}, {"pets","Hide other players’ pets"}, {"reduced","Reduce visual effects"}, {"skip","Skip crate animation"} } do
 				local enabled = state.settings[item[1]] == 1
-				button(list, item[2] .. (if enabled then " · On" else " · Off"), function() send("Setting", item[1], if enabled then 0 else 1) end)
+				addCard(item[2], "", Theme.Accents.System, if enabled then "On" else "Off",
+					function() send("Setting", item[1], if enabled then 0 else 1) end, true, 79)
 			end
 		elseif active == "Tutorial" then
 			text(list, instructions[state.tutorial + 1] or "Training complete.", 68)
@@ -250,20 +366,27 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		end
 	end
 
-	for _, name in { "Facilities", "Research", "Orders", "Expeditions", "Abilities", "Bosses", "Contracts", "Specialize", "Ascension", "Settings", "Tutorial", "Close" } do
-		button(tabs, name, function()
-			if name == "Close" then playerGui:SetAttribute("FactoryJourneyOpen", false); return end
-			active, confirmed = name, false
-			list.CanvasPosition = Vector2.zero
-			refresh()
-		end)
-	end
-	local function open()
+	back.Activated:Connect(function()
+		if playerGui:GetAttribute("FactoryJourneyReturn") == "Tree" then
+			playerGui:SetAttribute("FactoryJourneyReturn", nil)
+			Focus.open(playerGui, "FactorySkillTreeOpen")
+			return
+		end
+		active, confirmed = "Home", false
+		list.CanvasPosition = Vector2.zero
+		refresh()
+		animatePage()
+	end)
+	local function open(page: string?)
+		active, confirmed = page or "Home", false
+		list.CanvasPosition = Vector2.zero
+		playerGui:SetAttribute("FactoryJourneyReturn", nil)
 		screen.Enabled = true
 		Focus.open(playerGui, "FactoryJourneyOpen")
 		refresh()
+		animatePage()
 	end
-	local launch = button(gui, "Facility Console", open)
+	local launch = button(gui, "Facility Console", function() open() end)
 	launch.Size, launch.Position = UDim2.fromOffset(114, 30), UDim2.new(0, 16, 1, -310)
 	launch.Modal = false
 	playerGui:GetAttributeChangedSignal("FactoryJourneyOpen"):Connect(function()
@@ -271,14 +394,14 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		if not screen.Enabled then confirmed = false; read()
 		else
 			local requested = playerGui:GetAttribute("FactoryJourneyPage")
-			if requested == "Ascension" then active = requested; playerGui:SetAttribute("FactoryJourneyPage", nil); list.CanvasPosition = Vector2.zero end
+			if requested == "Ascension" or requested == "Research" then active = requested; playerGui:SetAttribute("FactoryJourneyPage", nil); list.CanvasPosition = Vector2.zero end
 			refresh()
 		end
 	end)
 	remote.OnClientEvent:Connect(function(kind, value)
 		if kind == "Open" then open()
-		elseif kind == "OpenExpeditions" then active = "Expeditions"; open()
-		elseif kind == "Notice" and typeof(value) == "string" then status.Text = value end
+		elseif kind == "OpenExpeditions" then open("Expeditions")
+		elseif kind == "Notice" and typeof(value) == "string" then status.Text = value; refresh() end
 	end)
 	player:GetAttributeChangedSignal("FactoryJourney"):Connect(refresh)
 	local expeditionHud = text(gui, "", 36)
@@ -313,7 +436,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			local id = player:GetAttribute("AbilitySlot" .. index)
 			local ability = if typeof(id) == "string" then Abilities[id] else nil
 			local cooldown = math.max(0, math.ceil((player:GetAttribute("AbilityReady" .. index) :: number? or 0) - now))
-			row.Visible = ability ~= nil and not screen.Enabled
+			row.Visible = ability ~= nil and not screen.Enabled and not playerGui:GetAttribute("FactorySkillTreeOpen")
 			if ability then
 				local current = player:GetAttribute("AbilityCharges" .. index) :: number? or 1
 				local max = player:GetAttribute("AbilityMaxCharges" .. index) :: number? or 1

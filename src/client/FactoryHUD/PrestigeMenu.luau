@@ -12,16 +12,16 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local card = Instance.new("Frame")
 	card.Name, card.Visible, card.Active = "PrestigePanel", false, true
 	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.fromScale(0.9, 0.8), Color3.fromRGB(23, 39, 53), 12
+	card.Size, card.BackgroundColor3, card.ZIndex = UDim2.fromScale(0.9, 0.8), Theme.Panel, 12
 	card.Parent = gui
-	Theme.panel(card)
+	Theme.panel(card, Theme.Accents.Prestige)
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MaxSize, bounds.Parent = Vector2.new(480, 520), card
 
 	local function button(parent: Instance, caption: string): TextButton
 		local item = Instance.new("TextButton")
 		item.Text, item.Font, item.TextSize = caption, Enum.Font.GothamBold, 14
-		item.TextColor3, item.BackgroundColor3 = Color3.fromRGB(252, 237, 197), Color3.fromRGB(52, 82, 101)
+		item.TextColor3, item.BackgroundColor3 = Theme.Ink, Theme.Button
 		item.ZIndex, item.Parent = 13, parent
 		Theme.button(item)
 		return item
@@ -39,6 +39,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local close = button(card, "Close")
 	close.Size, close.Position, close.Modal = UDim2.new(1, -24, 0, 29), UDim2.new(0, 12, 1, -37), true
 	local perkButtons: { [string]: TextButton } = {}
+	local requirements: { [string]: TextLabel } = {}
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name, scroll.BackgroundTransparency, scroll.BorderSizePixel = "Perks", 1, 0
 	scroll.Position, scroll.Size = UDim2.fromOffset(12, 116), UDim2.new(1, -24, 1, -204)
@@ -48,8 +49,12 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	layout.Padding, layout.SortOrder, layout.Parent = UDim.new(0, 5), Enum.SortOrder.LayoutOrder, scroll
 	for index, id in Config.Order do
 		local perk = Config.Perks[id]
-		local item = button(scroll, perk.name)
-		item.Size, item.LayoutOrder, item.TextWrapped = UDim2.new(1, -8, 0, 55), index, true
+		local plate = Theme.card(scroll, "◆  " .. perk.name, perk.description, Theme.Accents.Prestige, 128)
+		plate.LayoutOrder = index
+		local item = button(plate, perk.name)
+		item.Size, item.Position, item.TextWrapped = UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 1, -38), true
+		local body = plate:FindFirstChild("Description")
+		if body and body:IsA("TextLabel") then requirements[id] = body end
 		item.Activated:Connect(function() if item.Active then remote:FireServer("perk", id) end end)
 		perkButtons[id] = item
 	end
@@ -59,6 +64,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		local required = player:GetAttribute("PrestigeRequiredMoney") :: number? or Config.FirstRequirement
 		local credits = player:GetAttribute("PrestigeCredits") :: number? or 0
 		local limit = player:GetAttribute("PrestigeAtLimit") == true
+		close.Text = if playerGui:GetAttribute("FactoryPrestigeReturn") then "‹ Back" else "Close"
 		info.Text = string.format("Prestige %d · %d credits\nRequires $%d to earn %d credit\nResets money, storage, upgrades, weapons and factory work. Keeps collections and prestige perks.%s",
 			count, credits, required, Config.Reward, if message then "\n" .. message else "")
 		reset.Active = not pending and not limit and (player:GetAttribute("Money") :: number? or 0) >= required
@@ -71,7 +77,10 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 				elseif perk.requires and not player:GetAttribute("Prestige_" .. perk.requires) then Config.Perks[perk.requires].name else nil
 			item.Active = not owned and not pending and not missing and credits >= perk.cost
 			item.AutoButtonColor = item.Active
-			item.Text = string.format("%s · %s\n%s", perk.name, if owned then "Owned" else tostring(perk.cost) .. " credits", perk.description .. (if not owned and missing then " · Requires " .. missing else ""))
+			item.Text = if owned then "Owned" elseif missing then "Requires " .. missing
+				elseif credits < perk.cost then perk.cost .. " credits needed" else "Purchase · " .. perk.cost .. " credits"
+			item.BackgroundColor3 = Theme.Button:Lerp(Theme.Accents.Prestige, if item.Active then 0.30 else 0.09)
+			if requirements[id] then requirements[id].Text = perk.description end
 		end
 	end
 	local function show(opened: boolean)
@@ -89,7 +98,13 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		else card.Visible, confirmed = false, false end
 	end)
 	open.Activated:Connect(function() show(not card.Visible) end)
-	close.Activated:Connect(function() show(false) end)
+	close.Activated:Connect(function()
+		local destination = playerGui:GetAttribute("FactoryPrestigeReturn")
+		playerGui:SetAttribute("FactoryPrestigeReturn", nil)
+		show(false)
+		if destination == "Tree" then MenuFocus.open(playerGui, "FactorySkillTreeOpen")
+		elseif destination == "Console" then MenuFocus.open(playerGui, "FactoryJourneyOpen") end
+	end)
 	reset.Activated:Connect(function()
 		if not reset.Active then return end
 		if confirmed then

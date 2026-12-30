@@ -1,3 +1,11 @@
+## UI organization and visual quality pass
+
+- Grouped the regular skill tree into four progression areas. Active abilities have individually bounded paths and a slot-capacity panel. Related prerequisites use short links and distant prerequisites show a cross-branch marker. Category shortcuts animate to a readable view. The full-screen tree hides the equipment and ability hotbars.
+- Replaced the Facility Console's button grid with four grouped feature sections. Detail pages use dedicated headings, a back action, grouped cards, shipment and ascension progress, and related actions. Prestige continues using the existing server endpoint and has its own upgrade cards and return navigation.
+- Organized pets into Pets, Evolution, and Crates. Added equipped and favorite filters, improved previews and detail states, and capped the rendered pet page. Mobile switches between list and detail so cards can use the full width.
+- Crate preview shows the earned quantity and six weighted reward previews. Reveals retain the server-selected winner, with a centered marker, skip, and rarity feedback.
+- Rojo, Luau compilation, and offline fixtures passed. Desktop and mobile layout previews are provided separately. Studio-native captures and Play-mode verification remain open.
+
 ## Skill tree and equipment locker
 
 - Replaced the stretched regular skill tree with branch clusters calculated from the existing prerequisite graph. Nodes use icon shapes, state outlines, readable price labels, a local opening zoom, search, branch cycling, and direct links to Prestige and Ascension. Cross-branch prerequisites are marked on the node and listed in its details. Confirmed purchases pulse the node and links and respect reduced effects.
