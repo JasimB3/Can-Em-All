@@ -20,7 +20,7 @@ local function loadScript(path, extras, returnOverride)
 		script = { Parent = libs },
 		Instance = { new = object },
 		game = { GetService = function(_, name)
-			return if name == "ReplicatedStorage" then menu elseif name == "Workspace" then workspace else {}
+			return if name == "ReplicatedStorage" then menu elseif name == "Workspace" then workspace elseif name == "HttpService" then { JSONEncode = function() return "{}" end } else {}
 		end },
 		require = function(m) return m end,
 	}
@@ -47,6 +47,8 @@ libs.PetData = server("PetData")
 menu.FactoryShared.EndgameCatalog = loadScript("src/shared/EndgameCatalog.luau")
 menu.FactoryShared.OperationsCatalog = loadScript("src/shared/OperationsCatalog.luau")
 menu.FactoryShared.AbilityCatalog = loadScript("src/shared/AbilityCatalog.luau")
+menu.FactoryShared.CombatConfig = loadScript("src/shared/CombatConfig.luau")
+menu.FactoryShared.WeaponCatalog = loadScript("src/shared/WeaponCatalog.luau", { script = { Parent = menu.FactoryShared } })
 libs.OperationsData = server("OperationsData")
 libs.ProgressionData = server("ProgressionData")
 local Schema = server("ProfileSchema")
@@ -258,7 +260,7 @@ print("Prestige transaction passed: committed retry, disconnect fence, collectio
 local function shared(name)
 	return loadScript("src/shared/" .. name .. ".luau", { script = { Parent = menu.FactoryShared } })
 end
-for _, module in { "AbilityCatalog", "UpgradeRanks", "UpgradeCatalog", "CombatConfig", "WeaponCatalog", "AutomationCatalog", "VacuumConfig" } do
+for _, module in { "AbilityCatalog", "AbilityPaths", "UpgradeRanks", "UpgradeCatalog", "CombatConfig", "WeaponCatalog", "AutomationCatalog", "VacuumConfig" } do
 	menu.FactoryShared[module] = shared(module)
 end
 libs.Config.UpgradeRules = server("Config/UpgradeRules")
@@ -474,3 +476,30 @@ assert(Schema.read({version = Schema.Version, data = operationsSave}).data.journ
 operationsSave.journey.operations.tokens = -1
 assert(not Schema.read({version = Schema.Version, data = operationsSave}))
 print("Operations passed: exact order routing, overflow sales, partial and full expedition ledger, mastery and save validation")
+
+local loadoutProfile = Journey.snapshot(player)
+loadoutProfile.operations.weaponSlots = { ["1"] = "sword", ["2"] = "pistol" }
+loadoutProfile.operations.masteryHits = { pistol = 55 }
+local loadoutSave = Schema.new()
+loadoutSave.journey = loadoutProfile
+local decodedLoadout = assert(Schema.read({ version = Schema.Version, data = loadoutSave })).data.journey.operations
+assert(decodedLoadout.weaponSlots["2"] == "pistol" and decodedLoadout.masteryHits.pistol == 55)
+loadoutProfile.operations.weaponSlots["2"] = "sword"
+assert(not Schema.read({ version = Schema.Version, data = loadoutSave }))
+loadoutProfile.operations.weaponSlots["2"] = "launch_admin"
+assert(not Schema.read({ version = Schema.Version, data = loadoutSave }))
+print("Loadout saves passed: equipped IDs and mastery round trip, duplicate and invalid weapon rejection")
+
+upgrades.remove(player)
+upgrades.load(player, { "parallel_orders", "contract_bonus" })
+assert(Journey.action(player, "AcceptOrder", "standard") == "Updated.")
+assert(Journey.action(player, "AcceptOrder", "bulk") == "Updated.")
+assert(Journey.action(player, "AcceptOrder", "standard") == "Order unavailable.")
+local balanceBeforeOrders = Economy.snapshot(player)
+assert(Journey.routeCan(player, "heavy"), "Secondary order did not accept matching product")
+for _ = 1, 4 do assert(Journey.routeCan(player, "common")) end
+for _ = 1, 3 do assert(Journey.routeCan(player, "fast")) end
+local activeOrder = Journey.snapshot(player).operations.orders.factory
+assert(activeOrder.id == "bulk" and activeOrder.counts.heavy == 1)
+assert(Economy.snapshot(player) == balanceBeforeOrders + 151)
+print("Parallel orders passed: secondary routing, no duplicate order, promotion and reward bonus")

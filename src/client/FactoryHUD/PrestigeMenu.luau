@@ -84,7 +84,9 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		end
 	end
 	playerGui:GetAttributeChangedSignal("FactoryPrestigeOpen"):Connect(function()
-		if not playerGui:GetAttribute("FactoryPrestigeOpen") then card.Visible, confirmed = false, false end
+		if playerGui:GetAttribute("FactoryPrestigeOpen") then
+			if not card.Visible then card.Visible, confirmed = true, false; refresh() end
+		else card.Visible, confirmed = false, false end
 	end)
 	open.Activated:Connect(function() show(not card.Visible) end)
 	close.Activated:Connect(function() show(false) end)

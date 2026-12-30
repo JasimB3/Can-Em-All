@@ -11,13 +11,36 @@ local states: { [Player]: State } = {}
 local random = Random.new()
 local Pets = {}
 
+local function owns(player: Player, id: string): boolean
+	return Upgrades.owns ~= nil and Upgrades.owns(player, id)
+end
+
 local function publish(player: Player, state: State)
 	local effects: { [string]: number } = {}
 	local equipped: { string } = {}
+	local remaining = Catalog.Slots + (if owns(player, "pet_harness") then 1 else 0)
+		+ (if player:GetAttribute("AscensionPetHarness") then 1 else 0)
+	state.data.slotLimit = remaining
+	local ids = {}
+	for key in state.data.stacks do table.insert(ids, key) end
+	table.sort(ids)
+	for _, id in ids do
+		local stack = state.data.stacks[id]
+		stack.equipped = math.min(stack.equipped, remaining)
+		remaining -= stack.equipped
+	end
+	player:SetAttribute("PetSlots", state.data.slotLimit)
 	for key, slot in state.data.stacks do
 		local tier, rarity, level = Catalog.decode(key)
 		if tier and rarity and level and slot.equipped > 0 then
-			for stat, bonus in Catalog.buffs(tier, rarity, level) do effects[stat] = (effects[stat] or 0) + bonus * slot.equipped end
+			local specialty = Catalog.specialty(tier)
+			local specialization = if specialty == 1 then "pet_combat_bond" elseif specialty == 3 then "pet_factory_bond" elseif specialty == 2 then "pet_collection_bond" else ""
+			local multiplier = 1 + (if specialization ~= "" and owns(player, specialization) then 0.16 else 0)
+				+ (if level > 0 and owns(player, "pet_evolved_bond") then 0.12 else 0)
+			for stat, bonus in Catalog.buffs(tier, rarity, level) do
+				local total = bonus * slot.equipped * multiplier
+				effects[stat] = (effects[stat] or 0) + (if stat == "StorageCapacity" then math.floor(total) else total)
+			end
 			for _ = 1, slot.equipped do table.insert(equipped, key) end
 		end
 	end
@@ -32,6 +55,11 @@ function Pets.load(player: Player, data: Data.Data?)
 	states[player] = state
 	for key, stack in state.data.stacks do if stack.count > 0 then Index.discover(player, "pet_" .. key) end end
 	publish(player, state)
+end
+
+function Pets.refresh(player: Player)
+	local state = states[player]
+	if state then publish(player, state) end
 end
 
 function Pets.snapshot(player: Player): Data.Data?
@@ -113,7 +141,7 @@ function Pets.request(player: Player, action: unknown, key: unknown): (string?, 
 			end
 		end
 		table.sort(ranked, function(a, b) return if a.score == b.score then a.id < b.id else a.score > b.score end)
-		local available = Catalog.Slots
+		local available = data.slotLimit
 		for _, item in ranked do
 			item.stack.equipped = math.min(item.stack.count, available)
 			available -= item.stack.equipped
@@ -125,13 +153,15 @@ function Pets.request(player: Player, action: unknown, key: unknown): (string?, 
 		if action == "Equip" then
 			local equipped = 0
 			for _, item in data.stacks do equipped += item.equipped end
-			if equipped >= Catalog.Slots or stack.equipped >= stack.count then return "No free slot or spare pet." end
+			if equipped >= data.slotLimit or stack.equipped >= stack.count then return "No free slot or spare pet." end
 			stack.equipped += 1
 		elseif action == "Unequip" then
 			stack.equipped = math.max(0, stack.equipped - 1)
 		elseif action == "Lock" then stack.locked = not stack.locked
 		elseif action == "Favorite" then stack.favorite = not stack.favorite
 		elseif action == "Evolve" then
+			if level == 3 and not owns(player, "pet_evolution_four") then return "Unlock Evolution Lab IV." end
+			if level == 4 and not owns(player, "pet_evolution_five") then return "Unlock Evolution Lab V." end
 			local cost = Catalog.EvolutionCosts[level + 1]
 			if not cost or stack.locked or stack.count - stack.equipped < cost then return "Evolution requires unlocked, unequipped duplicates." end
 			local nextKey = Catalog.key(tier, rarity, level + 1)

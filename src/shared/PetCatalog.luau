@@ -4,7 +4,7 @@ local Slimes = require(script.Parent.CreatureVariants)
 
 local Catalog = {}
 Catalog.Slots = 3
-Catalog.EvolutionCosts = table.freeze({3, 3, 3})
+Catalog.EvolutionCosts = table.freeze({3, 3, 3, 4, 5})
 Catalog.EvolutionScale = 0.65
 Catalog.EncounterSeconds = 1800
 Catalog.EncounterHealth = 3

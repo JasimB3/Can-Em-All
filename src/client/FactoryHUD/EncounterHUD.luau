@@ -1,5 +1,7 @@
 --!strict
 
+local Theme = require(script.Parent.FactoryTheme)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.FactoryShared.EncounterCatalog)
@@ -29,6 +31,7 @@ function HUD.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local card = Instance.new("Frame")
 	card.Size, card.AnchorPoint, card.Position = UDim2.new(0.89, 0, 0, 122), Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.04)
 	card.BackgroundColor3, card.Visible, card.Parent = navy, false, gui
+	Theme.panel(card)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize, limit.Parent = Vector2.new(465, 122), card
 	local title = text(card, UDim2.new(1, -14, 0, 24), UDim2.fromOffset(7, 4), 16)

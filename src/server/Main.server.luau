@@ -166,7 +166,13 @@ journeyRemote.OnServerEvent:Connect(function(player: Player, action: unknown, id
 	if now < (nextJourney[player] or 0) then return end
 	nextJourney[player] = now + 0.28
 	local message
-	if action == "BossChallenge" and typeof(value) == "number" and value % 1 == 0 and value >= 1 and value <= 3 then
+	if action == "WeaponAssign" and typeof(value) == "number" then
+		local humanoid = plot.survival.humanoid
+		message = if not humanoid or humanoid.Health <= 0 or Expedition.active(player) or plot.survival.encounterCenter
+			or plot.survival:target() then "Assign weapons away from active combat." else WeaponInventory.assign(player, id, value)
+	elseif action == "WeaponSelect" and (id == "1" or id == "2" or id == "3") then
+		WeaponInventory.select(player, tonumber(id) :: number)
+	elseif action == "BossChallenge" and typeof(value) == "number" and value % 1 == 0 and value >= 1 and value <= 3 then
 		local boss = EncounterConfig.Bosses[id]
 		local profile = Journey.snapshot(player)
 		local rank = if profile then profile.operations.bossRank[id] or 0 else 0
@@ -178,8 +184,8 @@ journeyRemote.OnServerEvent:Connect(function(player: Player, action: unknown, id
 		end
 	elseif action == "AbilityEquip" and typeof(value) == "number" then
 		message = if Expedition.active(player) then "Leave the expedition first." else Abilities.equip(player, plot, id, value)
-	elseif action == "AbilityUse" and (id == "1" or id == "2") then
-		Abilities.activate(player, plot, Expedition.creatures(player) or plot.creatures, if id == "1" then 1 else 2)
+	elseif action == "AbilityUse" and (id == "1" or id == "2" or id == "3") then
+		Abilities.activate(player, plot, Expedition.creatures(player) or plot.creatures, tonumber(id) :: number)
 	elseif action == "ExpeditionJoin" and typeof(value) == "number" then
 		message = Expedition.join(player, plot, value)
 	elseif action == "ExpeditionStart" then
@@ -210,11 +216,9 @@ end)
 Upgrades.start(upgrade, function(player, node)
 	local plot = activePlot(player)
 	Journey.record(player, "upgrade")
+	if node.branch == "Pets" then Pets.refresh(player) end
 	local unlock = node.unlock
 	if plot and unlock then
-		if unlock.weapon then
-			WeaponInventory.grant(player, unlock.weapon)
-		end
 		if unlock.machine then
 			Journey.record(player, "automation")
 			plot.automation:activate(player)
@@ -281,6 +285,7 @@ end
 local function remove(player: Player, reason: string?)
 	Expedition.leave(player, false)
 	Abilities.remove(player)
+	WeaponInventory.remove(player)
 	local entry = entries[player]
 	if not entry then
 		return
@@ -360,7 +365,7 @@ local function join(player: Player)
 		Profiles.attach(player, function()
 			return Plots.snapshot(player, plot)
 		end)
-		WeaponInventory.grantOwned(player)
+		WeaponInventory.load(player)
 	end)
 	if not ok then
 		warn("Factory setup failed for " .. player.UserId .. ": " .. tostring(failure))

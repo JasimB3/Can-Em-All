@@ -1,11 +1,12 @@
 --!strict
 
+local Paths = require(script.Parent.AbilityPaths)
 local Abilities = require(script.Parent.AbilityCatalog)
 local RankSeries = require(script.Parent.UpgradeRanks)
 
 export type Rank = { family: string, level: number, maximum: number }
 
-export type Unlock = { weapon: string?, variant: string?, machine: string?, ability: string?, milestone: { attribute: string, minimum: number, label: string }?, weights: { [string]: number }? }
+export type Unlock = { weapon: string?, variant: string?, machine: string?, ability: string?, benefit: string?, milestone: { attribute: string, minimum: number, label: string }?, weights: { [string]: number }? }
 
 export type Node = {
 	id: string,
@@ -24,6 +25,7 @@ export type Node = {
 }
 
 local branches = {
+	{ id = "Pets", color = Color3.fromRGB(185, 121, 247) },
 	{ id = "Expeditions", color = Color3.fromRGB(145, 134, 245) },
 	{ id = "Mutations", color = Color3.fromRGB(235, 111, 204) },
 	{ id = "Bosses", color = Color3.fromRGB(229, 157, 83) },
@@ -182,6 +184,17 @@ for id, ability in Abilities do
 	add(ability.branch, key .. "_tuning", ability.name .. " Tuning", "Reduce this ability's cooldown by 20%.", 620,
 		position.X, position.Y + 84, { key }, {}, { ability = id })
 end
+for id, path in Paths do
+	local ability = Abilities[id]
+	local base = "ability_" .. id
+	local position = abilityCoordinates[id]
+	for index, perk in path do
+		local prerequisite = if index == 5 then { base .. "_path_3", base .. "_path_4" }
+			elseif index >= 3 then { base .. "_path_" .. (index - 2) } else { base .. "_tuning" }
+		add(ability.branch, base .. "_path_" .. index, perk.name, perk.description, 510 + index * 180,
+			position.X + (index % 2) * 48, position.Y + 180 + index * 76, prerequisite, {}, { ability = id })
+	end
+end
 add("Survival", "ability_second_slot", "Second Ability Slot", "Equip an additional active ability.", 900, 4310, 1765,
 	{ "ability_phase_dash", "ability_overdrive" }, {}, { ability = "second_slot" }, nil, 1)
 
@@ -200,6 +213,57 @@ add("Economy", "shipment_foreman", "Shipment Foreman", "Increase your sale bonus
 add("Mutations", "reactive_vessel", "Reactive Vessel", "Strengthen your health and resource capacity after researching Reactive Plating.", 680,
 	120, 2440, { "durability_1", "large_tank" }, { MaxHealth = 9, StorageCapacity = 7 },
 	{ milestone = { attribute = "MutationResearchComplete", minimum = 1, label = "Research Reactive Plating" } })
+
+-- Each upgrade below feeds an existing production, survival or reward consumer.
+add("Survival", "ability_third_slot", "Third Ability Slot", "Equip a third active ability.", 2400, 4530, 1765,
+	{ "ability_second_slot", "ability_energy_shield_path_5" }, {}, { ability = "third_slot" }, nil, nil, nil, 1)
+
+local support = {
+	{ "Survival", "emergency_padding", "Emergency Padding", "durability_1", "Resistance", 4 },
+	{ "Survival", "recovery_station", "Recovery Station", "recovery_2", "HealthRegen", 1 },
+	{ "Survival", "quickstep_kit", "Quickstep Kit", "stride_2", "DashCooldown", -0.12 },
+	{ "Survival", "pressure_suit", "Pressure Suit", "durability_2", "MaxHealth", 12 },
+	{ "Vacuum", "field_intake", "Field Intake", "field_vacuum", "VacuumRange", 3 },
+	{ "Vacuum", "pressure_buffer", "Pressure Buffer", "large_tank", "StorageCapacity", 10 },
+	{ "Vacuum", "rapid_separation", "Rapid Separation", "dual_intake", "CollectionRate", 2 },
+	{ "Creatures", "shiny_sampler", "Shiny Sampler", "shiny_lure", "ShinyChance", 0.7 },
+	{ "Factory", "crystal_die", "Crystal Die", "shiny_press", "ShinyProcess", 12 },
+	{ "Bosses", "salvage_rig", "Salvage Rig", "boss_salvage", "BossResources", 3 },
+	{ "Bosses", "strike_certificate", "Strike Certificate", "boss_contract", "BossDamage", 7 },
+	{ "Bosses", "reinforced_suit", "Reinforced Suit", "boss_guard", "BossResistance", 7 },
+	{ "Expeditions", "field_vitals", "Field Vitals", "expedition_field_kit", "MaxHealth", 11 },
+	{ "Expeditions", "field_pack", "Field Pack", "expedition_field_kit", "StorageCapacity", 8 },
+	{ "Expeditions", "vanguard", "Vanguard Training", "expedition_hardened", "WeaponPower", 7 },
+	{ "Mutations", "filtered_air", "Filtered Air", "reactive_vessel", "Resistance", 5 },
+	{ "Mutations", "mutation_press", "Mutation Press", "reactive_vessel", "ProcessRate", 0.5 },
+	{ "Economy", "export_bonus", "Export Bonus", "shipment_foreman", "SaleBonus", 6 },
+	{ "Automation", "buffer_control", "Buffer Control", "auto_press_tuning", "AutoQueueCapacity", 10 },
+	{ "Automation", "turret_tracking", "Turret Tracking", "turret_calibration", "TurretRange", 4 },
+}
+for index, entry in support do
+	local stat = entry[5] :: string
+	local amount = entry[6] :: number
+	add(entry[1] :: string, entry[2] :: string, entry[3] :: string,
+		string.format("%+.2g %s.", amount, stats[stat].label), 410 + index * 22, 5200 + index * 20, 2000 + index * 40,
+		{ entry[4] :: string }, { [stat] = amount })
+end
+local petProgression = {
+	{ "pet_harness", "Companion Harness", "Equip an extra pet.", "rich_drops", 750 },
+	{ "pet_combat_bond", "Combat Bond", "Increase buffs from combat pets by 16%.", "pet_harness", 900 },
+	{ "pet_factory_bond", "Workshop Bond", "Increase buffs from factory pets by 16%.", "pet_harness", 900 },
+	{ "pet_collection_bond", "Collector Bond", "Increase buffs from collection pets by 16%.", "pet_harness", 900 },
+	{ "pet_evolution_four", "Evolution Lab IV", "Unlock the fourth pet evolution stage.", "pet_harness", 1200 },
+	{ "pet_evolved_bond", "Evolved Bond", "Increase buffs from evolved pets by 12%.", "pet_evolution_four", 1500 },
+	{ "pet_evolution_five", "Evolution Lab V", "Unlock the fifth pet evolution stage.", "pet_evolution_four", 2200 },
+}
+for index, entry in petProgression do
+	add("Pets", entry[1] :: string, entry[2] :: string, entry[3] :: string, entry[5] :: number,
+		120 + index * 80, 2700, { entry[4] :: string }, {}, { benefit = entry[1] :: string })
+end
+add("Economy", "parallel_orders", "Parallel Shipments", "Accept a second shipment at the same facility.", 1300, 6450, 1010,
+	{ "shipment_foreman" }, {}, { benefit = "parallel_orders" })
+add("Economy", "contract_bonus", "Contract bonus", "Increase cash rewards for completed production orders by 12%.", 1600, 6630, 1010,
+	{ "parallel_orders" }, {}, { benefit = "contract_bonus" })
 
 for _, series in RankSeries do
 	for level = 1, series.ranks do

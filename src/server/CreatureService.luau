@@ -498,22 +498,23 @@ function CreatureService.spawnRareEncounter(self: Service): boolean
 	return true
 end
 
-function CreatureService.applyAbility(self: Service, id: string, center: Vector3, duration: number)
+function CreatureService.applyAbility(self: Service, id: string, center: Vector3, duration: number, rangeBonus: number?, pushBonus: number?, damageBonus: number?)
 	for index = #self.live, 1, -1 do
 		local creature = self.live[index]
 		local delta = (creature.position - center) * Vector3.new(1, 0, 1)
-		if creature.boss or delta.Magnitude > 13 or not self.survival:clear(center, creature.position) then continue end
+		if creature.boss or delta.Magnitude > 13 + (rangeBonus or 0) or not self.survival:clear(center, creature.position) then continue end
+		if duration > 0 then creature.slowUntil = math.max(creature.slowUntil, os.clock() + duration) end
 		if id == "time_distortion" then
-			creature.slowUntil = os.clock() + duration
-			creature.nextAttack = math.max(creature.nextAttack, os.clock() + 1.5)
+			creature.nextAttack = math.max(creature.nextAttack, os.clock() + 1.5 + (pushBonus or 0))
 		elseif delta.Magnitude > 0.1 and creature.elite ~= "Juggernaut" then
-			local offset = delta.Unit * (if id == "gravity_bomb" then -math.min(6, delta.Magnitude) else 5)
+			local offset = delta.Unit * (if id == "gravity_bomb" then -math.min(6 + (pushBonus or 0), delta.Magnitude) else 5 + (pushBonus or 0))
 			local radius = creature.variant
 			local p = creature.position + offset - self.center
 			creature.position = self.center + Vector3.new(math.clamp(p.X, -radius.halfX, radius.halfX),
 				p.Y, math.clamp(p.Z, -radius.halfZ, radius.halfZ))
 		end
-		if id == "shockwave" then self:damage(creature.part, 22, center, self.owner) end
+		local damage = (if id == "shockwave" then 22 else 0) + (damageBonus or 0)
+		if damage > 0 then self:damage(creature.part, damage, center, self.owner) end
 	end
 end
 

@@ -1,5 +1,6 @@
 --!strict
 
+local Http = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local Persistence = require(script.Parent.Config.Persistence)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,9 +13,14 @@ type Balance = { resources: number, money: number, unlimited: boolean, variants:
 local balances: { [Player]: Balance } = {}
 local Economy = {}
 
+local function publishStorage(player: Player, balance: Balance)
+	player:SetAttribute("ResourceInventory", Http:JSONEncode(balance.variants))
+end
+
 function Economy.load(player: Player, money: number, storage: number, variants: Variants.Counts?)
 	balances[player] = { resources = storage, money = money, unlimited = false, variants = Variants.legacy(storage, variants) }
 	player:SetAttribute("Resources", storage)
+	publishStorage(player, balances[player])
 	player:SetAttribute("Money", money)
 	Stats.addPlayer(player)
 end
@@ -73,6 +79,7 @@ function Economy.collect(player: Player, capacity: number, variant: unknown): bo
 	Variants.credit(balance.variants, Variants.id(variant), 1)
 	Stats.record(player, "CollectionRate", 1)
 	player:SetAttribute("Resources", balance.resources)
+	publishStorage(player, balance)
 	return true
 end
 
@@ -84,7 +91,9 @@ function Economy.withdraw(player: Player, limit: number): (number, Variants.Coun
 	local amount = math.min(balance.resources, limit)
 	balance.resources -= amount
 	player:SetAttribute("Resources", balance.resources)
-	return amount, Variants.take(balance.variants, amount)
+	local taken = Variants.take(balance.variants, amount)
+	publishStorage(player, balance)
+	return amount, taken
 end
 
 function Economy.spendResource(player: Player, id: string, amount: number): boolean
@@ -94,6 +103,7 @@ function Economy.spendResource(player: Player, id: string, amount: number): bool
 	balance.variants[id] = if remaining > 0 then remaining else nil
 	balance.resources -= amount
 	player:SetAttribute("Resources", balance.resources)
+	publishStorage(player, balance)
 	return true
 end
 

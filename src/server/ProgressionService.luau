@@ -29,6 +29,8 @@ local function publish(player: Player, state: Data.Data)
 	player:SetAttribute("FactoryBiome", state.biome)
 	player:SetAttribute("FactoryMastery", state.operations.mastery[state.biome] or 0)
 	player:SetAttribute("AscensionCount", state.ascensions)
+	player:SetAttribute("AscensionCredits", state.credits)
+	player:SetAttribute("AscensionPetHarness", state.perks.legacy_harness == true)
 	local operations = state.operations
 	local expedition, boss = 0, 0
 	for _, record in operations.expeditions do expedition = math.max(expedition, record.rank) end
@@ -52,6 +54,22 @@ local function effects(player: Player, state: Data.Data)
 	Upgrades.setJourneyBonuses(player, totals)
 end
 
+function Service.storeWeapons(player: Player, slots: { [number]: string })
+	local state = profiles[player]
+	if not state then return end
+	state.operations.weaponSlots = {}
+	for slot, id in slots do state.operations.weaponSlots[tostring(slot)] = id end
+end
+
+function Service.recordWeaponHit(player: Player, id: string)
+	local state = profiles[player]
+	if not state or not Profiles.active(player) then return end
+	local hits = math.min(1000000, (state.operations.masteryHits[id] or 0) + 1)
+	state.operations.masteryHits[id] = hits
+	-- Small independent counters avoid republishing the full journey document on every hit.
+	player:SetAttribute("WeaponHits_" .. id, hits)
+end
+
 function Service.storeAbilities(player: Player, slots: { [number]: string })
 	local state = profiles[player]
 	if not state then return end
@@ -68,19 +86,30 @@ function Service.routeCan(player: Player, variant: string): boolean
 	local state = profiles[player]
 	if not state or not Profiles.active(player) then return false end
 	local operations = state.operations
-	local order = operations.orders[state.biome]
-	if not order then return false end
-	local definition = Operations.Orders[state.biome][order.id]
-	local need = definition.needs[variant]
-	local count = order.counts[variant] or 0
-	if not need or count >= need then return false end
-	order.counts[variant] = count + 1
+	local key = state.biome
+	local board = Operations.Orders[key]
+	local book = operations.orders
+	local order = book[key]
+	local function needs(candidate: typeof(order)): boolean
+		if not candidate then return false end
+		return (candidate.counts[variant] or 0) < (board[candidate.id].needs[variant] or 0)
+	end
+	if not needs(order) and Upgrades.owns(player, "parallel_orders") then
+		book = operations.parallelOrders
+		order = book[key]
+	end
+	if not order or not needs(order) then return false end
+	local definition = board[order.id]
+	order.counts[variant] = (order.counts[variant] or 0) + 1
 	for id, amount in definition.needs do
 		if (order.counts[id] or 0) < amount then publish(player, state); return true end
 	end
-	operations.orders[state.biome] = nil
+	book[key] = nil
+	if book == operations.orders and operations.parallelOrders[key] then
+		operations.orders[key], operations.parallelOrders[key] = operations.parallelOrders[key], nil
+	end
 	operations.mastery[state.biome] = math.min(1000000, (operations.mastery[state.biome] or 0) + 1)
-	Economy.creditMoney(player, definition.reward)
+	Economy.creditMoney(player, math.floor(definition.reward * (if Upgrades.owns(player, "contract_bonus") then 1.12 else 1) + 0.5))
 	Index.discover(player, "factory_order_" .. state.biome)
 	publish(player, state)
 	return true
@@ -134,6 +163,7 @@ function Service.load(player: Player, saved: Data.Data?)
 	profiles[player] = state
 	effects(player, state)
 	publish(player, state)
+	for id, hits in state.operations.masteryHits do player:SetAttribute("WeaponHits_" .. id, hits) end
 	for id in state.unlocked do Index.discover(player, "biome_" .. id) end
 	if state.ascensions > 0 then Index.discover(player, "achievement_ascension") end
 end
@@ -192,9 +222,15 @@ function Service.action(player: Player, action: string, id: string, value: unkno
 	if action == "AcceptOrder" then
 		local board = Operations.Orders[state.biome]
 		local definition = board[id]
-		if not definition or state.operations.orders[state.biome]
+		local active, parallel = state.operations.orders[state.biome], state.operations.parallelOrders[state.biome]
+		if not definition or (active and active.id == id) or (parallel and parallel.id == id)
 			or (state.operations.mastery[state.biome] or 0) < definition.mastery then return "Order unavailable." end
-		state.operations.orders[state.biome] = { id = id, counts = {} }
+		if active then
+			if parallel or not Upgrades.owns(player, "parallel_orders") then return "All order slots are in use." end
+			state.operations.parallelOrders[state.biome] = { id = id, counts = {} }
+		else
+			state.operations.orders[state.biome] = { id = id, counts = {} }
+		end
 	elseif action == "ExpeditionExchange" then
 		if state.operations.tokens < 20 or not Pets.grantCrates(player, PetCatalog.ExpeditionTiers[state.biome], 1) then return "You need 20 expedition tokens and room for a crate." end
 		state.operations.tokens -= 20
@@ -226,6 +262,7 @@ function Service.action(player: Player, action: string, id: string, value: unkno
 		state.credits -= perk.cost
 		state.perks[id] = true
 		effects(player, state)
+		if id == "legacy_harness" then player:SetAttribute("AscensionPetHarness", true); Pets.refresh(player) end
 	elseif action == "SkipTutorial" then
 		state.tutorial = #tutorial
 	elseif action == "Setting" then

@@ -131,11 +131,15 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			end
 		elseif active == "Orders" then
 			local operations = state.operations or { mastery = {}, orders = {} }
-			local order = operations.orders[state.biome]
+			local primary = operations.orders[state.biome]
+			local parallel = (operations.parallelOrders or {})[state.biome]
+			local purchased = player:FindFirstChild("PurchasedUpgrades")
+			local allowSecond = purchased and purchased:GetAttribute("parallel_orders") == true
 			local mastery = operations.mastery[state.biome] or 0
 			text(list, "Completed shipments · " .. mastery .. "\nMatching finished cans go directly to the accepted order.", 54)
 			for _, id in Operations.OrderKeys do
 				local item = Operations.Orders[state.biome][id]
+				local order = if primary and primary.id == id then primary elseif parallel and parallel.id == id then parallel else nil
 				local parts = {}
 				for variant, needed in item.needs do
 					local count = if order and order.id == id then order.counts[variant] or 0 else 0
@@ -144,7 +148,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 				table.sort(parts)
 				text(list, item.customer .. " · " .. item.name .. " · $" .. item.reward .. "\n" .. table.concat(parts, "   "), 55)
 				button(list, if order and order.id == id then "Delivering" elseif mastery < item.mastery then "Requires " .. item.mastery .. " shipments" else "Accept shipment",
-					function() if not order and mastery >= item.mastery then send("AcceptOrder", id) end end)
+					function() if not order and (not primary or allowSecond and not parallel) and mastery >= item.mastery then send("AcceptOrder", id) end end)
 			end
 		elseif active == "Expeditions" then
 			local operations = state.operations or { tokens = 0, expeditions = {} }
@@ -173,11 +177,12 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			end
 			button(list, "Exchange 20 tokens for a regional Scout crate", function() send("ExpeditionExchange", "") end)
 		elseif active == "Abilities" then
-			text(list, "Unlock abilities in the skill tree and equip them outside the arena. Use Z and X or press the controller sticks.", 55)
+			text(list, "Unlock abilities in the skill tree and equip them outside the arena. Use Z, X, and C or press the controller sticks.", 55)
 			for id, ability in Abilities do
 				text(list, ability.name .. " · " .. ability.cooldown .. "s cooldown", 35)
 				button(list, "Equip in slot 1", function() send("AbilityEquip", id, 1) end)
 				button(list, "Equip in slot 2", function() send("AbilityEquip", id, 2) end)
+				button(list, "Equip in slot 3", function() send("AbilityEquip", id, 3) end)
 			end
 		elseif active == "Bosses" then
 			local ranks = if state.operations then state.operations.bossRank else {}
@@ -226,7 +231,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			end)
 			for id, perk in Config.Perks do
 				text(list, perk.name .. " · " .. perk.cost .. " credits\n"
-					.. (if perk.startingMoney > 0 then "Starting cash $" .. perk.startingMoney else statList(perk.effects))
+					.. (if perk.startingMoney > 0 then "Starting cash $" .. perk.startingMoney else perk.description or statList(perk.effects))
 					.. (if perk.requires then " · Requires " .. Config.Perks[perk.requires].name else ""), 52)
 				button(list, if state.perks[id] then "Owned" else "Buy " .. perk.name, function() send("AscensionPerk", id) end)
 			end
@@ -263,7 +268,12 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	launch.Modal = false
 	playerGui:GetAttributeChangedSignal("FactoryJourneyOpen"):Connect(function()
 		screen.Enabled = playerGui:GetAttribute("FactoryJourneyOpen") == true
-		if not screen.Enabled then confirmed = false; read() end
+		if not screen.Enabled then confirmed = false; read()
+		else
+			local requested = playerGui:GetAttribute("FactoryJourneyPage")
+			if requested == "Ascension" then active = requested; playerGui:SetAttribute("FactoryJourneyPage", nil); list.CanvasPosition = Vector2.zero end
+			refresh()
+		end
 	end)
 	remote.OnClientEvent:Connect(function(kind, value)
 		if kind == "Open" then open()
@@ -283,8 +293,8 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	player:GetAttributeChangedSignal("ExpeditionActive"):Connect(expeditionStatus)
 	expeditionStatus()
 	local slots = {}
-	for index, key in { Enum.KeyCode.Z, Enum.KeyCode.X } do
-		local input = if index == 1 then Enum.KeyCode.ButtonL3 else Enum.KeyCode.ButtonR3
+	for index, key in { Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C } do
+		local input = ({ Enum.KeyCode.ButtonL3, Enum.KeyCode.ButtonR3, Enum.KeyCode.DPadUp })[index]
 		local row = button(gui, "", function() if not screen.Enabled then send("AbilityUse", tostring(index)) end end)
 		row.Position, row.Size = UDim2.new(1, -165, 1, -170 + (index - 1) * 37), UDim2.fromOffset(150, 34)
 		slots[index] = row
@@ -304,7 +314,15 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			local ability = if typeof(id) == "string" then Abilities[id] else nil
 			local cooldown = math.max(0, math.ceil((player:GetAttribute("AbilityReady" .. index) :: number? or 0) - now))
 			row.Visible = ability ~= nil and not screen.Enabled
-			if ability then row.Text = (if index == 1 then "Z · " else "X · ") .. ability.name .. (if cooldown > 0 then " · " .. cooldown .. "s" else "") end
+			if ability then
+				local current = player:GetAttribute("AbilityCharges" .. index) :: number? or 1
+				local max = player:GetAttribute("AbilityMaxCharges" .. index) :: number? or 1
+				local interval = player:GetAttribute("AbilityRecharge" .. index) :: number? or 0
+				local deadline = player:GetAttribute("AbilityReady" .. index) :: number? or 0
+				if interval > 0 and deadline > 0 and now >= deadline then current = math.min(max, current + 1 + math.floor((now - deadline) / interval)) end
+				row.Text = ({ "Z · ", "X · ", "C · " })[index] .. ability.name .. " · " .. current .. "/" .. max
+					.. (if cooldown > 0 and current == 0 then " · " .. cooldown .. "s" else "")
+			end
 		end
 	end)
 	read()

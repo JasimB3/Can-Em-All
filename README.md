@@ -1,6 +1,6 @@
 # Creature Factory
 
-A Luau and Rojo prototype for a Roblox incremental factory game. The test place uses built-in parts and Roblox's standard character and hotbar.
+A Luau and Rojo prototype for a Roblox incremental factory game. The test place uses Roblox's standard character with a custom equipment locker and hotbar.
 
 ## Launch with Rojo and Roblox Studio
 
@@ -187,3 +187,11 @@ See [GAME_DESIGN.md](GAME_DESIGN.md) for milestone scope, [AGENTS.md](AGENTS.md)
 - In Studio or an authorized test place, use `!testexpedition normal`, `!testelite common Armored`, `!testorder standard`, `!testability phase_dash 1`, and `!testchallenge slimeking 2`. Ability testing uses the normal skill unlock. Expedition testing starts at the terminal.
 
 For multiplayer verification, join a host from a second client in the first room. Check that both players can damage the same expedition enemies, hazards hit eligible participants, each reward is paid once, and each factory's queues still process. Repeat with a guest disconnect, a host disconnect, and a boss challenge already running.
+
+## Equipment locker and skill tree
+
+Open the locker with **I** or the **Locker** button. Select a weapon and tap either slot to assign it. Mouse users can also drag a weapon row onto a slot. Assign equipment outside combat. Use **1 / 2 / 3**, the hotbar buttons, or the controller D-pad left/right/down to switch between two weapons and the vacuum. Pressing the active slot again holsters it. Active ability slots use **Z / X / C**, the on-screen controls, or controller L3/R3/D-pad Up. Weapon unlocks add ownership and leave the current slots intact.
+
+In the skill tree, use **Next branch** to jump between categories, type a node name in **Find upgrade** and press Enter, or use the home button to recenter at a readable zoom. A small arrow beside the price marks a prerequisite in another category. Prestige and Ascension are available from the top bar.
+
+Studio verification checklist: unlock several weapons and confirm the hotbar never grows beyond its three equipment slots, assign a loadout and rejoin, respawn with a selected Tool, test an attempted swap from combat, and verify melee, projectile, and continuous weapon switching. For the tree, inspect search and links at 1920×1080 and narrow touch resolutions, check successful and rejected purchases, and verify reduced-effects behavior.

@@ -90,6 +90,10 @@ require(script.PetFollowers).start(playerGui)
 require(script.EncounterHUD).mount(gui, playerGui, player)
 require(script.JourneyMenu).mount(gui, playerGui, player)
 task.spawn(function()
+	local owned = player:WaitForChild("PurchasedUpgrades", 25)
+	if owned and owned:IsA("Folder") then require(script.InventoryMenu).mount(gui, player, owned) end
+end)
+task.spawn(function()
 	local index = player:WaitForChild("FactoryCollection", 25)
 	if index and index:IsA("Folder") then
 		require(script.CollectionMenu).mount(gui, index, playerGui)

@@ -3,7 +3,7 @@
 local Catalog = require(game:GetService("ReplicatedStorage").FactoryShared.PetCatalog)
 
 export type Stack = { count: number, equipped: number, locked: boolean, favorite: boolean }
-export type Data = { stacks: { [string]: Stack }, crates: { [string]: number }, seconds: number }
+export type Data = { stacks: { [string]: Stack }, crates: { [string]: number }, seconds: number, slotLimit: number }
 
 local Data = {}
 local maxCount = 1000000
@@ -12,7 +12,7 @@ local function validCount(value: any): boolean
 end
 
 function Data.new(): Data
-	return { stacks = {}, crates = {}, seconds = 0 }
+	return { stacks = {}, crates = {}, seconds = 0, slotLimit = Catalog.Slots }
 end
 
 function Data.read(raw: any): Data?
@@ -29,7 +29,9 @@ function Data.read(raw: any): Data?
 		slots += stack.equipped
 		record.stacks[key] = { count = stack.count, equipped = stack.equipped, locked = stack.locked, favorite = stack.favorite }
 	end
-	if slots > Catalog.Slots then return nil end
+	local limit = raw.slotLimit or Catalog.Slots
+	if not validCount(limit) or limit < Catalog.Slots or limit > Catalog.Slots + 2 or slots > limit then return nil end
+	record.slotLimit = limit
 	for key, count in raw.crates do
 		local tier = if typeof(key) == "string" then tonumber(key) else nil
 		if not tier or tostring(tier) ~= key or not Catalog.Tiers[tier]

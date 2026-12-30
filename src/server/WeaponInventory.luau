@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").FactoryShared
+local Journey = require(script.Parent.ProgressionService)
 local Weapons = require(Shared.WeaponCatalog)
 local Upgrades = require(script.Parent.UpgradeService)
 local ServerStorage = game:GetService("ServerStorage")
@@ -9,6 +10,9 @@ local SourcedVisuals = require(script.Parent.SourcedVisuals)
 
 local Inventory = {}
 local templates: { [string]: Tool } = {}
+local loadouts: { [Player]: { [number]: string } } = {}
+local lastSelect: { [Player]: number } = {}
+
 -- Rotate every sourced gun from its last shipped hand orientation.
 local reverseGun = CFrame.Angles(0, math.pi, 0)
 -- Centers of the firing outlets measured in the exported meshes, divided by
@@ -163,33 +167,103 @@ local function makeTemplate(id: string, weapon: Weapons.Weapon): Tool
 	return tool
 end
 
-local function hasWeapon(container: Instance?, id: string): boolean
-	if container then
+local function sync(player: Player)
+	local slots = loadouts[player]
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not slots or not backpack then return end
+	local wanted: { [string]: boolean } = { vacuum = true }
+	for slot = 1, 2 do
+		local id = slots[slot]
+		if id and Upgrades.canUseWeapon(player, id) then wanted[id] = true end
+		player:SetAttribute("WeaponSlot" .. slot, id)
+	end
+	local existing: { [string]: Tool } = {}
+	local function scan(container: Instance)
 		for _, item in container:GetChildren() do
-			if item:IsA("Tool") and item:GetAttribute("WeaponId") == id then
-				return true
+			if not item:IsA("Tool") then continue end
+			local id = item:GetAttribute("WeaponId")
+			if typeof(id) ~= "string" and (item.Name == "Vacuum" or item.Name == "Sword") then
+				id = if item.Name == "Vacuum" then "vacuum" else "sword"
+			end
+			if typeof(id) ~= "string" then continue end
+			if not wanted[id] or existing[id] then
+				item:Destroy()
+			else
+				item:SetAttribute("LoadoutItem", id)
+				existing[id] = item
 			end
 		end
 	end
-	return false
-end
-
-function Inventory.grant(player: Player, id: string)
-	local template = templates[id]
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if template and backpack and Upgrades.canUseWeapon(player, id)
-		and not hasWeapon(backpack, id) and not hasWeapon(player.Character, id) then
-		template:Clone().Parent = backpack
+	if player.Character then scan(player.Character) end
+	scan(backpack)
+	for id in wanted do
+		local template = templates[id]
+		if template and not existing[id] then
+			local tool = template:Clone()
+			tool:SetAttribute("LoadoutItem", id)
+			tool.Parent = backpack
+		end
 	end
 end
 
-function Inventory.grantOwned(player: Player)
-	for _, id in Weapons.Order do
-		Inventory.grant(player, id)
+function Inventory.load(player: Player)
+	local profile = Journey.snapshot(player)
+	local saved = if profile then profile.operations.weaponSlots else {}
+	local slots: { [number]: string } = {}
+	for slot = 1, 2 do
+		local id = saved[tostring(slot)]
+		if id and Upgrades.canUseWeapon(player, id) then slots[slot] = id end
+	end
+	if not slots[1] and not slots[2] then slots[1] = "sword" end
+	loadouts[player] = slots
+	Journey.storeWeapons(player, slots)
+	sync(player)
+end
+
+function Inventory.remove(player: Player)
+	loadouts[player], lastSelect[player] = nil, nil
+end
+
+function Inventory.assign(player: Player, id: string, slot: number): string
+	local slots = loadouts[player]
+	if not slots or (slot ~= 1 and slot ~= 2) or not Upgrades.canUseWeapon(player, id) then return "Weapon unavailable." end
+	local other = 3 - slot
+	if slots[other] == id then slots[other] = slots[slot] end
+	slots[slot] = id
+	Journey.storeWeapons(player, slots)
+	sync(player)
+	return Weapons.ById[id].name .. " assigned to slot " .. slot .. "."
+end
+
+function Inventory.select(player: Player, slot: number)
+	local slots = loadouts[player]
+	local id = if slot == 3 then "vacuum" elseif slots then slots[slot] else nil
+	local now = os.clock()
+	if not slots or not id or now < (lastSelect[player] or 0) then return end
+	if id ~= "vacuum" and not Upgrades.canUseWeapon(player, id) then return end
+	lastSelect[player] = now + 0.12
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not character or not humanoid or humanoid.Health <= 0 or not backpack then return end
+	for _, tool in character:GetChildren() do
+		if tool:IsA("Tool") and tool:GetAttribute("LoadoutItem") == id then humanoid:UnequipTools(); return end
+	end
+	for _, tool in backpack:GetChildren() do
+		if tool:IsA("Tool") and tool:GetAttribute("LoadoutItem") == id then humanoid:EquipTool(tool); return end
 	end
 end
 
 function Inventory.start()
+	local starter = game:GetService("StarterPack")
+	for name, id in { Sword = "sword", Vacuum = "vacuum" } do
+		local tool = starter:FindFirstChild(name)
+		if tool and tool:IsA("Tool") then
+			tool.CanBeDropped = false
+			tool.Parent = ServerStorage
+			templates[id] = tool
+		end
+	end
 	for id, weapon in Weapons.ById do
 		if not weapon.starter then
 			templates[id] = makeTemplate(id, weapon)
@@ -198,7 +272,7 @@ function Inventory.start()
 
 	local function watch(player: Player)
 		local function grantOwned()
-			Inventory.grantOwned(player)
+			sync(player)
 		end
 		player.CharacterAdded:Connect(function()
 			task.defer(grantOwned)

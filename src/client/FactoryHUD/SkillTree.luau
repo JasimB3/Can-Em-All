@@ -28,8 +28,11 @@ local palette = {
 	locked = Color3.fromRGB(51, 57, 71),
 }
 
-local nodeSize = Vector2.new(172, 62)
-local minimumZoom = 0.14
+local layoutGraph = require(ReplicatedStorage.FactoryShared.SkillGraphLayout)
+local glyphs = { Combat = "✦", Survival = "+", Vacuum = "↓", Creatures = "◉", Factory = "▦", Economy = "$",
+	Automation = "⚙", Bosses = "▲", Expeditions = "➤", Mutations = "✣", Pets = "♥" }
+local nodeSize = Vector2.new(66, 66)
+local minimumZoom = 0.27
 local maximumZoom = 1.6
 local zoomStep = 1.2
 
@@ -78,7 +81,7 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	local title = label(menu, "Skill tree", 24, palette.text)
 	title.Position = UDim2.fromOffset(18, 10)
 	title.Size = UDim2.fromOffset(150, 34)
-	local hint = label(menu, "Drag to pan   •   Scroll or + / − to zoom", 14, palette.subtle)
+	local hint = label(menu, "Drag to pan   •   Scroll to zoom", 14, palette.subtle)
 	hint.Position = UDim2.fromOffset(177, 10)
 	hint.Size = UDim2.new(1, -410, 0, 34)
 
@@ -137,12 +140,22 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	buy.Position = UDim2.new(0, 12, 1, -42)
 	buy.Size = UDim2.new(1, -24, 0, 32)
 
+	local prestigeLink = button(menu, "Prestige")
+	local ascensionLink = button(menu, "Ascension")
+	prestigeLink.Size, prestigeLink.Position = UDim2.fromOffset(82, 26), UDim2.fromOffset(12, 40)
+	ascensionLink.Size, ascensionLink.Position = UDim2.fromOffset(92, 26), UDim2.fromOffset(99, 40)
+	prestigeLink.Activated:Connect(function() MenuFocus.open(assert(gui.Parent), "FactoryPrestigeOpen") end)
+	ascensionLink.Activated:Connect(function()
+		local owner = assert(gui.Parent)
+		owner:SetAttribute("FactoryJourneyPage", "Ascension")
+		MenuFocus.open(owner, "FactoryJourneyOpen")
+	end)
 	local controls = frame(menu, "ZoomControls", palette.panel)
 	controls.Size = UDim2.fromOffset(340, 37)
 	local zoomOut = button(controls, "−")
 	zoomOut.Size = UDim2.fromOffset(32, 31)
 	zoomOut.Position = UDim2.fromOffset(3, 3)
-	local resetView = button(controls, "Fit")
+	local resetView = button(controls, "⌂")
 	resetView.Size = UDim2.fromOffset(32, 31)
 	resetView.Position = UDim2.fromOffset(37, 3)
 	local zoomIn = button(controls, "+")
@@ -164,49 +177,50 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	local zoom, offset = 1, Vector2.zero
 	local graphMin = Vector2.new(math.huge, math.huge)
 	local graphMax = Vector2.new(-math.huge, -math.huge)
-	local branchTop: { [string]: number } = {}
-	local branchBottom: { [string]: number } = {}
+	local positions, regions = layoutGraph()
 	local branchColors: { [string]: Color3 } = {}
 	local buttons: { [string]: TextButton } = {}
 	local outlines: { [string]: UIStroke } = {}
-	local connections: { { line: Frame, first: string, last: string } } = {}
 	local captions: { [string]: TextLabel } = {}
-
+	local connections: { { line: Frame, first: string, last: string } } = {}
+	local crossLinks: { [string]: number } = {}
+	for _, branch in Catalog.Branches do
+		branchColors[branch.id] = branch.color
+		local region = regions[branch.id]
+		if region then
+			graphMin = Vector2.new(math.min(graphMin.X, region.start.X), math.min(graphMin.Y, region.start.Y))
+			local edge = region.start + region.size
+			graphMax = Vector2.new(math.max(graphMax.X, edge.X), math.max(graphMax.Y, edge.Y))
+			local plate = frame(canvas, branch.id .. " Section", branch.color:Lerp(palette.background, 0.92))
+			plate.Position, plate.Size = UDim2.fromOffset(region.start.X, region.start.Y), UDim2.fromOffset(region.size.X, region.size.Y)
+			plate.ZIndex = 1
+			local corners = Instance.new("UICorner")
+			corners.CornerRadius, corners.Parent = UDim.new(0, 20), plate
+			local border = Instance.new("UIStroke")
+			border.Color, border.Transparency, border.Parent = branch.color, 0.67, plate
+			local heading = label(plate, (glyphs[branch.id] or "◆") .. "   " .. branch.id, 23, branch.color)
+			heading.Position, heading.Size = UDim2.fromOffset(18, 5), UDim2.new(1, -36, 0, 35)
+		end
+	end
 	for _, node in Catalog.List do
-		graphMin = Vector2.new(math.min(graphMin.X, node.position.X - nodeSize.X / 2),
-			math.min(graphMin.Y, node.position.Y - nodeSize.Y / 2 - 48))
-		graphMax = Vector2.new(math.max(graphMax.X, node.position.X + nodeSize.X / 2),
-			math.max(graphMax.Y, node.position.Y + nodeSize.Y / 2))
-		branchTop[node.branch] = math.min(branchTop[node.branch] or math.huge, node.position.Y - nodeSize.Y / 2)
-		branchBottom[node.branch] = math.max(branchBottom[node.branch] or -math.huge, node.position.Y + nodeSize.Y / 2)
-		for _, prerequisite in node.requires do
-			local other = Catalog.ById[prerequisite]
-			local delta = node.position - other.position
-			local mid = (node.position + other.position) / 2
+		local point = positions[node.id]
+		for _, id in node.requires do
+			if Catalog.ById[id].branch ~= node.branch then
+				crossLinks[node.id] = (crossLinks[node.id] or 0) + 1
+				continue
+			end
+			local delta = point - positions[id]
+			local mid = (point + positions[id]) / 2
 			local line = frame(canvas, "Prerequisite", palette.edge)
 			line.AnchorPoint = Vector2.new(0.5, 0.5)
 			line.Position = UDim2.fromOffset(mid.X, mid.Y)
 			line.Size = UDim2.fromOffset(delta.Magnitude, 3)
 			line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
-			table.insert(connections, { line = line, first = prerequisite, last = node.id })
+			line.ZIndex = 2
+			table.insert(connections, { line = line, first = id, last = node.id })
 		end
 	end
-
 	canvas.Size = UDim2.fromOffset(math.max(1, graphMax.X), math.max(1, graphMax.Y))
-
-	for _, branch in Catalog.Branches do
-		branchColors[branch.id] = branch.color
-		local top = branchTop[branch.id]
-		if top then
-			local caption = label(canvas, branch.id, 23, branch.color)
-			caption.Position = UDim2.fromOffset(graphMin.X, top - 34)
-			caption.Size = UDim2.fromOffset(200, 28)
-			local rule = frame(canvas, "BranchRule", branch.color)
-			rule.Position = UDim2.fromOffset(graphMin.X, branchBottom[branch.id] + 8)
-			rule.Size = UDim2.fromOffset(graphMax.X - graphMin.X, 2)
-			rule.BackgroundTransparency = 0.6
-		end
-	end
 
 	local function money(): number
 		if player:GetAttribute("DevInfiniteMoney") then
@@ -313,9 +327,9 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 			if current ~= "Purchased" and current ~= "Maxed" then
 				remaining[Catalog.ById[id].branch] = true
 			end
-			nodeButton.BackgroundColor3 = color
+			nodeButton.BackgroundColor3 = if current == "Purchased" or current == "Maxed" then branchColors[Catalog.ById[id].branch]:Lerp(palette.background, 0.52) elseif current == "Available" then branchColors[Catalog.ById[id].branch]:Lerp(palette.background, 0.75) else color
 			captions[id].Text = if current == "Purchased" or current == "Maxed" then current
-				else string.format("%s  ·  $%d", current, Catalog.ById[id].price)
+				else string.format("%s$%d%s", if current == "Locked" then "Locked · " else "", Catalog.ById[id].price, if crossLinks[id] then " · ↗" else "")
 			local chosen = selected ~= nil and selected.id == id
 			outlines[id].Enabled = chosen or current == "Available" or current == "Purchased" or current == "Maxed"
 			outlines[id].Thickness = if chosen then 3 else 1.5
@@ -395,33 +409,24 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		local nodeButton = button(canvas, "")
 		nodeButton.Name = node.id
 		nodeButton.AnchorPoint = Vector2.new(0.5, 0.5)
-		nodeButton.Position = UDim2.fromOffset(node.position.X, node.position.Y)
-		nodeButton.Size = UDim2.fromOffset(nodeSize.X, nodeSize.Y)
-		nodeButton.ZIndex = 2
+		local point = positions[node.id]
+		nodeButton.Position = UDim2.fromOffset(point.X, point.Y)
+		local milestone = node.unlock and not node.unlock.ability
+		local size = if milestone then 78 else nodeSize.X
+		nodeButton.Size = UDim2.fromOffset(size, size)
+		nodeButton.ZIndex = 4
 		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0, if node.unlock then 16 else 8)
+		round.CornerRadius = if milestone then UDim.new(0, 18) elseif node.unlock and node.unlock.ability then UDim.new(0, 12) else UDim.new(0.5, 0)
 		round.Parent = nodeButton
+		local icon = label(nodeButton, if milestone then "◆" elseif node.unlock and node.unlock.ability then "ϟ" else glyphs[node.branch] or "✦", 30, branchColors[node.branch])
+		icon.Size, icon.TextXAlignment, icon.ZIndex = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 5
+		local name = label(nodeButton, node.name, 13, palette.text)
+		name.AnchorPoint, name.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 4)
+		name.Size, name.TextXAlignment, name.TextTruncate, name.ZIndex = UDim2.fromOffset(134, 17), Enum.TextXAlignment.Center, Enum.TextTruncate.AtEnd, 5
+		local summary = label(nodeButton, "", 12, palette.subtle)
+		summary.AnchorPoint, summary.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 1, 21)
+		summary.Size, summary.TextXAlignment, summary.ZIndex = UDim2.fromOffset(134, 16), Enum.TextXAlignment.Center, 5
 
-		local caption = label(nodeButton, node.name, 16, palette.text)
-		caption.Position = UDim2.fromOffset(8, 5)
-		caption.Size = UDim2.new(1, -16, 0, 25)
-		caption.TextTruncate = Enum.TextTruncate.AtEnd
-		local iconId = Presentation.id("Branch_" .. node.branch)
-		if iconId then
-			local icon = Instance.new("ImageLabel")
-			icon.Name = "BranchIcon"
-			icon.Position = UDim2.fromOffset(8, 8)
-			icon.Size = UDim2.fromOffset(18, 18)
-			icon.BackgroundTransparency = 1
-			icon.Image = iconId
-			icon.ZIndex = caption.ZIndex
-			icon.Parent = nodeButton
-			caption.Position = UDim2.fromOffset(32, 5)
-			caption.Size = UDim2.new(1, -40, 0, 25)
-		end
-		local summary = label(nodeButton, "", 13, palette.subtle)
-		summary.Position = UDim2.fromOffset(8, 30)
-		summary.Size = UDim2.new(1, -16, 0, 22)
 		local outline = Instance.new("UIStroke")
 		outline.Color = branchColors[node.branch]
 		outline.Thickness = 3
@@ -450,18 +455,24 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	end
 
 	local function fit()
-		local bounds = graphMax - graphMin
-		local size = viewport.AbsoluteSize
-		zoom = math.clamp(math.min((size.X - 42) / math.max(1, bounds.X),
-			(size.Y - 68) / math.max(1, bounds.Y)), minimumZoom, 1)
-		offset = (size - bounds * zoom) / 2 - graphMin * zoom
+		local node = selected
+		if not node then
+			for _, candidate in Catalog.List do
+				if candidate.branch == "Combat" and (not node or owned:GetAttribute(candidate.id)) then node = candidate end
+			end
+		end
+		if not node then return end
+		selected = node
+		zoom = if viewport.AbsoluteSize.X < 450 then 0.8 else 0.98
+		offset = viewport.AbsoluteSize / 2 - positions[node.id] * zoom
 		applyView()
+		refresh()
 	end
 
 	local function focusNode(node: Catalog.Node)
 		selected = node
 		zoom = math.max(0.62, zoom)
-		offset = viewport.AbsoluteSize / 2 - node.position * zoom
+		offset = viewport.AbsoluteSize / 2 - positions[node.id] * zoom
 		applyView()
 		details.CanvasPosition = Vector2.zero
 		refresh()
@@ -488,16 +499,16 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 	local function layout()
 		local narrow = menu.AbsoluteSize.X < 680
 		hint.Visible = not narrow
-		viewport.Position = UDim2.fromOffset(12, 54)
+		viewport.Position = UDim2.fromOffset(12, 72)
 		if narrow then
-			viewport.Size = UDim2.new(1, -24, 0.64, -54)
+			viewport.Size = UDim2.new(1, -24, 0.64, -72)
 			detail.Position = UDim2.new(0, 12, 0.64, 6)
 			detail.Size = UDim2.new(1, -24, 0.36, -14)
 			controls.Position = UDim2.new(0, 20, 0.64, -43)
 		else
-			viewport.Size = UDim2.new(1, -320, 1, -66)
-			detail.Position = UDim2.new(1, -300, 0, 54)
-			detail.Size = UDim2.new(0, 288, 1, -66)
+			viewport.Size = UDim2.new(1, -320, 1, -84)
+			detail.Position = UDim2.new(1, -300, 0, 72)
+			detail.Size = UDim2.new(0, 288, 1, -84)
 			controls.Position = UDim2.new(0, 20, 1, -56)
 		end
 	end
@@ -602,7 +613,16 @@ function Tree.mount(gui: ScreenGui, player: Player, owned: Folder, remote: Remot
 		requesting = false
 		if ok and node and playerGui:GetAttribute("Journey_reduced") ~= true then
 			local scale = Instance.new("UIScale")
-			scale.Scale, scale.Parent = 1.10, node
+			scale.Scale, scale.Parent = 1.16, node
+			local pulseSound = Presentation.sound(node, "UIClick", 0.26)
+			if pulseSound then pulseSound:Play() end
+			for _, connection in connections do
+				if connection.first == node.Name or connection.last == node.Name then
+					connection.line.BackgroundTransparency = 0
+					connection.line.BackgroundColor3 = branchColors[Catalog.ById[node.Name].branch]
+					TweenService:Create(connection.line, TweenInfo.new(0.32), { BackgroundTransparency = 0.38 }):Play()
+				end
+			end
 			local animation = TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Quad), { Scale = 1 })
 			animation.Completed:Once(function() scale:Destroy() end)
 			animation:Play()

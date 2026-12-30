@@ -9,6 +9,7 @@ local Access = require(script.Parent.PlotAccess)
 local Weapons = require(Shared.WeaponCatalog)
 local Tuning = require(script.Parent.Config.Weapons)
 local CreatureService = require(script.Parent.CreatureService)
+local Journey = require(script.Parent.ProgressionService)
 local Boss = require(script.Parent.SharedBoss)
 local Upgrades = require(script.Parent.UpgradeService)
 
@@ -71,7 +72,7 @@ local function reportHit(self: Runtime, owner: Player, target: BasePart?, health
 	end
 end
 
-local function weaponDamage(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3): (number?, number?)
+local function weaponDamage(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3, id: string): (number?, number?)
 	local previous = target:GetAttribute("Health")
 	local strength = amount * (1 + Upgrades.stat(owner, "WeaponPower") / 100)
 	local critical = self.random:NextNumber() < Upgrades.stat(owner, "CriticalChance") / 100
@@ -80,13 +81,14 @@ local function weaponDamage(self: Runtime, owner: Player, target: BasePart, amou
 	if Boss.contains(target) then health, maxHealth = Boss.damage(owner, target, strength)
 	else health, maxHealth = self.creatures:damage(target, strength, origin, owner) end
 	if health ~= nil and typeof(previous) == "number" and owner.Parent == Players then
+		if previous > health then Journey.recordWeaponHit(owner, id) end
 		self.remote:FireClient(owner, "damageNumber", target.Position, previous - health, critical)
 	end
 	return health, maxHealth
 end
 
-local function feedback(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3)
-	local health, maxHealth = weaponDamage(self, owner, target, amount, origin)
+local function feedback(self: Runtime, owner: Player, target: BasePart, amount: number, origin: Vector3, id: string)
+	local health, maxHealth = weaponDamage(self, owner, target, amount, origin, id)
 	if health ~= nil then reportHit(self, owner, target, health, maxHealth) end
 end
 
@@ -122,7 +124,7 @@ local function melee(self: Runtime, owner: Player, id: string, weapon: Weapons.W
 	local finish = if hit then hit.Position else origin + reach
 	emit(self, owner, id, "swing", origin, finish, target ~= nil)
 	if target then
-		feedback(self, owner, target, amount, origin)
+		feedback(self, owner, target, amount, origin, id)
 	end
 end
 
@@ -154,7 +156,7 @@ local function hitscan(self: Runtime, owner: Player, id: string, weapon: Weapons
 	end
 	emit(self, owner, id, if weapon.mode == "Continuous" then "beam" else "trace", origin, finish, impacted, ends, muzzle)
 	for target, amount in hits do
-		feedback(self, owner, target, amount, origin)
+		feedback(self, owner, target, amount, origin, id)
 	end
 end
 
@@ -177,7 +179,7 @@ local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: 
 	local nearest = math.huge
 	local damaged = false
 	if direct then
-		local health, maxHealth = weaponDamage(self, shot.owner, direct, shot.weapon.damage, center)
+		local health, maxHealth = weaponDamage(self, shot.owner, direct, shot.weapon.damage, center, shot.id)
 		damaged = health ~= nil
 		if health and health > 0 then
 			focus, focusHealth, focusMaxHealth = direct, health, maxHealth
@@ -194,7 +196,7 @@ local function splash(self: Runtime, shot: Projectile, center: Vector3, radius: 
 		if distance <= radius then
 			local sight = if distance > 0 then Workspace:Raycast(center, offset, shot.params) else nil
 			if not sight or sight.Instance == target then
-				local health, maxHealth = weaponDamage(self, shot.owner, target, shot.weapon.damage, center)
+				local health, maxHealth = weaponDamage(self, shot.owner, target, shot.weapon.damage, center, shot.id)
 				damaged = damaged or health ~= nil
 				if health and health > 0 and distance < nearest then
 					focus, focusHealth, focusMaxHealth = target, health, maxHealth
@@ -322,7 +324,7 @@ function Service.update(self: Runtime, dt: number)
 				local splashOrigin = if hit then center + hit.Normal * Tuning.ImpactOffset else center
 				splash(self, shot, splashOrigin, radius, if hit then hit.Instance else nil)
 			elseif hit and (self.creatures:contains(hit.Instance) or Boss.contains(hit.Instance)) then
-				feedback(self, shot.owner, hit.Instance, shot.weapon.damage, shot.position)
+				feedback(self, shot.owner, hit.Instance, shot.weapon.damage, shot.position, shot.id)
 			end
 			emit(self, shot.owner, shot.id, if radius then "blast" elseif hit then "impact" else "expire",
 				shot.start, center, hit ~= nil or radius ~= nil, shot.serial)

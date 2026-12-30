@@ -17,7 +17,7 @@ function Survival.new(owner: Player, center: Vector3)
 	return setmetatable({
 		owner = owner, center = center, sight = sight, encounterCenter = nil :: Vector3?,
 		character = nil :: Model?, humanoid = nil :: Humanoid?,
-		shieldUntil = 0, shield = 0, lastHit = -math.huge, protectedUntil = 0, nextDash = 0, slowUntil = 0,
+		shieldUntil = 0, shield = 0, repairUntil = 0, lastHit = -math.huge, protectedUntil = 0, nextDash = 0, slowUntil = 0,
 	}, Survival)
 end
 
@@ -25,7 +25,7 @@ export type Service = typeof(Survival.new(nil :: any, Vector3.zero))
 
 function Survival.spawn(self: Service, character: Model, humanoid: Humanoid)
 	self.character, self.humanoid = character, humanoid
-	self.shield, self.shieldUntil = 0, 0
+	self.shield, self.shieldUntil, self.repairUntil = 0, 0, 0
 	self.lastHit, self.nextDash, self.slowUntil = -math.huge, 0, 0
 	self.owner:SetAttribute("DodgeReadyAt", 0)
 	self.protectedUntil = os.clock() + Config.RespawnProtection
@@ -87,6 +87,7 @@ function Survival.update(self: Service, dt: number)
 	local humanoid = self.humanoid
 	if not humanoid or self.character ~= self.owner.Character or humanoid.Health <= 0 then return end
 	local maximum = Upgrades.stat(self.owner, "MaxHealth")
+	if os.clock() < self.repairUntil then humanoid.Health = math.min(maximum, humanoid.Health + dt * 3) end
 	if humanoid.MaxHealth ~= maximum then
 		local health = humanoid.Health + math.max(0, maximum - humanoid.MaxHealth)
 		humanoid.MaxHealth = maximum
@@ -99,7 +100,7 @@ function Survival.update(self: Service, dt: number)
 	end
 end
 
-function Survival.dash(self: Service, protection: number?): boolean
+function Survival.dash(self: Service, protection: number?, speedMultiplier: number?): boolean
 	local now = os.clock()
 	local root = self:target(self.encounterCenter)
 	if not root or now < self.nextDash then return false end
@@ -110,7 +111,7 @@ function Survival.dash(self: Service, protection: number?): boolean
 	self.owner:SetAttribute("DodgeReadyAt", Workspace:GetServerTimeNow() + cooldown)
 	self.protectedUntil = math.max(self.protectedUntil, now + (protection or Config.DashProtection))
 	local speed = root.AssemblyLinearVelocity
-	root.AssemblyLinearVelocity = direction.Unit * Config.DashSpeed + Vector3.yAxis * speed.Y
+	root.AssemblyLinearVelocity = direction.Unit * Config.DashSpeed * (speedMultiplier or 1) + Vector3.yAxis * speed.Y
 	return true
 end
 

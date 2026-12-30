@@ -1,7 +1,11 @@
 --!strict
 
-export type Perk = { name: string, cost: number, effects: { [string]: number }, startingMoney: number, requires: string? }
+export type Perk = { name: string, cost: number, effects: { [string]: number }, startingMoney: number, requires: string?, description: string? }
 local perks: { [string]: Perk } = {
+	legacy_harness = { name = "Legacy Harness", description = "Permanently equip one extra pet.", cost = 2, effects = {}, startingMoney = 0, requires = "resilience" },
+	expedition_supply = { name = "Expedition Supply", cost = 2, effects = { StorageCapacity = 15, CollectionRate = 2 }, startingMoney = 350, requires = "expedition" },
+	rank_foundry = { name = "Ascendant Foundry", cost = 2, effects = { ProcessRate = 1.2, AutoProcessRate = 0.65, ShinyProcess = 12 }, startingMoney = 0, requires = "engineering" },
+
 	expedition = { name = "Expedition Fund", cost = 1, effects = {}, startingMoney = 850 },
 	armory = { name = "Ascendant Armory", cost = 1, effects = { WeaponPower = 8 }, startingMoney = 0 },
 	resilience = { name = "Resilience", cost = 1, effects = { MaxHealth = 14, HealthRegen = 1 }, startingMoney = 0 },
@@ -17,6 +21,9 @@ local research: { [string]: Research } = {
 	cooling = { name = "Refrigerated Processing", description = "Improve both manual and automatic throughput.", resource = "frozen_1", amount = 12, biome = "frozen", requires = "separator", effects = { ProcessRate = 0.4, AutoProcessRate = 0.25 } },
 	alloy = { name = "Heat-resistant Drive", description = "Move cans and parcels faster.", resource = "volcanic_1", amount = 15, biome = "volcanic", requires = "cooling", effects = { BeltSpeed = 2, AutoBeltSpeed = 2, TransportSpeed = 3 } },
 	isotope = { name = "Mutation Assay", description = "Improve shiny spawn odds and shiny processing.", resource = "mutant_1", amount = 18, biome = "mutant", requires = "alloy", effects = { ShinyChance = 1, ShinyProcess = 15 } },
+	precision_filter = { name = "Precision Filter", description = "Increases collection and improves resistance.", resource = "shiny_frozen_1", amount = 5, biome = "frozen", requires = "cooling", effects = { CollectionRate = 1, Resistance = 4 } },
+	foundry_pump = { name = "Foundry Pump", description = "Accelerates automatic collection and transport.", resource = "volcanic_3", amount = 18, biome = "volcanic", requires = "alloy", effects = { AutoVacuumRate = 1, TransportRate = 0.4 } },
+	plasma_cooling = { name = "Plasma Cooling", description = "Improves shiny processing and the automatic queue.", resource = "orbital_2", amount = 15, biome = "orbital", requires = "reactor", effects = { ShinyProcess = 18, AutoQueueCapacity = 6 } },
 	reactor = { name = "Orbital Reactor", description = "Increase hopper space and boost the value of sales.", resource = "orbital_1", amount = 20, biome = "orbital", requires = "isotope", effects = { HopperCapacity = 8, SaleBonus = 10 } },
 }
 local contracts = {

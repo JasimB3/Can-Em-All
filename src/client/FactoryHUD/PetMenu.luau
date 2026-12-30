@@ -22,6 +22,7 @@ local function button(parent: Instance, text: string, width: number): TextButton
 	item.Size, item.Text, item.BackgroundColor3 = UDim2.fromOffset(width, 30), text, steel
 	item.Font, item.TextColor3, item.TextSize = Enum.Font.GothamBold, cream, 13
 	item.Parent = parent
+	Theme.button(item)
 	return item
 end
 
@@ -90,6 +91,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local panel = Instance.new("Frame")
 	panel.Size, panel.Position, panel.AnchorPoint = UDim2.fromScale(0.92, 0.88), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
 	panel.BackgroundColor3, panel.Parent = navy, screen
+	Theme.panel(panel)
 	local title = label(panel, "PETS", UDim2.new(1, -185, 0, 34))
 	title.Position = UDim2.fromOffset(12, 4)
 	local close = button(panel, "Close", 70)
@@ -208,7 +210,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			local tier, rarity = Catalog.decode(key)
 			if tier and rarity and Catalog.name(tier, rarity):lower():find(search.Text:lower(), 1, true) then table.insert(keys, key) end
 		end
-		title.Text = string.format("PETS   ·   %d / %d equipped", used, Catalog.Slots)
+		title.Text = string.format("PETS   ·   %d / %d equipped", used, player:GetAttribute("PetSlots") :: number? or Catalog.Slots)
 		table.sort(keys, function(a, b)
 			local at, ar, ae = Catalog.decode(a)
 			local bt, br, be = Catalog.decode(b)
