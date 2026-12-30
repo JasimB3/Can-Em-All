@@ -85,6 +85,7 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 
 	local visual = template:Clone()
 	visual.Name = name
+	if custom then visual:SetAttribute("CustomCreatureArt", true) end
 	local surface: SurfaceAppearance? = nil
 	for _, child in visual:GetChildren() do
 		if child:IsA("Attachment") and child.Name == "MuzzleReference" then
@@ -101,8 +102,8 @@ function SourcedVisuals.attach(name: string, root: BasePart, size: Vector3, offs
 		end
 	end
 	if not surface then
-		if custom then
-			-- Keep the imported texture on the custom slime.
+		if custom or string.match(name, "^Boss_") then
+			-- Keep the imported texture on the authored creature.
 		elseif preservePaint then
 			local palette = if string.match(name, "^SlimeSoda") then name .. "Label"
 				elseif string.match(name, "Recolor$") then "RecoloredToolPalette" else "ToolPalette"

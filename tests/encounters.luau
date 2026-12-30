@@ -33,6 +33,7 @@ local world = { GetServerTimeNow = function() return now end }
 local players = {}
 services.Players = players
 services.ServerStorage = object("Folder")
+services.CollectionService = { AddTag = function() end }
 services.ReplicatedStorage = { FactoryShared = shared, WaitForChild = function() return remote end }
 services.TweenService = { Create = function() return { Play = function() end } end }
 local function load(path, parent, more)
@@ -40,7 +41,7 @@ local function load(path, parent, more)
 	local scope = {
 		script = { Parent = parent }, require = function(value) return value end, workspace = world,
 		game = { GetService = function(_, key) return services[key] end },
-		Vector3 = rb.Vector3, Vector2 = rb.Vector2, CFrame = rb.CFrame, Enum = rb.Enum, Color3 = rb.Color3,
+		Vector3 = rb.Vector3, Vector2 = rb.Vector2, CFrame = rb.CFrame, Enum = rb.Enum, Color3 = rb.Color3, UDim2 = rb.UDim2,
 		TweenInfo = { new = function() return {} end },
 		Instance = { new = function(class) local item = object(class); item.Triggered = { Connect = function() end }; return item end }, Random = { new = function()
 			return { NextInteger = function(_, a) return a end, NextNumber = function(_, a) return a end }
@@ -51,7 +52,7 @@ local function load(path, parent, more)
 	return code()
 end
 local function server(name, more) return load("src/server/" .. name .. ".luau", modules, more) end
-for _, name in { "BiomeCatalog", "CreatureVariants", "PetCatalog", "EncounterCatalog" } do
+for _, name in { "BiomeCatalog", "CreatureVariants", "PetCatalog", "EncounterCatalog", "EncounterEffectPalette" } do
 	shared[name] = load("src/shared/" .. name .. ".luau", shared)
 end
 modules.BossBalance = server("BossBalance")
@@ -93,7 +94,33 @@ function players:GetPlayers() return { owner, visitor } end
 function players:GetPlayerByUserId(id) return if id == 101 then owner elseif id == 202 then visitor else nil end
 players.PlayerAdded, players.PlayerRemoving = signal(), signal()
 modules.Config.CombatKits = server("Config/CombatKits")
-for _, name in { "CombatPatterns", "CombatEffects", "CombatCast" } do modules[name] = server(name) end
+for _, name in { "EncounterArt", "CreatureArt", "EncounterScenery", "CombatPatterns", "CombatEffects", "CombatCast" } do modules[name] = server(name) end
+-- Exercise every art entry using the same constructors that mount during play.
+for _, id in shared.CreatureVariants.AllOrder do
+	local hitbox = object("Part")
+	hitbox.CFrame, hitbox.Size = rb.CFrame.identity, rb.Vector3.new(2, 2, 2)
+	modules.CreatureArt.mount(hitbox, id, rb.Color3.fromRGB(90, 160, 125), false)
+	local body = hitbox:GetChildren()[1]
+	assert(hitbox.Transparency == 1 and body and body.Name == "SourcedCreature" and not body.CanQuery, id)
+	assert(#body:GetChildren() >= 3, id .. " should have a face and silhouette pieces")
+end
+for id, def in shared.EncounterCatalog.Bosses do
+	local hitbox = object("Part")
+	hitbox.CFrame, hitbox.Size = rb.CFrame.identity, rb.Vector3.new(7, 6, 7)
+	modules.CreatureArt.mount(hitbox, def.variant, def.color, false, id)
+	local body = hitbox:GetChildren()[1]
+	assert(body and #body:GetChildren() >= 8, id .. " should mount a layered boss model")
+end
+for _, id in shared.BiomeCatalog.Order do
+	local area = object("Folder")
+	local sign = modules.EncounterScenery.build(area, rb.Vector3.zero, 36, 26, id)
+	modules.EncounterScenery.checkpoint(sign, id, 2, "Survive")
+	assert(sign.Text:find("02 ", 1, true) and sign.Text:find("SURVIVE", 1, true))
+	local folder = area:GetChildren()[1]
+	for _, part in folder:GetChildren() do
+		if part:IsA("BasePart") then assert(not part.CanQuery and not part.CanCollide and not part.CanTouch, id) end
+	end
+end
 local Boss = server("SharedBoss")
 modules.SharedBoss = Boss
 Boss.setResourceReward(function(player, _, count) resources[player] = count end)

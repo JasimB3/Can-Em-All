@@ -1,3 +1,11 @@
+## Encounter art and crate recovery
+
+- Built procedural silhouettes for all 26 slime variants, stronger silhouettes for expedition guardians, and distinct models for all eight shared bosses. Existing imported starter models retain their paints and shapes.
+- Themed expeditions and shared arenas with biome-specific machinery, perimeter scenery, control galleries, deck treatments, sector signage and a visible checkpoint/extraction arch. Expeditions still reuse one combat footprint across their encounters and keep the current spawn, party, objective and reward rules.
+- Added themed attack coloring, faceted projectile treatments, bounded client-side bursts and a shield visual over the existing boss defense window. The existing warning and damage calculations remain authoritative.
+- Reworked crate screen layering and the opening/denial/reveal flow. Added a fixture for compact and desktop layouts, rapid clicks, denial recovery, skip and final reward rendering with synthetic input.
+- Rojo build, Luau compilation and regression fixtures passed. Studio MCP and the pasted brief were unavailable to this workspace. Play-mode appearance, imported assets and multiplayer performance still need verification in Studio.
+
 ## UI organization and visual quality pass
 
 - Grouped the regular skill tree into four progression areas. Active abilities have individually bounded paths and a slot-capacity panel. Related prerequisites use short links and distant prerequisites show a cross-branch marker. Category shortcuts animate to a readable view. The full-screen tree hides the equipment and ability hotbars.

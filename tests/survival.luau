@@ -20,9 +20,11 @@ local modules = { Config = { Arena = { Size = rb.Vector2.new(72, 52) } } }
 local stats = { MaxHealth = 100, WalkSpeed = 16, Resistance = 0, HealthRegen = 6, DashCooldown = 2.4 }
 modules.UpgradeService = { stat = function(_, key) local value = assert(stats[key], key); return value end }
 local services = { Workspace = world, ReplicatedStorage = { FactoryShared = shared }, ServerStorage = object(), Debris = {},
+	CollectionService = { AddTag = function() end },
 	TweenService = { Create = function() return { Play = function() end } end } }
 local function load(name)
-	local code = assert(loadstring(fs.readFile("src/server/" .. name .. ".luau"), name))
+	local path = if name == "EncounterEffectPalette" then "src/shared/" else "src/server/"
+	local code = assert(loadstring(fs.readFile(path .. name .. ".luau"), name))
 	setfenv(code, setmetatable({
 		workspace = world, script = { Parent = modules }, require = function(module) return module end,
 		game = { GetService = function(_, service) return services[service] end },
@@ -42,6 +44,7 @@ modules.Config.Survival = load("Config/Survival")
 local Survival = load("SurvivalService")
 modules.SurvivalService = Survival
 modules.Config.CombatKits = load("Config/CombatKits")
+shared.EncounterEffectPalette = load("EncounterEffectPalette")
 for _, name in { "CombatPatterns", "CombatEffects", "CombatCast" } do modules[name] = load(name) end
 local Attacks = load("SlimeAttacks")
 local root = object({ class = "BasePart", Position = rb.Vector3.new(1, 2, 0), CFrame = rb.CFrame.new(),

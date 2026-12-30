@@ -5,6 +5,8 @@ local function object()
 	local value = { Position = rb.Vector3.zero, attributes = {} }
 	function value:SetAttribute(key, data) self.attributes[key] = data end
 	function value:IsA(kind) return kind == "BasePart" end
+	function value:PivotTo(frame) self.CFrame = frame end
+	function value:FindFirstChild() return nil end
 	function value:Destroy() self.destroyed = true end
 	function value:Clone() return table.clone(self) end
 	return value
@@ -14,7 +16,7 @@ local function load(path, parent, shared, services)
 	setfenv(main, setmetatable({
 		script = { Parent = parent }, require = function(value) return value end,
 		game = { GetService = function(_, name) return services[name] end }, workspace = {},
-		Instance = { new = object }, Vector3 = rb.Vector3, CFrame = rb.CFrame, Enum = rb.Enum, Color3 = rb.Color3,
+		Instance = { new = object }, Vector3 = rb.Vector3, CFrame = rb.CFrame, Enum = rb.Enum, Color3 = rb.Color3, UDim2 = rb.UDim2,
 		os = { clock = function() return clock end },
 		Random = { new = function() return { NextInteger = function(_, low) return low end } end },
 	}, { __index = getfenv() }))
@@ -67,6 +69,9 @@ local function participant(id)
 	}
 	playersById[id] = player
 	return player, root, plot
+end
+for _, name in { "EncounterArt", "EncounterScenery" } do
+	modules[name] = load("src/server/" .. name .. ".luau", modules, shared, services)
 end
 local Expedition = load("src/server/ExpeditionService.luau", modules, shared, services)
 local host, hostRoot, hostPlot = participant(101)

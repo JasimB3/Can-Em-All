@@ -63,7 +63,7 @@ local function mount(root: BasePart, container: Folder): Visual?
 		eyes = {}, resting = root.CFrame:ToObjectSpace(body.CFrame).Rotation }
 	if body ~= root then
 		for _, eye in body:GetChildren() do
-			if eye.Name == "SlimeEye" and eye:IsA("BasePart") then
+			if eye:IsA("BasePart") and (eye.Name == "SlimeEye" or eye:GetAttribute("SlimeDetail")) then
 				table.insert(visual.eyes, cloneLayer(eye, container, body.CFrame:ToObjectSpace(eye.CFrame)))
 			end
 		end

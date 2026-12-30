@@ -21,6 +21,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 HealthBar.connect(remote, playerGui)
 require(script.SlimeAnimation).start()
+require(script.EncounterBursts).start()
 
 local reticle = Instance.new("ScreenGui")
 reticle.Name = "WeaponReticle"

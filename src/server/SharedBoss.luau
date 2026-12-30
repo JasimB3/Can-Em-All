@@ -9,7 +9,9 @@ local Cast = require(script.Parent.CombatCast)
 local Kits = require(script.Parent.Config.CombatKits)
 local Rules = require(script.Parent.BossBalance)
 local Survival = require(script.Parent.SurvivalService)
-local Visuals = require(script.Parent.SourcedVisuals)
+local CreatureArt = require(script.Parent.CreatureArt)
+local Scenery = require(script.Parent.EncounterScenery)
+local Art = require(script.Parent.EncounterArt)
 local Economy = require(script.Parent.PlayerEconomy)
 local Journey = require(script.Parent.ProgressionService)
 local Wallet = require(script.Parent.BossWallet)
@@ -26,7 +28,7 @@ type Motion = { origin: Vector3, target: Vector3, start: number, finish: number,
 type Fight = {
 	id: string, difficulty: number, challengeTest: boolean, boss: Config.Boss, members: { [Player]: Member }, seen: { [number]: boolean },
 	state: string, untilTime: number, started: number, nextAbility: number, cursor: number, phase: number,
-	room: Folder, body: Part?, core: Part?, health: number, maximum: number, armor: number, shieldUntil: number, weakUntil: number,
+	room: Folder, body: Part?, core: Part?, shell: Part?, health: number, maximum: number, armor: number, shieldUntil: number, weakUntil: number,
 	casts: { Cast.State }, motion: Motion?, phaseAt: number, warnings: { Warning }, adds: { [Part]: Add },
 }
 local Boss = {}
@@ -46,16 +48,19 @@ local function tile(parent: Instance, name: string, size: Vector3, frame: CFrame
 	return part
 end
 
-local function makeArena(): Folder
+local function makeArena(id: string, definition: Config.Boss): Folder
 	local room = Instance.new("Folder")
 	room.Name = "SharedBossArena"
 	local half = Config.ArenaHalf
 	tile(room, "ArenaFloor", Vector3.new(half * 2 + 4, 1, half * 2 + 4), CFrame.new(center - Vector3.yAxis * 0.5), Color3.fromRGB(177, 162, 130), true)
 	for _, angle in { 0, math.pi / 2, math.pi, math.pi * 1.5 } do
 		local side = CFrame.new(center) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 2.3, half + 0.5)
-		tile(room, "ContainmentWall", Vector3.new(half * 2 + 2, 4.6, 1), side, Color3.fromRGB(37, 65, 89), true)
+		local barrier = tile(room, "ContainmentWall", Vector3.new(half * 2 + 2, 4.6, 1), side, Color3.fromRGB(64, 95, 124), true)
+		barrier.Material, barrier.Transparency = Enum.Material.Glass, 0.65
 		tile(room, "HazardTrim", Vector3.new(half * 2 + 2, 0.22, 1.02), side * CFrame.new(0, 1.6, 0), Color3.fromRGB(242, 173, 69), false)
 	end
+	local theme = if id == "crystal" then "crystal" elseif id == "toxic" then "mutant" else nil
+	Scenery.build(room, center, half, half, definition.biome or "factory", string.upper(definition.name), definition.color, theme)
 	room.Parent = workspace
 	return room
 end
@@ -72,7 +77,7 @@ function Boss.start(id: string, difficulty: number?, challengeTest: boolean?): b
 	if active or not definition then return false end
 	local now = workspace:GetServerTimeNow()
 	active = {
-		id = id, difficulty = difficulty or 1, challengeTest = challengeTest == true, boss = definition, members = {}, seen = {}, room = makeArena(),
+		id = id, difficulty = difficulty or 1, challengeTest = challengeTest == true, boss = definition, members = {}, seen = {}, room = makeArena(id, definition),
 		state = "Registration", untilTime = now + Config.Registration, started = now,
 		nextAbility = 0, cursor = 0, phase = 1, health = 0, maximum = 0,
 		casts = {}, phaseAt = now, armor = 0, shieldUntil = 0, weakUntil = 0, warnings = {}, adds = {},
@@ -146,7 +151,7 @@ local function finish(victory: boolean, forced: boolean?)
 	local fight = active
 	if not fight or fight.state ~= "Combat" then return end
 	fight.state, fight.untilTime = if victory then "Victory" else "Failure", workspace:GetServerTimeNow() + Config.ResultTime
-	if fight.body then fight.body:Destroy(); fight.body, fight.core = nil, nil end
+	if fight.body then fight.body:Destroy(); fight.body, fight.core, fight.shell = nil, nil, nil end
 	for part in fight.adds do part:Destroy() end
 	table.clear(fight.adds)
 	for _, warning in fight.warnings do warning.marker:Destroy() end
@@ -257,8 +262,14 @@ local function spawn(fight: Fight, now: number)
 	local body = tile(fight.room, fight.boss.name, Vector3.new(7, 6, 7), CFrame.new(center + Vector3.yAxis * 3), color, false)
 	body.Shape, body.CanQuery = Enum.PartType.Ball, true
 	body:SetAttribute("Health", fight.health)
-	if Visuals.attach("SourcedCreature", body, body.Size, CFrame.Angles(0, math.pi / 2, 0), color, Enum.Material.SmoothPlastic) then body.Transparency = 1 end
+	CreatureArt.mount(body, fight.boss.variant, color, false, fight.id)
 	fight.body = body
+	local shell = Art.part(body, "Active boss shield", body.Size * 1.18, body.CFrame,
+		color:Lerp(Color3.fromRGB(205, 231, 255), 0.3), Enum.PartType.Ball, Enum.Material.ForceField)
+	shell.Transparency, shell.Anchored, shell.Massless = 1, false, true
+	local shellWeld = Instance.new("WeldConstraint")
+	shellWeld.Part0, shellWeld.Part1, shellWeld.Parent = body, shell, shell
+	fight.shell = shell
 	if fight.id == "crystal" or fight.id == "mutant" then
 		local core = tile(body, "Exposed Crystal Core", Vector3.new(1.65, 1.65, 1.18),
 			body.CFrame * CFrame.new(0, 0.3, -3.55), Color3.fromRGB(255, 165, 250), false)
@@ -268,18 +279,6 @@ local function spawn(fight: Fight, now: number)
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0, weld.Part1, weld.Parent = body, core, core
 		fight.core = core
-	end
-	local crown = fight.id == "slimeking" or fight.id == "golden"
-	for index = 1, 5 do
-		local angle = index * math.pi * 2 / 5
-		local detail = tile(body, "BossAccent", Vector3.new(0.8, if crown then 1.2 else 1.8, 0.8),
-			body.CFrame * CFrame.new(math.cos(angle) * 2, 2.8, math.sin(angle) * 2) * CFrame.Angles(0, angle, 0.22),
-			if crown then Color3.fromRGB(255, 210, 70) else color:Lerp(Color3.new(1, 1, 1), 0.36), false)
-		detail.Material = if crown then Enum.Material.Metal else Enum.Material.Neon
-		detail.Anchored = false
-		detail.Massless = true
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1, weld.Parent = body, detail, detail
 	end
 end
 
@@ -323,6 +322,7 @@ local function updateWarnings(fight: Fight, now: number)
 					CFrame.new(point + Vector3.yAxis * 0.86), fight.boss.color, false)
 				add.Shape, add.CanQuery = Enum.PartType.Ball, true
 				add:SetAttribute("Health", 28)
+				CreatureArt.mount(add, fight.boss.variant, fight.boss.color, false)
 				fight.adds[add] = { part = add, health = 28, nextHit = now + 1.5 }
 			end
 		else
@@ -465,6 +465,10 @@ function Boss.update(dt: number, now: number)
 		if fight.body then fight.body:SetAttribute("CombatPhase", phase) end
 	end
 	local motion = fight.motion
+	if fight.shell then
+		local alpha = if fight.armor > 0 or fight.shieldUntil > now then 0.58 else 1
+		if fight.shell.Transparency ~= alpha then fight.shell.Transparency = alpha end
+	end
 	if motion and fight.body then
 		local progress = math.clamp((now - motion.start) / (motion.finish - motion.start), 0, 1)
 		local lift = if progress < 1 then math.sin(progress * math.pi) * motion.height else 0

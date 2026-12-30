@@ -88,6 +88,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	open.Position = UDim2.new(0, 16, 1, -246)
 	local screen = Instance.new("ScreenGui")
 	screen.Name, screen.DisplayOrder, screen.ResetOnSpawn = "FactoryPetMenu", gui.DisplayOrder + 1, false
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.Enabled, screen.Parent = false, playerGui
 	local panel = Instance.new("Frame")
 	panel.Size, panel.Position, panel.AnchorPoint = UDim2.fromScale(0.92, 0.88), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
@@ -174,7 +175,8 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local pageSize = 9
 	local modes = { "rarity", "evolution", "category" }
 	local overlay: Frame? = nil
-	local pending = false
+	local request = 0
+	local openingButton: TextButton? = nil
 
 	local function read()
 		local value = player:GetAttribute("PetInventory")
@@ -191,8 +193,9 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	local function showOverlay(): Frame
 		dismiss()
 		local layer = Instance.new("Frame")
+		layer.Name = "CrateOverlay"
 		layer.Size, layer.AnchorPoint, layer.Position = UDim2.fromScale(0.93, 0.88), Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-		layer.BackgroundColor3, layer.ZIndex, layer.Parent = Theme.Background, 8, screen
+		layer.BackgroundColor3, layer.Parent = Theme.Background, screen
 		Theme.panel(layer, Theme.Accents.Pets)
 		local bounds = Instance.new("UISizeConstraint")
 		bounds.MaxSize, bounds.Parent = Vector2.new(900, 720), layer
@@ -202,7 +205,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	end
 
 	local function chooseCrate(tier: number)
-		if pending then return end
+		if openingButton then return end
 		local layer = showOverlay()
 		local heading = label(layer, Catalog.crateName(tier), UDim2.new(1, 0, 0, 44))
 		heading.TextSize = if panel.AbsoluteSize.X < 470 then 18 else 24
@@ -237,18 +240,27 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		local go = button(layer, "Open earned crate", 180)
 		go.AnchorPoint, go.Position = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.81)
 		go.BackgroundColor3 = Theme.Accents.Ascension:Lerp(Theme.Panel, 0.48)
-		go.Active = quantity > 0
+		go.Active, go.Modal = quantity > 0, true
+		local feedback = label(layer, "", UDim2.new(1, -20, 0, 23))
+		feedback.Position, feedback.TextColor3 = UDim2.new(0, 10, 0.76, -8), Theme.Muted
 		local back = button(layer, "Back to crates", 126)
 		back.AnchorPoint, back.Position = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.91)
-		back.Activated:Connect(dismiss)
+		back.Activated:Connect(function() if not openingButton then dismiss() end end)
 		go.Activated:Connect(function()
-			if pending or quantity <= 0 then return end
-			pending, go.Text = true, "Opening…"
+			if openingButton or (read().crates[tostring(tier)] or 0) <= 0 then return end
+			request += 1
+			local token = request
+			openingButton, go.Text, go.Active = go, "Opening…", false
+			back.Active = false
 			remote:FireServer("Open", tostring(tier))
 			task.delay(5, function()
-				if pending then
-					pending = false
-					if overlay == layer then go.Text = "Open earned crate" end
+				if request ~= token or openingButton ~= go then return end
+				openingButton = nil
+				if overlay == layer then
+					local available = read().crates[tostring(tier)] or 0
+					go.Text, go.Active, back.Active = "Open earned crate", available > 0, true
+					countLabel.Text = available .. " earned crates available"
+					feedback.Text = "No response yet. Check your crate count before retrying."
 				end
 			end)
 		end)
@@ -289,7 +301,14 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 					local crateViewport = Models.preview(crateButton, Models.crate())
 					crateViewport.Size, crateViewport.Position = UDim2.new(1, 0, 0.58, 0), UDim2.fromOffset(0, 4)
 					crateButton.TextYAlignment = Enum.TextYAlignment.Bottom
-					crateButton.Activated:Connect(function() chooseCrate(tier) end)
+					crateButton.Activated:Connect(function()
+						local ok, err = pcall(chooseCrate, tier)
+						if not ok then
+							dismiss()
+							notify("This crate preview couldn’t load.")
+							warn("[PetMenu] Crate preview failed:", err)
+						end
+					end)
 				end
 			end
 			if not found then label(inventory, "No earned crates yet.", UDim2.fromOffset(144, 100)) end
@@ -386,7 +405,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		clip.Visible = false
 		clip.BackgroundColor3, clip.Parent = Color3.fromRGB(15, 27, 44), layer
 		local track = Instance.new("Frame")
-		track.Size, track.Position, track.BackgroundTransparency, track.Parent = UDim2.fromOffset(1, reelHeight), UDim2.new(0.5, -cardWidth / 2, 0, 4), 1, clip
+		track.Size, track.Position, track.BackgroundTransparency, track.Parent = UDim2.fromOffset((winning + 3) * (cardWidth + spacing), reelHeight), UDim2.new(0.5, -cardWidth / 2, 0, 4), 1, clip
 		for index = 1, winning + 3 do
 			local preview = if index == winning then key else Catalog.key(tier, Catalog.roll(roll), 0)
 			local card = petCard(track, preview, cardWidth, reelHeight)
@@ -396,7 +415,7 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 		mark.Size, mark.Position, mark.BackgroundColor3, mark.ZIndex = UDim2.new(0, 3, 1, 0), UDim2.fromScale(0.5, 0), cream, 6
 		mark.Parent = clip
 		local skip = button(layer, "Skip", 100)
-		skip.Position = UDim2.new(0.5, -50, 0.82, 0)
+		skip.Position, skip.Modal = UDim2.new(0.5, -50, 0.82, 0), true
 		local shown = false
 		local tween = TweenService:Create(track, TweenInfo.new(4.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
 			Position = UDim2.new(0.5, -cardWidth / 2 - (winning - 1) * (cardWidth + spacing), 0, 4),
@@ -425,10 +444,10 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 			scale.Scale, scale.Parent = if rarity >= 5 then 0.5 else 0.81, card
 			TweenService:Create(scale, TweenInfo.new(0.42, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 			local continue = button(winner, "View inventory", 150)
-			continue.Position = UDim2.new(0.5, -75, 0.83, 0)
+			continue.Position, continue.Modal = UDim2.new(0.5, -75, 0.83, 0), true
 			continue.Activated:Connect(function() selected, tab, mobileDetails = key, "Pets", true; dismiss(); refresh() end)
 			local exit = button(winner, "Close", 88)
-			exit.Position = UDim2.new(0.5, -44, 0.90, 0)
+			exit.Position, exit.Modal = UDim2.new(0.5, -44, 0.90, 0), true
 			exit.Activated:Connect(function() playerGui:SetAttribute("FactoryPetsOpen", false) end)
 		end
 		skip.Activated:Connect(finish)
@@ -484,9 +503,25 @@ function Menu.mount(gui: ScreenGui, playerGui: PlayerGui, player: Player)
 	remote.OnClientEvent:Connect(function(message, reward)
 		if typeof(message) ~= "string" then return end
 		notify(message)
-		if pending then pending = false end
+		if openingButton and (typeof(reward) == "string" or message == "No crate available." or message == "That pet stack is full.") then
+			openingButton = nil
+			if typeof(reward) ~= "string" then dismiss(); refresh() end
+		end
 		if typeof(reward) == "string" and screen.Enabled then
-			if playerGui:GetAttribute("Journey_skip") then selected, tab, mobileDetails = reward, "Pets", true; dismiss(); refresh() else reveal(reward) end
+			local function viewReward()
+				selected, tab, mobileDetails = reward, "Pets", true
+				dismiss()
+				refresh()
+			end
+			if playerGui:GetAttribute("Journey_skip") then
+				viewReward()
+			else
+				local ok, err = pcall(reveal, reward)
+				if not ok then
+					warn("[PetMenu] Crate reveal failed:", err)
+					viewReward()
+				end
+			end
 		end
 	end)
 end

@@ -1,6 +1,6 @@
 --!strict
 
-local SourcedVisuals = require(script.Parent.SourcedVisuals)
+local CreatureArt = require(script.Parent.CreatureArt)
 
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
@@ -197,11 +197,7 @@ local function spawnCreature(self: Service, encounterTier: number, eventVariant:
 	part:SetAttribute("FactoryEventId", eventId)
 	part:SetAttribute("Shiny", shiny or encounterTier > 0)
 	CollectionService:AddTag(part, "FactorySlime")
-	-- The source slime looks along +X. Turn its face toward Roblox forward.
-	if SourcedVisuals.attach("SourcedCreature", part, variant.size, CFrame.Angles(0, math.pi / 2, 0),
-		color, if shiny then Enum.Material.Metal else Enum.Material.SmoothPlastic) then
-		part.Transparency = 1
-	end
+	CreatureArt.mount(part, variant.id, color, shiny, nil, boss)
 
 	local creature = {
 		part = part,

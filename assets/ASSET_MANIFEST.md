@@ -154,3 +154,27 @@ Run the checks in this order:
 | 6 | Authored animation integration | Existing weapon swing and recoil tweens and creature movement remain active. The source GLB includes a rig and verified Idle, Walk, Attack and Death actions. The low-cost replacement mesh uses the existing creature movement. Skinned playback on six variants needs a Roblox rig import and a live performance check. CF04 retains its existing Studio conveyor visual |
 
 The true live hierarchy still needs a Studio pass. Recheck this queue against any manually imported assets first. Quaternius Ultimate Monsters was confirmed CC0, but the publisher's archive link used a Drive folder. The CC0 Poly Pizza single-mesh download supplied the slime instead, avoiding a duplicate pack. Kenney's direct Food Kit site returned HTTP 403, and the creator's CC0 OpenGameArt listing supplied a working download. Sketchfab and Creator Store were checked for handheld vacuum leads. No asset from either was downloaded.
+
+## Procedural encounter art
+
+The creature accessories, boss bodies and armor, biome scenery, checkpoint arch
+and attack treatments are original Roblox geometry and effects. The references
+informed the palettes, silhouettes and themes. This set requires no Marketplace
+assets or asset imports. Existing starter slime imports keep their authored
+geometry and paint.
+
+- `src/server/CreatureArt.luau` builds the 26 slime silhouettes and eight boss
+  looks around the current hitboxes. An optional single-mesh `Boss_<id>` under
+  `ServerStorage.ManualAssets` takes precedence over the generated boss model.
+  Name the mesh with the encounter ID. The eight IDs are `slimeking`, `crystal`,
+  `toxic`, `golden`, `frozen`, `magma`, `mutant` and `cosmic`.
+- `src/server/EncounterScenery.luau` builds the starter sorting annex, the
+  Frozen relay, the Volcanic foundry, the Mutant lab and the Orbital array.
+  Boss arenas select the matching theme. Behemoth uses a mineral extraction
+  variation and Toxic Mutant uses containment equipment. Floors, signs and
+  props are decorative around the existing traversal and fighting bounds.
+- `src/server/CombatEffects.luau` draws the server's attack shapes.
+  `src/shared/EncounterEffectPalette.luau` sets the treatment for each attack
+  family, and `src/client/Weapons/EncounterBursts.luau` adds short local bursts
+  with distance and rate limits. Optional BasePart templates in
+  `ServerStorage.CombatVisuals` can override an attack name or shape.
